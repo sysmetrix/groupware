@@ -103,24 +103,26 @@
   // ---- 결재 처리: 처리 창에 연 결재 대기 문서가 목록에서 빠졌는지 새 자료로 확인한다 ----
   const usageDocs = new Set();
   const usagePending = () => { const l = S.a && S.a.approval && S.a.approval.lists && S.a.approval.lists.pending, st = S.raw && S.raw.status && S.raw.status.approval; return l && !l.error && Array.isArray(l.docs) && !(st && st.ok === false) ? l.docs : null; };
+  const usageHas = (docs, id) => docs.some(d => d.docId === id) || ((S.apMore && S.apMore.pending) || []).some(d => d.docId === id); // '더 보기'로 불러온 문서도 대기 문서다
   function usageDocNow() {
     const sel = S.sel, docs = usagePending();
     if (!S.open || !S.pane || !S.pane.url || !sel || !docs) return '';
     const act = sel.type === 'action' ? S.a.actions.find(x => x.key === sel.key) : null, id = sel.type === 'doc' && sel.kind === 'pending' ? sel.docId : act && act.ref && act.ref.docId;
-    return id && docs.some(d => d.docId === id) ? id : '';
+    return id && usageHas(docs, id) ? id : '';
   }
   function usageDocCheck() {
     const id = usageDocNow();
     if (!id || usageDocs.has(id)) return;
     usageDocs.add(id);
+    const t0 = Date.now(), read = () => (S.lastRefresh ? S.lastRefresh.getTime() : 0);
     let shut = 0;
     const left = () => {
       const docs = usagePending();
       if (!docs) return '';
-      if (!docs.some(d => d.docId === id)) { const l = S.a.approval.lists.pending; return l.total > docs.length ? 'unsure' : 'done'; } // 목록을 다 읽지 못했으면 빠졌다고 할 수 없다
+      if (!docs.some(d => d.docId === id) && read() > t0) { const l = S.a.approval.lists.pending; return Number.isFinite(l.total) && l.total <= docs.length ? 'done' : 'unsure'; } // 목록을 다 읽은 것이 확실할 때만 빠졌다고 한다
       if (usageDocNow() === id) { shut = 0; return ''; }
       shut = shut || Date.now(); // 닫은 뒤에 읽은 목록에도 남아 있어야 보기만 한 것이다
-      return S.lastRefresh && S.lastRefresh.getTime() > shut ? 'quit' : '';
+      return read() > shut ? 'quit' : '';
     };
     usageTask('approval', () => { const r = left(); if (r) usageDocs.delete(id); return r; });
   }
@@ -128,9 +130,9 @@
   /** box 안에서 마지막으로 만진 칸을 따라간다. 돌려준 함수를 부르면 따라가기를 끝내고 그 이름을 준다. */
   function usageSteps(box, map, first) {
     let at = first;
-    const on = ['click', 'input', 'change'], f = e => { const t = e.target, hit = t && t.closest && map.find(([sel]) => t.closest(sel)); if (hit) at = hit[1]; };
+    const owner = currentKey, on = ['click', 'input', 'change'], f = e => { const t = e.target, hit = t && t.closest && map.find(([sel]) => t.closest(sel)); if (hit) at = hit[1]; };
     for (const n of on) box.addEventListener(n, f, true);
-    return () => { for (const n of on) box.removeEventListener(n, f, true); return at; };
+    return () => { for (const n of on) box.removeEventListener(n, f, true); return usageOwnerOk(owner) ? at : ''; }; // 계정이 바뀌었으면 누구의 기록에도 적지 않는다
   }
   /** 화면이 바뀌었으면 한 번 적는다. 화면은 버튼·단축키·비서 등 여러 길로 바뀌므로 바뀐 결과를 보고 센다. */
   function usageViewCheck() {
@@ -185,5 +187,5 @@
   HOME_ACTS.usageExportJson = () => { startFlush(); const {days, start} = R.usageNormalize(store.get(USAGE_KEY, null)); download(`GW 비서_사용기록_${R.usageDay()}.json`, JSON.stringify({v: 1, days, start}), 'application/json;charset=utf-8'); toast('분석용 사용 기록 파일을 만들었습니다.'); };
   HOME_ACTS.usageCopy = () => { const {log, opt} = usageData(USAGE_EXPORT_DAYS); copyText(R.usageReport(log, opt)); toast('사용 기록을 복사했습니다.'); };
   HOME_ACTS.usageToggle = () => { S.settings.usageLog = !usageOn(); saveLocal(); toast(usageOn() ? '사용 기록을 켰습니다.' : '사용 기록을 껐습니다. 이미 적힌 기록은 남아 있습니다.'); openUsage(); };
-  HOME_ACTS.usageClear = () => { usageRunning.clear(); startQ.length = 0; store.del('perf'); store.del('usageTest'); if (currentKey !== 'default') LS.set(getPrefix() + USAGE_KEY, JSON.stringify({v: 1, days: {}, since: Math.max(Date.now(), ((store.get(USAGE_KEY, null) || {}).since || 0) + 1)})); /* 다른 탭에서 하던 업무의 결과가 새 기록에 붙지 않게 지운 때만 남긴다 */ toast('사용 기록과 조회 속도 기록을 지웠습니다.'); openUsage(); };
+  HOME_ACTS.usageClear = () => { usageRunning.clear(); startQ.length = 0; if (!usageTest) { store.del('perf'); store.del('usageTest'); } if (currentKey !== 'default') LS.set(getPrefix() + USAGE_KEY, JSON.stringify({v: 1, days: {}, since: Math.max(Date.now(), ((store.get(USAGE_KEY, null) || {}).since || 0) + 1)})); /* 다른 탭에서 하던 업무의 결과가 새 기록에 붙지 않게 지운 때만 남긴다 */ toast('사용 기록과 조회 속도 기록을 지웠습니다.'); openUsage(); };
   const USAGE_EXPORT_DAYS = 60;

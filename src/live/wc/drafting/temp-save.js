@@ -12,9 +12,11 @@
     const btns = [...d.querySelectorAll('.topBtn, button')].filter(b => vis(b) && (b.innerText || '').trim() === '임시저장');
     if (btns.length !== 1) return {ok: false, keep: 1, detail: '임시저장 버튼을 하나로 찾지 못했습니다. 기안 창에서 직접 임시저장하세요.'};
     if (typeof GW.tempDocs !== 'function') return {ok: false, keep: 1, detail: '임시보관문서를 확인할 수 없는 버전입니다. 직접 임시저장하세요.'};
-    const before = await GW.tempDocs({days: 1}).catch(() => null);
+    const list = () => GW.tempDocs({days: 1}).catch(() => null), before = await list() || await list();
+    // 전에 있던 문서를 모르면 같은 제목의 옛 초안을 새로 저장한 것으로 잘못 볼 수 있다.
+    if (!before) return {ok: false, keep: 1, detail: '임시보관문서를 조회하지 못해 저장 여부를 확인할 수 없습니다. 기안 창에서 직접 임시저장하세요.'};
     if (guard && !guard()) return {ok: false, keep: 1, detail: '기안 화면 또는 계정이 변경되어 중단했습니다'};
-    const known = new Set((before || []).map(x => x.docId));
+    const known = new Set(before.map(x => x.docId));
     try { AUTO.allow = true; btns[0].click(); } finally { AUTO.allow = false; }
     const warnText = () => { try { return [...d.querySelectorAll(`${GW_SEL.dialog}, [class*="OBTAlert"], [class*="OBTConfirm"]`)].filter(vis).map(x => (x.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' / ').slice(0, 160); } catch { return ''; } };
     const isClosed = () => { try { return !!closed(); } catch { return true; } };

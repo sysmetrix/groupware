@@ -10,9 +10,9 @@
     ingest(raw, {silent, shared, deferBudgetInvalidation: deferRender || (!!S.open && S.view === 'budget' && S.budget?.mode === 'detail')}); S.error = '';
     if (deferRender) { S.pendingRefresh = true; renderHead(); renderBand(); renderNav(); } else { render(); renderHead(); }
   }
-  // 새 탭은 대개 1~2초 안에 준비되므로 처음 4초는 0.5초마다 본다(전에는 처음부터 2.5초를 쉬어 첫 자료가 그만큼 늦었다). 이 확인은 서버에 요청을 보내지 않는다.
-  const notReadyWait = n => (n <= 8 ? 500 : Math.min(2500 * (n - 8), 8000));
   async function refresh({silent = false, announce = false} = {}) {
+    // 새 탭은 대개 1~2초 안에 준비되므로 처음 4초는 0.5초마다 본다(전에는 처음부터 2.5초를 쉬어 첫 자료가 그만큼 늦었다). 이 확인은 서버에 요청을 보내지 않는다.
+    const notReadyWait = n => (n <= 8 ? 500 : Math.min(2500 * (n - 8), 8000));
     if (S.loading) { if (announce) toast('이미 읽는 중입니다…'); return; }
     S.loading = true; S.error = ''; refreshQuiet = !!silent;
     // 새 탭에서는 그룹웨어가 로그인 정보를 늦게 적어 비서가 'default'(빈 설정)로 켜진다. 그 설정으로 읽으면 관심 사업이 빠지므로

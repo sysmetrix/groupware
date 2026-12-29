@@ -39,7 +39,7 @@ function fromMarkdown(text) {
   const lines = text.split(/\r?\n/);
   const head = lines[0].match(/^# GW 비서 사용 기록 (\d{4}-\d{2}-\d{2}) ~ (\d{4}-\d{2}-\d{2})\s*$/);
   if (!head) return null;
-  const src = {type: 'summary', from: head[1], to: head[2], activeDays: 0, view: new Map(), act: new Map(), tool: new Map(), task: new Map(), unusedViews: new Set(), truncated: {view: false, act: false, tool: false}, chat: {local: 0, ai: 0}, dropped: 0};
+  const src = {type: 'summary', from: head[1], to: head[2], activeDays: 0, view: new Map(), act: new Map(), tool: new Map(), task: new Map(), step: new Map(), unusedViews: new Set(), truncated: {view: false, act: false, tool: false}, chat: {local: 0, ai: 0}, dropped: 0};
   const rows = {view: 0, act: 0, tool: 0};
   const found = new Set();
   let section = '';
@@ -57,6 +57,8 @@ function fromMarkdown(text) {
     }
     // 업무별 결과(v1.228부터). 예전 파일에는 이 표가 없다.
     if (section === 'task') {
+      const last = line.match(/^근태 신청을 그만두기 직전에 만진 칸: (.+)$/);
+      if (last) for (const x of last[1].split(', ')) { const m = x.match(/^(.+) (\d+)회$/), st = m && USAGE_STEPS.find(([, l]) => l === m[1]); if (st) add(src.step, st[0], Math.min(Number(m[2]), 1e6)); }
       const cells = line.split('|').slice(1, -1).map(c => c.trim()), task = USAGE_TASKS.find(t => t.label === cells[0]);
       if (task && cells.length === USAGE_TASK_HEAD.length && cells.slice(1).every(c => /^\d+$/.test(c))) [task.id, ...USAGE_RESULTS.map(r => `${task.id}:${r}`)].forEach((k, i) => { const n = Math.min(Number(cells[i + 1]), 1e6); if (n) add(src.task, k, n); });
       continue;
@@ -183,6 +185,7 @@ export function buildUsageReport(sources, names, {now = Date.now(), days = 28} =
     if (src.truncated.view) for (const {id} of names.views) if (!src.unusedViews.has(id) && !src.view.has(id)) { seenViews.add(id); const m = menu.get(parentOf(id)); if (m) m.fromSummary = true; }
     for (const [k, n] of src.act) add(sum.act, k, n);
     for (const [k, n] of src.task || []) add(sum.task, k, n);
+    for (const [k, n] of src.step || []) add(sum.step, k, n);
     for (const [k, n] of src.tool) add(sum.mixed, k, n);
     chat.mixedLocal += src.chat.local; chat.mixedAi += src.chat.ai;
   });

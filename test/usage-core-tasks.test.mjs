@@ -30,7 +30,9 @@ test('결재 처리: 연 문서가 대기 목록에서 빠지면 완료, 닫은 
 test('결재 처리: 목록을 읽지 못했거나 다 읽지 못했으면 완료로 세지 않는다', () => {
   const a = app(); a.c.usageViewCheck();
   a.S.a.approval.lists.pending = {error: 'TIMEOUT', docs: []}; a.c.usageViewCheck(); assert.deepEqual(a.sum('task'), {approval: 1});
-  a.S.a.approval.lists.pending = {total: 60, docs: [{docId: 'z'}]}; a.c.usageViewCheck(); assert.deepEqual(a.sum('task'), {approval: 1, 'approval:unsure': 1});
+  a.S.a.approval.lists.pending = {total: 60, docs: [{docId: 'z'}]}; a.S.lastRefresh = new Date(Date.now() + 1000); a.c.usageViewCheck(); assert.deepEqual(a.sum('task'), {approval: 1, 'approval:unsure': 1});
+  const n = app(); n.c.usageViewCheck(); n.S.a.approval.lists.pending = {total: null, docs: []}; n.S.lastRefresh = new Date(Date.now() + 1000); n.c.usageViewCheck(); assert.deepEqual(n.sum('task'), {approval: 1, 'approval:unsure': 1});
+  const m = app(); m.S.apMore = {pending: [{docId: 'p2'}]}; m.S.sel.docId = 'p2'; m.c.usageViewCheck(); assert.deepEqual(m.sum('task'), {approval: 1}, "'더 보기'로 불러온 문서");
   const b = app(); b.S.sel = {type: 'doc', kind: 'viewing', docId: 'd1'}; b.c.usageViewCheck(); assert.deepEqual(b.sum('task'), {}, '열람 문서는 결재가 아니다');
 });
 
@@ -39,6 +41,7 @@ test('시험용 탭의 사용은 따로 적히고, 같은 탭에서는 주소가
   a.c.usageNote('act', 'openPay'); assert.deepEqual(a.sum('act'), {}); assert.deepEqual(a.sum('act', 'usageTest'), {openPay: 1});
   a.c.openUsage(); assert.match(a.overlay.innerHTML, /시험용으로 연 탭입니다/);
   const b = app({session}); b.c.usageNote('act', 'openPay'); assert.deepEqual(b.sum('act', 'usageTest'), {openPay: 1});
+  a.mem.set('U1:perf', '[]'); a.c.HOME_ACTS.usageClear(); assert.ok(a.mem.has('U1:perf'), '시험 탭에서 지워도 일반 기록은 남는다');
   const c = app({search: '?gw-test=10'}); c.c.usageNote('act', 'openPay'); assert.deepEqual(c.sum('act'), {openPay: 1});
 });
 
@@ -49,10 +52,11 @@ test('멈춘 칸: 마지막으로 만진 칸의 이름만 남고, 끝나면 더 
   const stop = a.c.usageSteps(box, map, 'attNone');
   on.change(el('#att_s_d')); on.input(el('#att_reason')); on.click(el('#askNo'));
   assert.equal(stop(), 'attDetail'); assert.deepEqual(on, {});
-  a.c.usageNote('step', 'attDetail'); a.c.openUsage(); assert.match(a.overlay.innerHTML, /직전에 만진 칸: 방문처·사유 1회/);
+  a.c.usageTask('attendance')('quit'); a.c.usageNote('step', 'attDetail'); a.c.openUsage(); assert.match(a.overlay.innerHTML, /직전에 만진 칸: 방문처·사유 1회/);
   const log = JSON.parse(a.mem.get('U1:usage')); assert.match(U.usageReport(log), /방문처·사유 1회/);
   const names = {views: [], acts: [], tools: [], aiOnly: [], parents: {}};
-  try { assert.match(formatUsageReport(buildUsageReport([parseUsageInput(JSON.stringify(log))], names)), /방문처·사유|업무별/); } catch (e) { if (e.code === 'ERR_ASSERTION') throw e; }
+  for (const text of [JSON.stringify(log), U.usageReport(log)]) assert.match(formatUsageReport(buildUsageReport([parseUsageInput(text)], names)), /직전에 만진 칸: 방문처·사유 1회/);
+  const stop2 = a.c.usageSteps(box, map, 'attNone'); on.input(el('#att_reason')); a.c.currentKey = 'U2'; assert.equal(stop2(), '', '계정이 바뀌면 남기지 않는다');
 });
 
 test('결과보고·예산 조회는 확인한 것만 완료로 센다', () => {
