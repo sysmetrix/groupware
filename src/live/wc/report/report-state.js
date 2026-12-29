@@ -64,7 +64,7 @@
         basket: new Set(), excluded: new Set(), manual: [], manualDraft: '',
         filter: {bucket: '', project: '', kind: '', q: ''}, showAll: false,
         cache: {key: '', docs: null, receipts: null, dept: null, at: 0, partial: false, deptPartial: false, err: '', deptErr: '', routingPartial: false, routingCapped: false},
-        audit: {busy: false, prog: '', note: '', at: 0, fixed: 0, learned: 0, left: 0, err: '', totalSubmitted: 0},
+        audit: {busy: false, prog: '', note: '', at: 0, fixed: 0, learned: 0, left: 0, err: '', totalSubmitted: 0, range: 'recent', reqSeq: 0, deptBusy: false, deptReports: [], deptAt: 0, deptRange: '', deptCapped: false, deptErr: '', aiBusy: false, aiMatches: [], aiErr: ''},
         built: null, aiBusy: false, aiDiff: null, aiErr: '',
       };
     }
