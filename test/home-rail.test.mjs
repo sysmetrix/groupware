@@ -40,7 +40,7 @@ test('일정이 0건이어도 하루 띠를 그린다(v1.81의 한 줄 대신)',
   const h = c.homeDashHtml(c.homeData());
   assert.match(h, /id="dayRail"/);
   assert.match(h, /data-act="homeRailAt"/, '내 일정 줄의 빈 곳을 누를 수 있다');
-  assert.match(h, /조회된 그룹웨어 일정이 없습니다/);
+  assert.match(h, /그룹웨어 일정 없음/);
   assert.doesNotMatch(h, /hm-today-quiet/);
   assert.match(h, /data-act="homeRailDay" data-v="1"/, '다음 날로 넘길 수 있다');
 });
@@ -132,15 +132,15 @@ test('일정을 확인하지 못했으면 가용 시간을 만들지 않고, 확
   unknown.S.raw.data.schedule = undefined;
   const uh = unknown.homeDashHtml(unknown.homeData());
   assert.equal(gapUi(uh), 0);
-  assert.match(uh, /일정을 확인하지 못해 가용 시간을 계산하지 않았습니다/);
-  assert.doesNotMatch(uh, /근무 시간 안에 30분 넘게 빈 곳이 없습니다|이 시간 자원 예약/);
+  assert.match(uh, /일정 미확인 \(가용 시간 미계산\)/);
+  assert.doesNotMatch(uh, /30분 이상 빈 시간 없음|이 시간 자원 예약/);
   const day = setup();
   day.GW = {scheduleRange: () => new Promise(() => {})};
   const d = day.homeData();
   day.acts.homeRailDay(null, '-1');
   const loading = day.homeDashHtml(d);
   assert.equal(gapUi(loading), 0, '다른 날을 읽는 중에는 가용 시간이 없다');
-  assert.match(loading, /불러오는 중/);
+  assert.match(loading, /조회 중/);
 });
 
 test('동명이인은 직원 번호가 다르면 서로 다른 줄에 표시한다', () => {
@@ -167,7 +167,7 @@ test('칸·가용 시간을 고르면 자세히와 다음 동작이 붙고, 다�
   assert.match(h, /class="dr-rel"[^>]*>내일</);
   assert.match(h, /data-v="g\.0" aria-pressed="false">09:00~10:00</);
   assert.match(h, /<span class="hm-tl-l">주간 회의<\/span>/, '다른 날 목록은 띠 안에서 보인다');
-  assert.match(h, /자원 예약은 오늘만 보여 드립니다/);
+  assert.match(h, /자원 예약은 오늘만 표시/);
   c.acts.homeRailSel(null, 'm.0');
   h = c.homeDashHtml(d);
   assert.match(h, /class="dr-pick"[\s\S]*그룹웨어 일정[\s\S]*주간 회의[\s\S]*10:00~11:00/);
@@ -191,7 +191,7 @@ test('읽어 둔 범위 밖(지난날·먼 날)도 넘겨 보고, 그 달 일정
   let h = c.homeDashHtml(d);
   assert.match(h, /class="dr-rel"[^>]*>어제</);
   assert.doesNotMatch(h, /data-v="-1" aria-label="전날 보기" disabled/);
-  assert.match(h, /불러오는 중/);
+  assert.match(h, /조회 중/);
   assert.equal(JSON.stringify(asked), JSON.stringify([{from: '20261101', to: '20261130'}]));
   for (let i = 0; i < 26; i++) c.acts.homeRailDay(null, '-1');
   c.homeDashHtml(d);
@@ -218,13 +218,13 @@ test('움직임 조각: 마우스 시각 표시·←/→ 이동은 화면을 다
 
 test('일정 0건인데 띠에 근태(부재·근무) 줄이 있으면 빈 일정 문구가 근태 기준임을 밝힌다', () => {
   const none = setup(), plain = none.homeDashHtml(none.homeData());
-  assert.match(plain, /조회된 그룹웨어 일정이 없습니다\. 구글 일정은 별도로 확인하세요\./, '띠에 줄이 없으면 기존 문구');
+  assert.match(plain, /그룹웨어 일정 없음 \(구글 별도 확인\)/, '띠에 줄이 없으면 기존 문구');
   const c = setup();
   c.R.teamHomeSummary = () => ({leave: [{emp: '2', name: '라마바', label: '휴일근무', kind: 'ot', time: '09:00~12:00'}], trip: []});
   const h = c.homeDashHtml(c.homeData());
   assert.match(h, /aria-label="근무, 09:00~12:00 라마바 휴일근무/, '띠에는 근무 줄이 보인다');
-  assert.match(h, /조회된 그룹웨어 일정은 없고, 일정 막대의 부재·근무는 직원 근태 기준입니다\./);
-  assert.doesNotMatch(h, /조회된 그룹웨어 일정이 없습니다/);
+  assert.match(h, /그룹웨어 일정 없음 \(막대는 근태 기준 · 구글 별도 확인\)/);
+  assert.doesNotMatch(h, /그룹웨어 일정 없음 \(구글 별도 확인\)/);
 });
 
 test('메뉴의 정책 동향 배지는 참고 표시(ref)이며 처리할 일의 빨간 배지(hot)를 쓰지 않는다', () => {

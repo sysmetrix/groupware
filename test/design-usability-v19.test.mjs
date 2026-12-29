@@ -172,7 +172,7 @@ test('v1.13.0 계획 이행: 숫자→같은 목록, 버튼 이름, 빈 상태 �
   assert.match(hv, /v === 'approval'\) \{ if \(go\('approval'\)\) \{ approvalSetTab\('pending'\); renderMain\(\); \} \}/);
   assert.match(hv, /picked\?\.type === 'mail' \? '메일 읽기'/);
   assert.match(hv, /현재 확인된 내 일 없음/);
-  assert.match(hv, /hhmm\(S\.lastRefresh\)\) \+ ' 조회 기준 · '/);
+  assert.match(hv, /hhmm\(S\.lastRefresh\)\) \+ ' 기준 · '/);
   // 같은 것을 가리키는 숫자는 같은 원천(메뉴와 홈의 미확인 메일)
   assert.match(hv, /out\.unread = mailSnapshot\(\)\.unread;/);
   assert.match(read('wc/core/views.js'), /ml = mailSnapshot\(\)\.unread;/);
