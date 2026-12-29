@@ -79,6 +79,8 @@
   HOME_ACTS.evSave = () => evSave();
   HOME_ACTS.evTab = () => evSave(true);
   HOME_ACTS.evBack = () => evBack();
+  HOME_ACTS.gvChange = el => { const x = gvFind(el.dataset.k); if (x) evEdit(x); };
+  HOME_ACTS.gvDelete = el => { const x = gvFind(el.dataset.k); if (x) gvDelete(x); };
   HOME_ACTS.resSlot = (el, v, e) => { resSlot(v, e.clientX / uiZoom(), {left: uiRect(el).left + el.clientLeft, width: el.clientWidth}); }; // 눈금과 같게 테두리 안쪽을 기준으로
   // 뒤로·앞으로(NAV_AT, core/views.js): 달력의 달, 구글 캘린더의 보기와 주·달, 자원 예약의 자원과 날짜. 고른 날은 칸을 늘리지 않고 이어 준다.
   if (typeof NAV_AT === 'object') Object.assign(NAV_AT, {

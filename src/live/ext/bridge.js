@@ -12,6 +12,7 @@
   root.setAttribute('data-bwyfgw-gcal-list', '1');
   root.setAttribute('data-bwyfgw-gcal-month', '1');
   root.setAttribute('data-bwyfgw-gcal-add', '1');
+  root.setAttribute('data-bwyfgw-gcal-edit', '1');
   root.setAttribute('data-bwyfgw-ai', '1');
   root.setAttribute('data-bwyfgw-news', '1');
   root.setAttribute('data-bwyfgw-youth', '1');
@@ -127,19 +128,20 @@
       return;
     }
     // v1.281 구글 일정 저장: 사용자가 방금 누른 단추에서 온 요청만 받는다(다른 스크립트가 몰래 저장하지 못하게). 값은 서비스 워커가 다시 확인한다.
-    if (m.bwyfgw === 'gcal-add') {
+    // v1.285 있는 일정 읽기·고치기·지우기(gcal-edit)도 같은 규칙을 따른다.
+    if (m.bwyfgw === 'gcal-add' || m.bwyfgw === 'gcal-edit') {
       var sDone = false;
       function sReply(obj) { if (sDone) return; if (obj.type === 'result') sDone = true; window.postMessage(Object.assign({bwyfgw: 'gcal-reply', id: m.id}, obj), location.origin); }
       if (!(navigator.userActivation && navigator.userActivation.isActive)) { sReply({type: 'result', ok: false, error: 'gesture'}); return; }
       var sPort;
-      try { sPort = chrome.runtime.connect({name: 'gcal-add'}); } catch (e) { sReply({type: 'result', ok: false, error: 'no-extension'}); return; }
+      try { sPort = chrome.runtime.connect({name: m.bwyfgw}); } catch (e) { sReply({type: 'result', ok: false, error: 'no-extension'}); return; }
       sPort.onMessage.addListener(function (r) {
         if (!r || typeof r !== 'object') return;
         if (r.type === 'progress') { sReply({type: 'progress', step: String(r.step || '').slice(0, 10)}); return; }
         if (r.type === 'result') { sReply(r); try { sPort.disconnect(); } catch (e) { /* ignore */ } }
       });
       sPort.onDisconnect.addListener(function () { sReply({type: 'result', ok: false, error: 'disconnected'}); });
-      sPort.postMessage({title: m.title, dates: m.dates, details: m.details, location: m.location, cal: m.cal, want: m.want});
+      sPort.postMessage(m.bwyfgw === 'gcal-edit' ? {op: m.op, eid: m.eid, want: m.want, one: m.one === true, form: m.form, changed: m.changed} : {title: m.title, dates: m.dates, details: m.details, location: m.location, cal: m.cal, want: m.want});
       return;
     }
     // v1.218 한 달 일정 읽기: 이 화면이 띄운 구글 창의 이름과 캘린더 수만 전하고, 그 창에서 읽은 일정 문장을 돌려받는다(읽기 전용).

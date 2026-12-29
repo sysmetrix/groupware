@@ -24,7 +24,7 @@ function background({step = () => null, speed = 60} = {}) {
   const ctx = vm.createContext({chrome, setTimeout: (f, ms) => setTimeout(f, ms / speed), clearTimeout, Date: Clock, URL, console, TextEncoder, atob, btoa});
   vm.runInContext(read('ext/background.js'), ctx);
   const ask = async (msg, origin = 'https://gw.bwyf.or.kr') => {
-    const on = [], off = [], sent = [], port = {name: 'gcal-add', sender: {origin}, onMessage: {addListener: f => on.push(f)}, onDisconnect: {addListener: f => off.push(f)}, postMessage: m => sent.push(plain(m)), disconnect() { sent.push('closed'); }};
+    const on = [], off = [], sent = [], port = {name: msg.op ? 'gcal-edit' : 'gcal-add', sender: {origin}, onMessage: {addListener: f => on.push(f)}, onDisconnect: {addListener: f => off.push(f)}, postMessage: m => sent.push(plain(m)), disconnect() { sent.push('closed'); }};
     connect.forEach(f => f(port)); on.forEach(f => f(msg)); on.forEach(f => f(msg)); // 같은 연결로 두 번 보내도 한 번만 한다
     await wait(() => sent.some(m => m === 'closed' || m.type === 'result'));
     return {res: sent.at(-1), sent};
@@ -72,12 +72,38 @@ test('저장: 그룹웨어가 아닌 곳, 모르는 모양의 값은 탭도 열�
   assert.equal(job({...REQ, title: 'a&add=x@y.com#'}).q.includes('&add='), false);
 });
 
+const EID = Buffer.from('abc123def456 me@m').toString('base64url');
+const FORM = {title: '운영회의', start: '20270104', end: '20270104', from: '10:00', to: '11:00', allDay: false, cal: ME, place: '', memo: '새 <메모> & 둘'};
+test('고치기: 바뀐 것만 주소에 싣고, 모르는 모양은 탭도 열지 않는다', async () => {
+  const bg = background(), job = vm.runInContext('editJob', bg.ctx), one = {op: 'edit', eid: EID, want: ME, form: FORM};
+  assert.equal(job({...one, changed: ['title']}).q, 'hl=ko&text=' + encodeURIComponent('운영회의')); assert.equal(job({...one, changed: ['title']}).form.memo, undefined);
+  const all = job({...one, changed: ['title', 'dates', 'cal', 'place', 'memo']}), p = new URLSearchParams(all.q);
+  assert.equal(all.page, 'eventedit/' + EID); assert.deepEqual([p.get('dates'), p.get('src'), p.get('location'), p.get('details'), all.form.place], ['20270104T100000/20270104T110000', ME, null, '새 &lt;메모&gt; &amp; 둘', '']);
+  assert.equal(new URLSearchParams(job({...one, form: {...FORM, allDay: true, end: '20270131'}, changed: ['dates']}).q).get('dates'), '20270104/20270201');
+  assert.equal(job({op: 'read', eid: EID, want: ME}).q, 'hl=ko'); assert.equal(job({op: 'delete', eid: EID, want: ME, form: FORM}).q, 'hl=ko');
+  for (const bad of [{eid: '../r/settings'}, {eid: EID + '?x=1'}, {op: 'clear'}, {want: ''}, {changed: []}, {changed: ['guests']}, {form: {...FORM, title: ''}}, {form: {...FORM, end: '20270103'}}, {form: {...FORM, to: '09:00'}}, {form: {...FORM, cal: 'x&a'}}]) assert.equal((await bg.ask({...one, changed: ['title'], ...bad})).res.error, 'bad-request', JSON.stringify(bad));
+  assert.equal(bg.tabs.length, 0);
+  const mid = {...FORM, from: '22:00', to: '00:00'}; assert.equal(job({op: 'delete', eid: EID, want: ME, form: mid}).form.from, '22:00'); assert.equal(job({...one, changed: ['title'], form: mid}), null);
+});
+test('고치기·지우기: 참석자·다른 시간대·없는 일정·모르는 물음이면 멈추고, 읽기는 내용이 이어질 때 받는다', async () => {
+  const at = '/calendar/u/0/r/eventedit/' + EID, del = {op: 'delete', eid: EID, want: ME, form: FORM};
+  for (const [o, error] of [[{bad: ['guests']}, 'guests'], [{bad: ['zone']}, 'zone'], [{form: false, gone: true}, 'gone'], [{bad: ['title']}, 'form']]) {
+    let press = 0; const bg = background({speed: 400, step: a => { if (a[1]) press++; return page({path: at, ...o}); }}); assert.equal((await bg.ask(del)).res.error, error); assert.equal(press, 0); assert.equal(bg.removed.length, 1);
+  }
+  let late = 0, hits = 0; const slow = background({step: a => { late++; if (a[1] && late < 3) hits++; return page({path: at, bad: late > 2 ? ['guests'] : []}); }}); assert.equal((await slow.ask(del)).res.error, 'guests'); assert.equal(hits, 0); // 늦게 뜬 참석자도 누르기 전에 본다
+  let gone = 0; const other = background({step: () => { gone++; return page({path: '/calendar/u/0/r', account: gone < 9 ? '' : ME, form: false, gone: gone < 9}); }, speed: 400}); assert.notEqual((await other.ask(del)).res.error, 'gone'); // 계정을 모르면 지워졌다고 하지 않는다
+  let n = 0; const ask = background({step: a => { if (a[1]) n++; return page({path: at, pressed: n > 0, asked: n > 0}); }}); assert.equal((await ask.ask(del)).res.error, 'asked');
+  let k = 0; const rd = background({step: a => { assert.equal(a[1], false); k++; return page({path: at, ready: k > 8, data: {title: '운영회의', memo: k < 9 ? '' : '늦게 온 메모'}}); }}), {res, sent} = await rd.ask({op: 'read', eid: EID, want: ME});
+  assert.deepEqual([res.ok, res.data.memo], [true, '늦게 온 메모']); assert.ok(!sent.some(m => m.step === 'save'));
+});
+
 function form(over = {}) {
   let clicks = 0; const el = (o, attrs = {}) => ({getAttribute: k => (k in attrs ? attrs[k] : null), closest: () => null, textContent: '', ...o});
-  const v = {title: '운영회의', s: '2027년 1월 4일', e: '2027년 1월 4일', a: '오전 10:00', b: '11:00', all: false, cal: CAL, list: true, mail: ME, path: '/calendar/u/0/r/eventedit', live: '', ...over};
+  const v = {title: '운영회의', s: '2027년 1월 4일', e: '2027년 1월 4일', a: '오전 10:00', b: '11:00', all: false, cal: CAL, list: true, mail: ME, path: '/calendar/u/0/r/eventedit', live: '', guests: false, place: '', memo: '', menu: 1, zone: '', dialog: null, ...over};
+  const place = el({get value() { return v.place; }, set value(x) { v.place = x; }, focus() {}, blur() {}, dispatchEvent() {}}), memoEl = el({get innerText() { return v.memo; }, querySelectorAll: () => v.tags || []});
   const ids = {xSaveBu: el({disabled: false, click() { clicks++; }}), xTiIn: el({value: v.title}), xStDaIn: el({value: v.s}), xEnDaIn: el({value: v.e}), xStTiIn: el({value: v.a}), xEnTiIn: el({value: v.b})};
-  const document = {getElementById: k => ids[k] || null, querySelectorAll: q => (q.includes('data-email') ? [el({}, {href: 'https://accounts.google.com/x', 'aria-label': 'Google 계정: 홍길동 (' + v.mail + ')'})] : q.includes('checkbox') ? [el({checked: v.all}, {'aria-label': '종일'})] : q.includes('role="option"') ? [el({}, {'data-value': '0'}), ...[v.cal, !q.includes('aria-selected') && v.list && v.mail].filter(Boolean).map(c => el({}, {'data-value': Buffer.from(c).toString('base64url')}))] : q.includes('alert') ? [el({textContent: v.live})] : [])};
-  const src = read('ext/background.js'), ctx = vm.createContext({document, location: {host: 'calendar.google.com', pathname: v.path}, atob});
+  const document = {getElementById: k => ids[k] || null, querySelector: q => (q.includes('xGstLst') ? v.guests ? el({}) : null : q.includes('위치') ? place : q.includes('설명') ? memoEl : null), querySelectorAll: q => (q.includes('menuitem') ? Array.from({length: v.menu}, () => el({textContent: '삭제', click() { clicks++; }})) : q.includes('aria-modal') ? v.dialog ? [v.dialog] : [] : q === 'button, [role="button"], [role="combobox"]' ? [el({textContent: v.zone, getClientRects: () => [1]})] : q.includes('data-email') ? [el({}, {href: 'https://accounts.google.com/x', 'aria-label': 'Google 계정: 홍길동 (' + v.mail + ')'})] : q.includes('checkbox') ? [el({checked: v.all}, {'aria-label': '종일'})] : q.includes('role="option"') ? [el({}, {'data-value': '0'}), ...[v.cal, !q.includes('aria-selected') && v.list && v.mail].filter(Boolean).map(c => el({}, {'data-value': Buffer.from(c).toString('base64url')}))] : q.includes('alert') ? [el({textContent: v.live})] : [])};
+  const src = read('ext/background.js'), ctx = vm.createContext({document, location: {host: 'calendar.google.com', get pathname() { return v.path; }}, atob, Event: class {}});
   vm.runInContext(src.slice(src.indexOf('function addStep('), src.indexOf('async function addEvent(')), ctx);
   return {run: (press, f = {}) => plain(ctx.addStep({title: '운영회의', start: '20270104', end: '20270104', from: '10:00', to: '11:00', allDay: false, cal: CAL, want: ME, ...f}, press)), clicks: () => clicks, set: o => Object.assign(v, o)};
 }
@@ -91,16 +117,39 @@ test('작성 화면: 모든 칸이 맞을 때만 한 번 누르고, 저장 문�
   const away = form({path: '/calendar/u/0/r/month'}); assert.equal(away.run(true).form, false); assert.equal(away.clicks(), 0);
 });
 
+test('수정 화면: 읽기, 장소 비우기, 참석자·시간대 막기, 삭제 단추 하나만 누르기', () => {
+  const path = '/calendar/u/0/r/eventedit/' + EID, E = {op: 'edit', eid: EID}, D = {op: 'delete', eid: EID};
+  const r = form({path, memo: ' 첫 줄\n둘째\u00a0줄 ', place: '회의실'}).run(false, {op: 'read', eid: EID});
+  assert.deepEqual([r.data.title, r.data.start, r.data.from, r.data.to, r.data.memo, r.data.place, r.data.cal, r.data.rich, r.bad], ['운영회의', '20270104', '10:00', '11:00', '첫 줄\n둘째 줄', '회의실', CAL, false, []]);
+  const tag = (tagName, href, textContent) => ({tagName, textContent, getAttribute: () => href}), rich = tags => form({path, tags}).run(false, {op: 'read', eid: EID}).data.rich;
+  assert.deepEqual([rich([tag('B', null, '굵게')]), rich([tag('BR')]), rich([tag('A', 'https://a.kr/x', 'https://a.kr/x')]), rich([tag('A', 'https://a.kr/x', '여기')])], [true, false, false, true]);
+  assert.deepEqual(form({path, guests: true}).run(false, {op: 'read', eid: EID}).bad, ['guests']); assert.deepEqual(form({path, zone: '(GMT+01:00) 런던'}).run(true, E).bad, ['zone']); assert.deepEqual(form({path, zone: '(GMT+09:00) 서울'}).run(true, E).bad, []);
+  const p = form({path, place: '회의실'}); assert.deepEqual(p.run(true, {...E, place: ''}).bad, ['place']); assert.equal(p.clicks(), 0); assert.equal(p.run(true, {...E, place: ''}).pressed, true); assert.equal(p.clicks(), 1);
+  assert.deepEqual(form({path, memo: '옛 메모'}).run(true, {...E, memo: '새 메모'}).bad, ['memo']); assert.equal(form({path: '/calendar/u/0/r/eventedit/other'}).run(true, E).form, false);
+  const d = form({path, title: '운영 회의'}); assert.equal(d.run(true, D).pressed, true); assert.equal(d.clicks(), 1); d.set({live: '일정이 저장되었습니다.'}); assert.equal(d.run(false, D).saved, false); d.set({live: '일정이 삭제되었습니다.'}); assert.equal(d.run(false, D).saved, true);
+  for (const [o, name] of [[{menu: 0}, 'button'], [{menu: 2}, 'button'], [{title: '다른 일'}, 'title'], [{s: '2027년 1월 5일'}, 'start'], [{list: false}, 'calendar'], [{guests: true}, 'guests']]) { const q = form({path, ...o}); assert.deepEqual(q.run(true, D).bad, [name]); assert.equal(q.clicks(), 0); }
+  const m = form({path}); m.run(true, E); m.set({live: '일정이 1월 4일, 07:00에 맞게 변경되었습니다.'}); assert.equal(m.run(false, E).saved, true);
+});
+test('누른 뒤의 물음창: 반복 일정은 이 일정만 고르고, 모르는 물음은 취소한다', () => {
+  const path = '/calendar/u/0/r/eventedit/' + EID, dialog = (text, labels) => { const hit = [], radios = labels.map((l, i) => ({checked: i === labels.length - 1, click() { radios.forEach(x => { x.checked = false; }); this.checked = true; }})); return {hit, radios, getClientRects: () => [1], innerText: text, querySelector: q => ({click: () => hit.push(q.includes('"ok"') ? 'ok' : 'cancel')}), querySelectorAll: () => labels.map((l, i) => ({innerText: l, querySelector: () => radios[i]}))}; };
+  const go = (dlg, f) => { const p = form({path}); p.run(true, f); p.set({dialog: dlg}); const a = p.run(false, f); p.run(false, f); return a; };
+  const d = dialog('반복 일정 삭제 이 일정 이 일정 및 향후 일정 모든 일정 취소 확인', ['이 일정', '이 일정 및 향후 일정', '모든 일정']); assert.equal(go(d, {op: 'delete', eid: EID, one: true}).asked, undefined); assert.deepEqual([d.hit, d.radios.map(x => x.checked)], [['ok'], [true, false, false]]);
+  const e = dialog('반복 일정 수정 모든 일정 취소 확인', ['모든 일정']); assert.equal(go(e, {op: 'edit', eid: EID, one: true}).asked, true); assert.deepEqual(e.hit, ['cancel']);
+  const h = dialog('반복 일정 수정 이 일정 모든 일정', ['이 일정', '모든 일정']); assert.equal(go(h, {op: 'edit', eid: EID, one: false}).asked, true); assert.deepEqual(h.hit, ['cancel']); // 반복인 줄 모르고 눌렀으면 멈춘다
+  const g = dialog('Google Calendar 참석자에게 초대 이메일을 보내시겠습니까?', []); assert.equal(go(g, {op: 'edit', eid: EID, one: true}).asked, true); assert.deepEqual(g.hit, ['cancel']);
+});
+
 test('다리: 사용자가 방금 누른 때에만 저장 요청을 넘긴다', () => {
-  const run = active => {
+  const run = (active, more = {}) => {
     const on = [], out = [], sent = []; const port = {onMessage: {addListener() {}}, onDisconnect: {addListener() {}}, postMessage: m => sent.push(m), disconnect() {}};
     const win = {addEventListener: (t, f) => t === 'message' && on.push(f), postMessage: m => out.push(m)}; win.top = win;
     vm.runInNewContext(read('ext/bridge.js'), {window: win, navigator: {userActivation: {isActive: active}}, document: {documentElement: {setAttribute() {}}}, location: {origin: 'https://gw.bwyf.or.kr'}, chrome: {runtime: {connect: () => port}}, setTimeout() {}, setInterval() {}});
-    on[0]({source: win, origin: 'https://gw.bwyf.or.kr', data: {bwyfgw: 'gcal-add', id: 'x1', ...REQ, guests: 'a@b.com'}});
+    on[0]({source: win, origin: 'https://gw.bwyf.or.kr', data: {bwyfgw: 'gcal-add', id: 'x1', ...REQ, guests: 'a@b.com', ...more}});
     return {out, sent};
   };
   assert.equal(run(false).out[0].error, 'gesture'); assert.equal(run(false).sent.filter(m => m.title).length, 0);
   assert.deepEqual(plain(run(true).sent.find(m => m.title)), REQ); // 정한 값만 넘긴다
+  assert.equal(run(false, {bwyfgw: 'gcal-edit', op: 'delete'}).sent.filter(m => m.op).length, 0); assert.deepEqual(Object.keys(plain(run(true, {bwyfgw: 'gcal-edit', op: 'delete', eid: EID, form: {}, changed: []}).sent.find(m => m.op))), ['op', 'eid', 'want', 'one', 'form', 'changed']);
 });
 
 test('저장한 일정은 다시 읽힐 때까지 먼저 보이고, 읽힌 일정과 같은 것으로 알아본다', () => {
@@ -118,5 +167,6 @@ test('화면: 새 확장이 아니면 예전처럼 구글 화면을 열고, 동�
   const ctx = vm.createContext({gcalCfg: () => ({email: ME})}); vm.runInContext(n.slice(n.indexOf('  const GADD_ERR'), n.indexOf('  // 구글에 일정 한 건 저장.')) + ';globalThis.fail = gaddFail; globalThis.codes = Object.keys(GADD_ERR);', ctx);
   for (const error of [...ctx.codes, 'account', '모르는 오류']) assert.equal(toastKind(ctx.fail('회의', {error})), 'error', error); // 실패 알림이 성공 모양(초록 체크)으로 나오지 않는다
   assert.match(n, /step === 'save' && \['disconnected', 'no-extension', 'failed'\]/); assert.match(g, /const \[a, b\] = ev\.dates\.split\('\/'\)/);
+  const v = read('wc/schedule/gcal-view.js'); assert.match(v, /if \(!await askConfirm\('일정을 지울까요\?'[^\n]+\) return;\n    GV\.del/); assert.equal((v + n + g).match(/gcalEdit\('delete'/g).length, 1); assert.match(n, /if \(ed && !changed\.length\)/);
   assert.equal((g.match(/gcalAdd\(/g) || []).length, 1); assert.match(g, /if \(!tab && ev\.calId && gcalCanAdd\(\)\) return gsyncStore\(ev\);/);
 });
