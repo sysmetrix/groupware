@@ -21,7 +21,8 @@ test('사이드바 기본값은 펴져 있으며(navMode: open, navMini: false) 
   assert.match(keys, /BracketLeft' && window\.innerWidth > 900\) \{ HOME_ACTS\.navMini\(null, 'key'\);/);
   assert.match(views, /class="nav-modes"/);
   assert.match(views, /const NAV_MODE_IC = \{/);
-  assert.match(css, /#wc \.nav-modes button\{[^}]*width:24px;height:24px/);
+  assert.match(css, /#wc \.nav-modes button\{[^}]*width:28px;height:28px/);
+  assert.match(css, /#wc\.navmini nav a\{[^}]*min-height:48px/);
   assert.match(overlays, /왼쪽 메뉴 고정으로 펴기/);
   assert.match(overlays, /왼쪽 메뉴 작게 접기/);
   assert.match(overlays, /왼쪽 메뉴 위로 접기/);

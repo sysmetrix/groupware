@@ -405,16 +405,17 @@
       hide: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M5 10.5l3-3 3 3"/></svg>',
     };
     const navModes = `<div class="nav-modes" role="group" aria-label="사이드바 보기 방식">${[['open', '고정 펴기'], ['mini', '작게 접기'], ['hide', '위로 접기(호버)']].map(([k, lb]) => `<button type="button" data-act="navMini" data-v="${k}" class="${curMode === k ? 'on' : ''}" aria-pressed="${curMode === k}" aria-label="${lb}" data-tip="${lb}">${NAV_MODE_IC[k]}</button>`).join('')}</div>`;
-    const navGroups = navModes + NAV_GROUPS.map(([label, ids], gi) => {
-      const vs = topViews.filter(v => ids.includes(v.id) || (gi === NAV_GROUPS.length - 1 && !grouped.has(v.id)));
-      return vs.length ? `<div class="nav-g" role="group"${label ? ` aria-label="${label}"` : ''}>${label ? `<div class="nav-label">${label}</div>` : ''}${vs.map(item).join('')}</div>` : '';
-    }).join('');
     const kpi = document.documentElement?.getAttribute('data-bwyfgw-kpi-review') === '1'
       ? `<a role="button" tabindex="0" data-act="openKpiReview" data-name="KPI 월마감" aria-label="KPI 월마감">${ic('doc')}<span class="lb">KPI 월마감</span></a>` : '';
+    const navGroups = navModes + NAV_GROUPS.map(([label, ids], gi) => {
+      const vs = topViews.filter(v => ids.includes(v.id) || (gi === NAV_GROUPS.length - 1 && !grouped.has(v.id)));
+      const tail = gi === NAV_GROUPS.length - 1 ? kpi : '';
+      return vs.length || tail ? `<div class="nav-g" role="group"${label ? ` aria-label="${label}"` : ''}>${label ? `<div class="nav-label">${label}</div>` : ''}${vs.map(item).join('')}${tail}</div>` : '';
+    }).join('');
     const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
     const top = nav.scrollTop, left = nav.scrollLeft;
     // 같은 메뉴면 다시 그리지 않는다(자동 새로고침·탭 복귀 때 메뉴 깜빡임 방지). 초점과 스크롤도 그대로 남는다.
-    if (!htmlSet(nav, navGroups + '<div class="nav-end">' + kpi + (settingsView ? item(settingsView) : '') + (typeof favNavHtml === 'function' ? favNavHtml() : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
+    if (!htmlSet(nav, navGroups + '<div class="nav-end">' + (settingsView ? item(settingsView) : '') + (typeof favNavHtml === 'function' ? favNavHtml() : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
     if (typeof favFit === 'function') favFit();
     if (typeof favBack === 'function') favBack();
     nav.scrollTop = top; navRow(nav, left);
