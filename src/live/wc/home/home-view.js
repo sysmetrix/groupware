@@ -145,7 +145,7 @@
   // v1.23 인사 바로 아래: 먼저 할 일 한 건(그룹웨어·개인 ToDo 중 더 급한 것)과 '핵심 4' 줄(할 일 · 일정·예약 · 근태·연차 · 예산 집행).
   // 숫자는 홈에서 한 번만 나온다: 할 일 건수는 할 일 줄, 일정 수·자리 비움 수는 일정 줄, 남은 연차는 근태 줄, 결재·메일은 오른쪽 '챙겨 둘 것'.
   function homeTopHtml(d) {
-    if (!d.loaded && S.error) return `<section class="hm-card hm-next" role="status">그룹웨어 자료를 조회하지 못했습니다. 새로 고침 후 다시 확인하세요.</section>`;
+    if (!d.loaded && S.error) return `<section class="hm-card hm-next" role="status">그룹웨어 자료 조회 실패 · 새로 고침 후 재확인</section>`;
     if (!d.loaded) return `<section class="hm3-core" aria-label="오늘 현황"><ul class="hm3-list">${'<li class="hm3-row hm-skel" aria-hidden="true"></li>'.repeat(4)}</ul></section>`;
     return homeFirstHtml(d) + homeCoreHtml(d) + (hmOff('signals') ? '' : homeSignalsHtml(d)) + (typeof homeBudgetHtml === 'function' && !hmOff('budget') ? homeBudgetHtml(d) : '');
   }
@@ -190,10 +190,10 @@
       const t = pick === 'late' ? p.late[0] : p.today[0], laterTo = typeof todoLaterDay === 'function' ? todoLaterDay().label : '익일로';
       return `<section class="hm-card hm-next hm-next-p" aria-label="우선 처리"><div class="hm-card-h"><h2 class="hm-card-k">우선 처리 업무 · 개인 할 일</h2><span class="hm-badge hm-tone-urgent">${pick === 'late' ? '기한 경과' : '오늘 마감'}</span></div><div class="hm-next-b"><div class="hm-next-t" title="${esc(t.title)}">${typeof todoTitleHtml === 'function' ? todoTitleHtml(t) : esc(t.title)}</div><div class="hm-next-s">${esc(typeof R.homeDueText === 'function' ? R.homeDueText(t.due, day) : t.due || '')}</div></div><div class="hm-next-a"><button class="ch-btn ch-btn-primary" data-act="tdSel" data-id="${esc(t.id)}">개인 할 일 열기</button>${t.canProgress ? `<button type="button" class="hm-link" data-act="homeTd" data-v="done" data-id="${esc(t.id)}"${homeTdBusy ? ' disabled' : ''} aria-label="완료 처리: ${esc(t.title)}">${homeTdBusy === 'done:' + t.id ? '저장 중…' : '완료'}</button>` : ''}${t.readonly ? '' : `<button type="button" class="hm-link" data-act="homeTd" data-v="later" data-id="${esc(t.id)}"${homeTdBusy ? ' disabled' : ''} aria-label="기한을 ${esc(laterTo)} 연기: ${esc(t.title)}">${homeTdBusy === 'later:' + t.id ? '저장 중…' : esc(laterTo) + ' 연기'}</button>`}<button class="hm-link" data-act="homeOpenToday">할 일 목록 보기</button></div>${fu('my:' + t.id)}</section>`;
     }
-    const emptyTail = d.taskGaps ? '일부 자료를 조회하지 못해 전체 할 일을 확인할 수 없습니다.' : d.refN ? `부서 참고 공문 ${d.refN}건이 등록되어 있습니다.` : p && p.known ? '오늘까지인 개인 ToDo도 없습니다.' : '개인 ToDo는 할 일 목록에서 확인하세요.';
+    const emptyTail = d.taskGaps ? '일부 자료 미조회 (전체 확인 불가)' : d.refN ? `부서 참고 공문 ${d.refN}건` : p && p.known ? '오늘 마감 개인 할 일 없음' : '개인 할 일은 목록에서 확인';
     return pick === 'gw'
       ? `<section class="hm-card hm-next" aria-label="우선 처리"><div class="hm-card-h"><h2 class="hm-card-k">우선 처리 업무 · 그룹웨어</h2><span class="hm-badge hm-tone-${tone(next.state)}">${esc(STATE_NAME[next.state] || '')}</span></div><div class="hm-next-b"><div class="hm-next-t">${esc(next.title)}</div><div class="hm-next-s">${esc(reason)} · ${esc(next.deadline ? '기한 ' + next.deadline : '확인된 기한 없음')}<br>다음: ${esc(next.sub || '업무 상세 확인')}</div></div><div class="hm-next-a"><button class="ch-btn ch-btn-primary" data-act="homeNext" data-v="${esc(next.key)}">${nextLabel}</button><button class="hm-link" data-act="homeOpenToday">할 일 목록 보기</button></div>${fu('gw:' + next.key)}</section>`
-      : `<section class="hm-card hm-next hm-next-ok" aria-label="우선 처리"><div class="hm-card-h"><h2 class="hm-card-k">${d.taskGaps ? '그룹웨어 업무를 모두 확인할 수 없습니다' : '현재 확인된 내 일 없음'}</h2></div><div class="hm-next-s">${S.lastRefresh ? esc(hhmm(S.lastRefresh)) + ' 조회 기준 · ' : ''}${emptyTail}</div></section>`;
+      : `<section class="hm-card hm-next hm-next-ok" aria-label="우선 처리"><div class="hm-card-h"><h2 class="hm-card-k">${d.taskGaps ? '그룹웨어 업무를 모두 확인할 수 없습니다' : '현재 확인된 내 일 없음'}</h2></div><div class="hm-next-s">${S.lastRefresh ? esc(hhmm(S.lastRefresh)) + ' 기준 · ' : ''}${emptyTail}</div></section>`;
   }
   // 핵심 4: 할 일·일정·근태는 줄로, 예산 집행(집행률 막대)과 연차(고리)는 home/home-cards.js의 카드로 보여 준다. 줄마다 요약 한 줄 + 주 동작 하나. 줄을 누르면 그 메뉴로 간다. 예산은 수집기가 이미 읽은 값만 쓴다(홈에서 새로 조회하지 않는다).
   function homeCoreHtml(d) {
@@ -248,7 +248,7 @@
     return typeof teamScopeControlsHtml === 'function' ? teamScopeControlsHtml((d && d.teamDepts) || [], {compact: true}) : '';
   }
   // 자원 예약을 다 읽지 못했을 때의 말. 없다고 하지 않는다.
-  const homeResGap = d => d.resLoading ? '자원 예약을 확인하는 중입니다.' : d.resError ? '자원 예약을 조회하지 못했습니다.' : d.resUnknown ? '오늘 자원 예약 조회 여부를 확인할 수 없습니다.' : d.resPartial ? '자원 예약은 일부 자원만 조회했습니다.' : '';
+  const homeResGap = d => d.resLoading ? '자원 예약 확인 중' : d.resError ? '자원 예약 조회 실패' : d.resUnknown ? '오늘 자원 예약 미확인' : d.resPartial ? '자원 예약 일부만 조회' : '';
   const homeResSort = d => [...(d.resources || [])].sort((a, b) => String(a.from || '').localeCompare(String(b.from || '')));
   const homeResList = rows => `<ul class="hm-tl">${rows.map(r => `<li class="hm-tl-car"><span class="hm-tl-t">${esc(r.when || (r.from + (r.to ? '~' + r.to : '')))}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`).join('')}</ul>`;
   // 오른쪽: 오늘 일정(하루 띠 + 목록 + 자리 비움), 자원 예약, 잔여 연차. (자동화는 설정에서 관리, 챙겨 둘 것은 왼쪽)
@@ -257,13 +257,13 @@
     const tl = R.homeTimelineCompact(d.timeline, 30);
     const awayLine = R.homeAwayLine(d.away.map(x => ({name: x.name, label: x.label})), 3);
     const gaps = [];
-    if (d.scheduleUnknown) gaps.push('그룹웨어 일정 조회 또는 오늘 날짜 범위를 확인할 수 없습니다.');
+    if (d.scheduleUnknown) gaps.push('그룹웨어 일정 범위 미확인');
     const holiday = (d.holidays || []).map(h => h.title || '휴일').join(' · ');
     const dayInfo = typeof R.homeDayInfo === 'function' ? R.homeDayInfo({date: R.kstNow(new Date()).date, holidays: d.holidays || []}) : null;
     // v1.82: 하루 띠(일정 그래프)는 일정이 0건이어도 그린다. 다른 날을 보는 중이면 그날 목록은 띠 안에서 보이고, 아래 오늘 목록·안내는 감춘다.
     // 부서 사람이 띠의 줄로 보이면 '자리 비움' 글 줄은 겹치므로 뺀다.
     const railOff = homeRailOff(), laneAway = d.away.some(x => x && !x.mine);
-    const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '근태 · 자원 일정'}</h3>${homeTeamScopeHtml(d)}</div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(homeTlRow).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부가 미확인입니다. 확인 후 다시 안내합니다.</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '조회된 그룹웨어 일정은 없고, 일정 막대의 부재·근무는 직원 근태 기준입니다. 구글 일정은 별도로 확인하세요.' : '조회된 그룹웨어 일정이 없습니다. 구글 일정은 별도로 확인하세요.'}${typeof allowed === 'function' && allowed('googleCalendar') ? ' <button type="button" class="hm-link" data-act="homeTile" data-v="gcal">구글 캘린더 보기</button>' : ''}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">부재</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태를 조회하지 못해 부재 현황을 확인할 수 없습니다.</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태를 확인하는 중입니다.</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 조회 여부를 확인할 수 없습니다.</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
+    const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '근태 · 자원 일정'}</h3>${homeTeamScopeHtml(d)}</div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(homeTlRow).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부 미확인</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '그룹웨어 일정 없음 (막대는 근태 기준 · 구글 별도 확인)' : '그룹웨어 일정 없음 (구글 별도 확인)'}${typeof allowed === 'function' && allowed('googleCalendar') ? ' <button type="button" class="hm-link" data-act="homeTile" data-v="gcal">구글 캘린더 보기</button>' : ''}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">부재</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태 조회 실패 (부재 미확인)</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태 확인 중</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 미확인</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
     // 자원 예약은 하루 띠의 자원 줄에 있다. 띠를 숨겼을 때만 목록을 따로 둔다(같은 예약을 두 번 보이지 않는다).
     const homeResSection = () => { const rows = homeResSort(d), gap = homeResGap(d); return hmOff('resources') || (!rows.length && !gap) ? '' : `<section class="hm-card hm-today hm-res" aria-label="오늘 자원 예약"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">오늘 자원 예약 (직원 전체)</h3></div>${rows.length ? homeResList(rows) : ''}${gap ? `<div class="hm-empty">${gap}</div>` : ''}</section>`; };
     // v1.23: 남은 연차는 핵심 4의 근태 줄, 부서 참고는 할 일(그룹웨어 › 부서 참고)으로 옮겼다. 자동화는 만든 것이 있을 때만 보이고 관리는 설정에서 한다.
@@ -277,8 +277,8 @@
   let homeRiskOpen = false, homeRiskLast = [];
   function homeRiskListHtml() {
     const rows = homeRiskLast.slice(0, 5), more = homeRiskLast.length - rows.length;
-    const gap = groupwareTaskGaps() ? '<p class="hm-risk-n">일부 자료를 조회하지 못해 빠진 일이 있을 수 있습니다.</p>' : '';
-    return `<div class="hm-risk" id="hmRisk">${rows.length ? `<ul class="hm-next-l">${rows.map(r => `<li><button type="button" class="hm-next-r" data-act="homeNext" data-v="${esc(r.key)}"><span class="hm-next-rt" title="${esc(r.title)}">${esc(r.title)}</span><span class="hm-next-rs${r.level === 0 ? ' hot' : ''}">${esc(r.why.join(' · '))}</span></button></li>`).join('')}</ul>` : ''}${more > 0 ? `<p class="hm-risk-n">외 ${more}건은 할 일 목록에서 볼 수 있습니다.</p>` : ''}${gap}</div>`;
+    const gap = groupwareTaskGaps() ? '<p class="hm-risk-n">일부 자료 미조회 (누락 가능)</p>' : '';
+    return `<div class="hm-risk" id="hmRisk">${rows.length ? `<ul class="hm-next-l">${rows.map(r => `<li><button type="button" class="hm-next-r" data-act="homeNext" data-v="${esc(r.key)}"><span class="hm-next-rt" title="${esc(r.title)}">${esc(r.title)}</span><span class="hm-next-rs${r.level === 0 ? ' hot' : ''}">${esc(r.why.join(' · '))}</span></button></li>`).join('')}</ul>` : ''}${more > 0 ? `<p class="hm-risk-n">외 ${more}건 (할 일 목록)</p>` : ''}${gap}</div>`;
   }
   HOME_ACTS.homeRisks = () => { homeRiskOpen = !homeRiskOpen; homePartialRefresh(); };
   function homeRiskSig() {
