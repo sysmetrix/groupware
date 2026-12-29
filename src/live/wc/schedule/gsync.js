@@ -1,6 +1,6 @@
 // GW 비서 · 구글 캘린더 동기화 (그룹웨어 → 구글, 스킬 bwyf-gcal-sync 원칙)
-// 원칙: 결재완료 건만 등록 후보 / 레이어(캘린더) 격리 / 메모는 스킬 표준 서식 / 사전 승인 — 이 화면은 구글 일정 작성 화면을
-//       미리 채워 열 뿐이고 [저장]은 사용자가 직접 누른다. 구글 캘린더 내용은 읽지 않으므로 "등록함"은 사용자가 표시한 값이다.
+// 원칙: 결재완료 건만 등록 후보 / 레이어(캘린더) 격리 / 메모는 스킬 표준 서식 / 사전 승인 — 사용자가 내용을 펼쳐 보고 [구글에 등록]을 누른 한 건만
+//       저장한다(schedule/new-event.js gcalAdd). 확장이 예전 판이거나 캘린더를 고르지 않았으면 작성 화면을 채워 열고 [저장]은 사용자가 누른다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
   const gsyncState = () => (S.gsync = S.gsync || {open: '', status: '', layer: 'all'});
@@ -43,18 +43,18 @@
     const stale = gsyncIsStale(plan);
     const cmpBtn = plan ? gsyncCompareButton(st) : '';
     const head = pgh('설정', '', cmpBtn + (plan && plan.counts.ready && !stale ? `<button class="btn sm primary" data-act="gsyncNext">${ic('plus')}구글에 없는 일정 하나 열기</button>` : ''));
-    const rules = `<details class="box tip gs-rules"><summary class="u-cursor-pointer"><b>다음과 같이 등록합니다</b></summary><ul><li>그룹웨어에 <b>결재완료</b>된 내 근태(출장·시간외·휴가)와 문서에서 읽은 기한만 후보가 됩니다. 결재 중인 건은 보류합니다.</li><li>근태와 기한은 아래 <b>등록할 캘린더</b>에서 고른 캘린더에 나눠 등록합니다(섞지 않습니다).</li><li>[구글에 등록]을 누르면 내용이 채워진 구글 일정 작성 화면이 열립니다. <b>캘린더와 내용을 확인하고 [저장]은 직접 누르세요.</b> GW 비서는 대신 저장하지 않습니다.</li><li>이미 등록했는지는 <b>구글 캘린더를 실제로 읽어 대조</b>한 결과로 보여 줍니다(아래 대조 상태 참고). 대조하지 않은 건 “대조 전”이며 “등록 전”이라고 단정하지 않습니다.</li></ul></details>`;
+    const rules = `<details class="box tip gs-rules"><summary class="u-cursor-pointer"><b>다음과 같이 등록합니다</b></summary><ul><li>그룹웨어에 <b>결재완료</b>된 내 근태(출장·시간외·휴가)와 문서에서 읽은 기한만 후보가 됩니다. 결재 중인 건은 보류합니다.</li><li>근태와 기한은 아래 <b>등록할 캘린더</b>에서 고른 캘린더에 나눠 등록합니다(섞지 않습니다).</li><li>${gcalCanAdd() ? '항목을 펼쳐 내용을 확인하고 <b>[구글에 등록]을 누르면 그 일정 한 건이 바로 저장됩니다.</b> 누르지 않은 일정은 저장하지 않습니다.' : '[구글에 등록]을 누르면 내용이 채워진 구글 일정 작성 화면이 열립니다. <b>캘린더와 내용을 확인하고 [저장]은 직접 누르세요.</b>'}</li><li>이미 등록했는지는 <b>구글 캘린더를 실제로 읽어 대조</b>한 결과로 보여 줍니다(아래 대조 상태 참고). 대조하지 않은 건 “대조 전”이며 “등록 전”이라고 단정하지 않습니다.</li></ul></details>`;
     if (!plan) return `${head}${rules}<div class="list">${'<div class="sk row"></div>'.repeat(4)}</div><p class="muted"><span class="spin"></span> 내 근태 신청 내역을 조회 중입니다…</p>`;
     const googleCnt = plan.items.filter(i => i.state === 'synced' && i.verified === 'google').length;
     const userCnt = plan.items.filter(i => i.state === 'synced' && i.verified === 'user').length;
-    const cmpBanner = plan.compared ? `<div class="box tip" role="status" aria-live="polite">마지막 조회 성공: <b>${Number.isFinite(plan.comparedAt) && plan.comparedAt > 0 && Number.isFinite(new Date(plan.comparedAt).getTime()) ? esc(new Date(plan.comparedAt).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})) + ' (한국 시간)' : '시각 미확인'}</b> · 확인한 날짜 ${(plan.comparedDates || []).length}일${plan.unknownDates && plan.unknownDates.length ? ` · 확인하지 못한 날짜 ${plan.unknownDates.length}일` : ''} · 구글 확인 ${googleCnt}${userCnt ? ` · 직접 표시 ${userCnt}` : ''} · 비슷한 일정 ${plan.counts.similar} · 구글에 없음 ${plan.counts.ready}${plan.counts.unverified ? ` · 대조 전 ${plan.counts.unverified}` : ''}${gsyncCompareNote(st)}</div>` : `<div class="box warn"><b>아직 구글 캘린더와 대조하지 않았습니다.</b> 아래 후보는 “대조 전”이며 이미 구글에 있을 수 있습니다.${gsyncCompareNote(st)}</div>`;
+    const cmpBanner = plan.compared ? `<div class="box tip" role="status" aria-live="polite">마지막 조회 성공: <b>${Number.isFinite(plan.comparedAt) && plan.comparedAt > 0 && Number.isFinite(new Date(plan.comparedAt).getTime()) ? esc(new Date(plan.comparedAt).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})) + ' (한국 시간)' : '시각 미확인'}</b> · 확인한 날짜 ${(plan.comparedDates || []).length}일${plan.unknownDates && plan.unknownDates.length ? ` · 확인하지 못한 날짜 ${plan.unknownDates.length}일` : ''} · 구글 확인 ${googleCnt}${userCnt ? ` · 등록됨으로 적어 둠 ${userCnt}` : ''} · 비슷한 일정 ${plan.counts.similar} · 구글에 없음 ${plan.counts.ready}${plan.counts.unverified ? ` · 대조 전 ${plan.counts.unverified}` : ''}${gsyncCompareNote(st)}</div>` : `<div class="box warn"><b>아직 구글 캘린더와 대조하지 않았습니다.</b> 아래 후보는 “대조 전”이며 이미 구글에 있을 수 있습니다.${gsyncCompareNote(st)}</div>`;
     const staleBanner = stale ? '<div class="box warn"><b>오래된 대조 결과입니다.</b> 구글 일정은 변경됐을 수 있으니 새로 대조하기 전에는 아래 결과를 현재 상태로 판단하거나 중복 등록하지 마세요.</div>' : '';
     const diffBanner = plan.diffs && plan.diffs.length ? `<div class="box warn"><b>구글 캘린더 변경·취소 확인 필요 (${plan.diffs.length}건)</b>${plan.diffs.slice(0, 6).map(df => `<div class="trow"><span><span class="bdg ${df.action === 'cancel' ? 'urgent' : 'check'}">${df.action === 'cancel' ? '취소됨' : df.action === 'update' ? '변경 확인' : '미일치'}</span> ${esc(df.date.slice(4, 6) + '/' + df.date.slice(6))} <b>${esc(df.googleTitle || df.title)}</b> · <span class="muted">${esc(df.detail)}</span></span><a class="btn sm" href="${esc('https://calendar.google.com/calendar/u/0/r/search?q=' + encodeURIComponent(df.docNo || df.googleTitle || df.title))}" target="_blank" rel="noopener">구글에서 확인</a></div>`).join('')}</div>` : '';
     // 올릴 캘린더: 이름으로 찾지 못해도 여기서 직접 고르면 연결된다(이름을 정확히 맞춰 적을 필요가 없다).
     const calsAll = gsyncCals();
     const needKeys = ['attend', ...(plan.items.some(i => i.source === 'deadline') ? ['personal'] : [])];
     const calName = x => x.name || x.id.replace(/@.*/, '').slice(0, 24);
-    const pickRow = k => { const cur = R.gsyncCalendarId(calsAll, R.GSYNC_LAYERS[k]); return `<label class="gs-pick"><span>${k === 'attend' ? '근태(출장·시간외·휴가)' : '기한'}</span><select class="f${cur ? '' : ' on'}" data-gsl="${k}" aria-label="${k === 'attend' ? '근태' : '기한'} 일정을 등록할 캘린더"><option value="">고르지 않음</option>${calsAll.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(calName(x))}</option>`).join('')}</select></label>`; };
+    const pickRow = k => { const cur = R.gsyncCalendarId(calsAll, R.GSYNC_LAYERS[k]); return `<label class="gs-pick"><span>${k === 'attend' ? '근태(출장·시간외·휴가)' : '기한'}</span><select class="f${cur ? '' : ' on'}" data-gsl="${k}"${gsyncState().saving ? ' disabled' : ''} aria-label="${k === 'attend' ? '근태' : '기한'} 일정을 등록할 캘린더"><option value="">고르지 않음</option>${calsAll.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(calName(x))}</option>`).join('')}</select></label>`; };
     const missing = needKeys.filter(k => !R.gsyncCalendarId(calsAll, R.GSYNC_LAYERS[k]));
     const warn = !calsAll.length
       ? `<div class="box warn">구글 일정에 등록한 캘린더가 없습니다. 먼저 내 구글 계정을 등록해 주세요. <button class="btn sm" data-act="view" data-v="gcal">구글 일정에서 등록하기</button></div>`
@@ -67,7 +67,7 @@
     const bar = `<div class="bar">${seg(st.status, 'gsyncStatus', [['todo', `구글에 없음 ${c.ready}`], ['check', `확인 필요 ${c.similar + c.unverified}`], ['synced', `등록됨 ${c.synced}`], ['hold', `보류 ${c.hold}`], ['all', '전체']])}${seg(st.layer, 'gsyncLayer', [['all', '근태·기한 모두'], ['attend', '근태'], ['deadline', '기한']])}</div>`;
     const row = (ev, index) => {
       const open = st.open === ev.key;
-      const detail = open ? `<div class="gs-detail" id="gs-detail-${index}" role="region" aria-label="${esc(ev.title)} 상세"><dl class="gs-kv"><div><dt>캘린더</dt><dd>${ev.calId ? esc(calName(calsAll.find(c => c.id === ev.calId) || {id: ev.calId})) : '<span class="muted">고르지 않음</span>'}</dd></div><div><dt>일시</dt><dd>${esc(gsyncMd(ev))}${ev.time ? ' ' + esc(ev.time) : ' 종일'}</dd></div>${ev.location ? `<div><dt>장소</dt><dd>${esc(ev.location)}</dd></div>` : ''}${ev.docNo ? `<div><dt>문서번호</dt><dd>${esc(ev.docNo)}</dd></div>` : ''}</dl>${ev.match && ev.match.title ? `<div class="gs-found">${ev.state === 'synced' ? '구글 캘린더에서 확인됨' : '구글에 있는 비슷한 일정'}: <b>${esc(ev.match.title)}</b>${ev.match.cal ? ` <span class="muted">(${esc(ev.match.cal)})</span>` : ''}</div>` : ev.verified === 'user' ? '<div class="gs-found">사용자가 “등록 완료”로 표시함</div>' : ''}<div class="gs-memo-k">새로 올린다면 구글 일정 메모(설명)에 들어갈 내용</div><pre class="gs-memo">${esc(ev.details)}</pre><div class="acts">${ev.state === 'hold' ? '<span class="muted">결재가 끝나면 등록할 수 있습니다.</span>' : `<button class="btn ${ev.state === 'ready' || ev.state === 'unverified' ? 'primary' : ''}" data-act="gsyncUp" data-v="${esc(ev.key)}">${ic('ext')}${ev.state === 'synced' ? '그래도 새로 등록' : ev.state === 'similar' ? '새로 등록' : '구글에 등록'}</button>`}<button class="btn" data-act="gsyncFind" data-v="${esc(ev.key)}">구글에서 찾아보기</button>${ev.state === 'hold' || ev.verified === 'google' ? '' : ev.state === 'synced' ? `<button class="btn" data-act="gsyncMark" data-v="${esc(ev.key)}">등록됨 표시 해제</button>` : `<button class="btn" data-act="gsyncMark" data-v="${esc(ev.key)}">이미 올려져 있어요 (등록됨 표시)</button>`}</div></div>` : '';
+      const detail = open ? `<div class="gs-detail" id="gs-detail-${index}" role="region" aria-label="${esc(ev.title)} 상세"><dl class="gs-kv"><div><dt>캘린더</dt><dd>${ev.calId ? esc(calName(calsAll.find(c => c.id === ev.calId) || {id: ev.calId})) : '<span class="muted">고르지 않음</span>'}</dd></div><div><dt>일시</dt><dd>${esc(gsyncMd(ev))}${ev.time ? ' ' + esc(ev.time) : ' 종일'}</dd></div>${ev.location ? `<div><dt>장소</dt><dd>${esc(ev.location)}</dd></div>` : ''}${ev.docNo ? `<div><dt>문서번호</dt><dd>${esc(ev.docNo)}</dd></div>` : ''}</dl>${ev.match && ev.match.title ? `<div class="gs-found">${ev.state === 'synced' ? '구글 캘린더에서 확인됨' : '구글에 있는 비슷한 일정'}: <b>${esc(ev.match.title)}</b>${ev.match.cal ? ` <span class="muted">(${esc(ev.match.cal)})</span>` : ''}</div>` : ev.verified === 'user' ? '<div class="gs-found">이 PC에 등록됨으로 적어 둔 일정(다음 대조 때 구글에서 다시 확인합니다)</div>' : ''}<div class="gs-memo-k">새로 올린다면 구글 일정 메모(설명)에 들어갈 내용</div><pre class="gs-memo">${esc(ev.details)}</pre>${st.fail && st.fail.key === ev.key ? `<p class="err" role="alert">${esc(st.fail.text)}</p>` : ''}<div class="acts">${ev.state === 'hold' ? '<span class="muted">결재가 끝나면 등록할 수 있습니다.</span>' : `<button class="btn ${ev.state === 'ready' || ev.state === 'unverified' ? 'primary' : ''}" data-act="gsyncUp" data-v="${esc(ev.key)}"${st.saving ? ' disabled' : ''}>${st.saving === ev.key ? '<span class="spin"></span> 저장 중' : `${ic(ev.calId && gcalCanAdd() ? 'plus' : 'ext')}${ev.state === 'synced' || (st.fail && st.fail.key === ev.key && st.fail.doubt) ? '그래도 새로 등록' : ev.state === 'similar' ? '새로 등록' : '구글에 등록'}`}</button>${st.fail && st.fail.key === ev.key && !st.fail.doubt ? `<button class="btn" data-act="gsyncTab" data-v="${esc(ev.key)}">${ic('ext')}구글 화면에서 저장</button>` : ''}`}<button class="btn" data-act="gsyncFind" data-v="${esc(ev.key)}">구글에서 찾아보기</button>${ev.state === 'hold' || ev.verified === 'google' ? '' : ev.state === 'synced' ? `<button class="btn" data-act="gsyncMark" data-v="${esc(ev.key)}">등록됨 표시 해제</button>` : `<button class="btn" data-act="gsyncMark" data-v="${esc(ev.key)}">이미 올려져 있어요 (등록됨 표시)</button>`}</div></div>` : '';
       return `<div class="gs-row gs-${ev.state}"><button class="gs-main" data-act="gsyncOpen" data-v="${esc(ev.key)}" aria-expanded="${open}"${open ? ` aria-controls="gs-detail-${index}"` : ''}><span class="gs-l"><span class="gs-date">${esc(gsyncMd(ev))}</span><span class="gs-title">${esc(ev.title)}</span><span class="gs-sub">${esc(ev.time || '종일')}${ev.location ? ' · ' + esc(ev.location) : ''}</span></span><span class="gs-r"><span class="bdg ${ev.source === 'deadline' ? 'tag' : 'info'}">${esc(ev.source === 'deadline' ? '기한' : '근태')}</span><span class="bdg ${ev.state === 'synced' ? 'confirm' : ev.state === 'hold' ? 'check' : 'todo'}">${esc(GSYNC_STATE_NAME[ev.state])}</span></span></button>${detail}</div>`;
     };
     const busyBanner = st.busy ? '<div class="box warn" role="status" aria-live="polite"><b>구글 캘린더를 읽는 중입니다.</b> 읽을 때까지 아래 표시는 확정이 아니므로 등록하지 마세요. 읽는 동안 보이지 않는 탭이 잠시 열렸다 닫힙니다.</div>' : '';
@@ -172,14 +172,35 @@
   HOME_ACTS.gsyncOpen = (el, v) => { const st = gsyncState(); st.open = st.open === v ? '' : v; renderMain(); };
   HOME_ACTS.gsyncStatus = (el, v) => { gsyncState().status = v; renderMain(); };
   HOME_ACTS.gsyncLayer = (el, v) => { gsyncState().layer = v; renderMain(); };
-  function gsyncOpenForm(ev) {
+  const gsyncForm = ev => { const [a, b] = ev.dates.split('/'), hm = x => (x.length > 8 ? `${x.slice(9, 11)}:${x.slice(11, 13)}` : ''), allDay = a.length === 8; return {title: ev.title, start: a.slice(0, 8), end: allDay ? R.gviewShift(b, -1) : b.slice(0, 8), from: hm(a), to: hm(b), allDay, place: ev.location || ''}; }; // 자정을 넘기는 일정은 구글에 넣는 날짜(dates)가 맞다
+  // 펼쳐 본 한 건을 바로 저장한다. 저장했다는 구글의 답을 받았거나 구글 달력에서 확인했을 때만 '등록됨'으로 적는다.
+  async function gsyncStore(ev) {
+    const st = gsyncState(), key = ev.key, form = gsyncForm(ev), old = gvTwinIds(form, ev.calId), who = () => currentKey + '|' + String(gsyncCfg().email || '').trim().toLowerCase(), me = who();
+    if (st.saving) { toast('앞의 일정을 저장하고 있습니다. 끝난 뒤 다시 눌러 주세요.'); return; }
+    st.saving = key; st.fail = null; renderMain();
+    let r = await gcalAdd(ev, ev.calId);
+    if (r.error === 'unsure' && who() === me) { const had = await gvCheckSaved(form, ev.calId, old); r = had ? {ok: true} : {ok: false, error: had === false ? 'missing' : 'unsure'}; }
+    st.saving = '';
+    if (r.ok) {
+      if (who() === me) {
+        const c = gsyncCfg(), scope = gsyncScope(c);
+        c.synced = {...(c.syncedScope === scope ? c.synced || {} : {}), [key]: Date.now()}; c.syncedScope = scope;
+        saveLocal(); gvAddSaved(form, ev.calId, false, old);
+      }
+      toast(`“${ev.title}” 일정을 구글 캘린더에 저장했습니다.`);
+    } else { logError('gcal.add', r.error); st.fail = {key, text: gaddText(r), doubt: r.error === 'unsure'}; toast(gaddFail(ev.title, r)); }
+    renderMain();
+  }
+  function gsyncOpenForm(ev, tab = false) {
     if (!ev || ev.state === 'hold') return;
     if (gsyncIsStale(gsyncGet())) { toast('대조 결과가 오래되었습니다. 새로 대조한 뒤 등록해 주세요.'); return; }
+    if (!tab && ev.calId && gcalCanAdd()) return gsyncStore(ev);
     if (!openExternalTab(R.gsyncUrl(ev, ev.calId))) { toast('새 탭이 막혔습니다. 팝업을 허용한 뒤 다시 눌러 주세요.'); return; }
     toast(ev.calId ? '구글 일정 작성 화면을 열었습니다. 캘린더와 내용을 확인하고 [저장]을 눌러 주세요.' : '구글 일정 작성 화면을 열었습니다. 캘린더를 “' + ev.layer + '”로 고른 뒤 [저장]을 눌러 주세요.');
   }
-  HOME_ACTS.gsyncUp = (el, v) => gsyncOpenForm(gsyncEv(v));
-  HOME_ACTS.gsyncNext = () => { const p = gsyncGet(); const ev = p && p.items.find(i => i.state === 'ready'); if (!ev) { toast('구글에 없는 일정이 없습니다.'); return; } gsyncState().open = ev.key; gsyncOpenForm(ev); renderMain(); };
+  HOME_ACTS.gsyncUp = (el, v) => { gsyncOpenForm(gsyncEv(v)); };
+  HOME_ACTS.gsyncTab = (el, v) => { gsyncOpenForm(gsyncEv(v), true); };
+  HOME_ACTS.gsyncNext = () => { const p = gsyncGet(); const ev = p && p.items.find(i => i.state === 'ready'); if (!ev) { toast('구글에 없는 일정이 없습니다.'); return; } gsyncState().open = ev.key; if (!(ev.calId && gcalCanAdd())) gsyncOpenForm(ev); renderMain(); root.querySelector(`[data-act="gsyncUp"][data-v="${CSS.escape(ev.key)}"]`)?.focus(); }; // 바로 저장되는 화면에서는 내용을 먼저 보고 누르게 펼치기만 한다
   HOME_ACTS.gsyncFind = (el, v) => { const ev = gsyncEv(v); if (!ev) return; if (!openExternalTab('https://calendar.google.com/calendar/u/0/r/search?q=' + encodeURIComponent(ev.docNo || ev.title))) toast('새 탭이 막혔습니다. 팝업을 허용한 뒤 다시 눌러 주세요.'); };
   HOME_ACTS.gsyncMark = (el, v) => {
     const ev = gsyncEv(v); if (!ev || ev.state === 'hold') return;

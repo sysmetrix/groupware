@@ -83,6 +83,17 @@ export function gviewReadMonth(raw, mk) {
   const missing = days.filter((d8, i) => broken.has(d8) || got[i] !== Number((String(heads[i]).match(/일정 (\d+)개/) || [])[1] || 0));
   return {events: gviewSort([...map.values()]), days, missing, bad: ''};
 }
+/** 새 일정 창에서 방금 저장한 일정을, 구글에서 다시 읽기 전까지 달력에 보일 기록으로. 구글 주소표(eid)를 아직 모르므로 고치기 단추는 없다(ro). */
+export function gviewSaved(f, cal = {}) {
+  const d = v => String(v || '').replace(/-/g, ''), start = d(f.start), title = String(f.title || '').replace(/\s+/g, ' ').trim();
+  return {key: `new|${title}|${start}${f.allDay ? '' : f.from}`, title, cal: cal.name || '', cid: cal.id || '', calKey: '', place: f.place || '', start, end: d(f.end || f.start), from: f.allDay ? '' : f.from, to: f.allDay ? '' : f.to, allDay: !!f.allDay, eid: '', ro: true, due: /^\[마감\]\s*\S/.test(title), day0: start};
+}
+/** 읽은 일정 가운데 방금 저장한 일정과 같은 것(날짜·시각·캘린더·제목). 제목은 글자만 견준다(구글이 띄어쓰기·부호를 다르게 보일 수 있다). */
+export const gviewSame = (events, x) => gviewTwins(events, x)[0] || null;
+export function gviewTwins(events, x) {
+  const n = s => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  return (events || []).filter(e => e !== x && e.start === x.start && gviewLastDay(e) === gviewLastDay(x) && e.allDay === x.allDay && e.from === x.from && (!x.to || e.to === x.to || !e.to) && (!e.cid || !x.cid || e.cid === x.cid) && n(e.title) === n(x.title));
+}
 export const gviewSort = list => list.slice().sort((a, b) => a.start.localeCompare(b.start) || (b.allDay - a.allDay) || a.from.localeCompare(b.from) || a.title.localeCompare(b.title, 'ko'));
 /** 캘린더 설정 목록에서 이 일정의 캘린더. 주소가 같은 것, 없으면 이름이 같은 것이 하나뿐일 때만. 구분할 수 없으면 null. */
 export function gviewCalOf(ev, cals) {

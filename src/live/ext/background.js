@@ -1,6 +1,6 @@
 // GW 비서 · 구글 캘린더 읽기 도우미 (확장 프로그램 서비스 워커)
 // 하는 일: 그룹웨어 화면의 GW 비서가 "이 날짜들의 구글 일정을 읽어 달라"고 하면, 보이지 않는 탭에서 구글 캘린더 일 보기를 열어
-//         일정 문장만 읽어 돌려준다. 구글 캘린더를 고치거나 저장하지 않는다(읽기 전용). 구글 로그인 정보·쿠키는 읽지 않는다.
+//         일정 문장만 읽어 돌려준다. 저장은 사용자가 새 일정 창에서 [저장]을 눌렀을 때 그 일정 한 건만 한다(gcal-add). 있는 일정을 고치거나 지우지 않고, 구글 로그인 정보·쿠키는 읽지 않는다.
 // 안전: 그룹웨어(gw.bwyf.or.kr) 화면에서 온 요청만 받고, 날짜는 형식·범위·개수를 확인한다. 한 번에 한 작업만 한다.
 'use strict';
 
@@ -321,6 +321,122 @@ function handleCalMonthPort(port) {
     let r = {ok: false, error: 'bad-request'};
     if (typeof tabId === 'number' && typeof name === 'string' && FRAME_NAME_RE.test(name)) { try { r = await readMonth(tabId, name, cals, () => gone); } catch (e) { r = {ok: false, error: 'failed'}; } }
     if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, r)); } catch (e) { /* ignore */ } }
+  });
+}
+// v1.281 구글 일정 저장: 그룹웨어 화면의 새 일정 창에서 사용자가 [저장]을 눌렀을 때만, 보이지 않는 탭에서 구글 작성 화면을 채워 열고 저장까지 한다.
+// 안전: 값은 형식·길이를 확인하고 주소는 여기서 직접 만든다(참석자·반복은 받지 않는다). 로그인 계정과 제목·날짜·시각·캘린더가 화면에 그대로 들어간 것을
+//       두 번 확인한 뒤 [저장]을 한 번만 누른다. 구글이 저장했다고 답해야 성공이고, 누른 뒤 답을 못 받으면 '모름(unsure)'으로 돌려준다(다시 누르지 않는다).
+const ADD_FORM_MS = 40000, ADD_SAVE_MS = 25000, ADD_ALL_MS = 95000, ADD_ACCOUNTS = 4; // 화면은 150초까지 기다린다
+function addJob(m) {
+  const text = (v, n) => (typeof v === 'string' && v.length <= n ? v.replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, ' ').trim() : null);
+  if (!m || typeof m !== 'object') return null;
+  const title = text(m.title, 200), details = text(m.details || '', 3000), place = text(m.location || '', 300);
+  const cal = typeof m.cal === 'string' && m.cal.length <= 200 && CAL_ID_RE.test(m.cal) ? m.cal.toLowerCase() : '', want = typeof m.want === 'string' && m.want.length <= 200 && GOOGLE_MAIL_RE.test(m.want.trim()) ? m.want.trim().toLowerCase() : '';
+  const d = /^(\d{8})(?:T([01]\d|2[0-3])([0-5]\d)00)?\/(\d{8})(?:T([01]\d|2[0-3])([0-5]\d)00)?$/.exec(typeof m.dates === 'string' ? m.dates : '');
+  if (!title || title.includes('\n') || details === null || place === null || !cal || !want || !d || !validDate(d[1]) || !validDate(d[4]) || !d[2] !== !d[5]) return null;
+  const allDay = !d[2], from = allDay ? '' : d[2] + ':' + d[3], to = allDay ? '' : d[5] + ':' + d[6];
+  if (d[4] + to <= d[1] + from) return null;
+  // 종일 일정의 주소는 끝나는 날의 다음 날을 적고, 작성 화면은 끝나는 날을 보인다.
+  const e = new Date(Date.UTC(+d[4].slice(0, 4), +d[4].slice(4, 6) - 1, +d[4].slice(6) - (allDay ? 1 : 0))).toISOString().slice(0, 10).replace(/-/g, '');
+  // 구글은 설명을 서식(HTML)으로 읽으므로 꺾쇠를 글자로 바꿔 넣는다(그대로 넣으면 <…>가 지워진다).
+  const q = 'hl=ko&text=' + encodeURIComponent(title) + '&dates=' + d[0] + '&ctz=Asia%2FSeoul&src=' + encodeURIComponent(cal) + (details ? '&details=' + encodeURIComponent(details.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')) : '') + (place ? '&location=' + encodeURIComponent(place) : '');
+  return {q, want, form: {title, start: d[1], end: e, from, to, allDay, cal, want}};
+}
+// 구글 작성 화면 안에서 실행된다(자기 완결 함수). press가 참이고 모든 칸이 맞을 때만 [저장]을 누른다. 확인과 누르기가 한 번에 일어나 그 사이에 값이 바뀌지 않는다.
+function addStep(f, press) {
+  const g = globalThis, norm = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim(), at = id => document.getElementById(id);
+  const mail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  let account = '';
+  for (const e of document.querySelectorAll('[data-email], a[aria-label], button[aria-label]')) {
+    if (e.closest('[role="main"]')) continue;
+    const lab = e.getAttribute('aria-label') || '', de = e.getAttribute('data-email') || '';
+    if (!de && !/accounts\.google\.com/.test(e.getAttribute('href') || '') && !/^(Google|구글) 계정/.test(lab)) continue;
+    const m = (de + ' ' + lab).match(mail);
+    if (m) { account = m[0].toLowerCase(); break; }
+  }
+  const out = {host: location.host, path: location.pathname, account, form: false, bad: [], pressed: !!g.__bwyfgwPressed, saved: false};
+  const liveText = () => [...document.querySelectorAll('[role="alert"], [role="status"], [aria-live]')].map(e => norm(e.textContent)).filter(Boolean).join(' | ');
+  if (out.pressed) {
+    const live = liveText();
+    out.saved = /일정이 저장되었습니다|일정이 저장됨|일정을 저장했습니다/.test(live);
+    out.refused = !out.saved && live !== g.__bwyfgwLive && /저장할 수 없|저장하지 못|권한이 없|문제가 발생|오류가 발생/.test(live.replace(g.__bwyfgwLive || '', ''));
+    return out;
+  }
+  const btn = at('xSaveBu'), t = at('xTiIn');
+  if (!btn || !t || !/\/eventedit$/.test(location.pathname)) return out;
+  out.form = true;
+  const day = id => { const m = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec((at(id) || {}).value || ''); return m ? m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0') : ''; };
+  const hm = id => { const v = norm((at(id) || {}).value), m = /(\d{1,2}):(\d{2})/.exec(v); return m ? String(/오후|PM/i.test(v) ? +m[1] % 12 + 12 : /오전|AM/i.test(v) ? +m[1] % 12 : +m[1]).padStart(2, '0') + ':' + m[2] : ''; };
+  const need = (name, ok) => { if (!ok) out.bad.push(name); };
+  const all = [...document.querySelectorAll('input[type="checkbox"]')].find(e => e.getAttribute('aria-label') === '종일');
+  need('account', account === f.want);
+  need('title', norm(t.value) === norm(f.title));
+  need('allDay', !!all && all.checked === f.allDay);
+  need('start', day('xStDaIn') === f.start);
+  need('end', day('xEnDaIn') === f.end);
+  if (!f.allDay) { need('from', hm('xStTiIn') === f.from); need('to', hm('xEnTiIn') === f.to); }
+  // 고른 캘린더: 목록에서 선택된 항목의 값은 캘린더 ID를 base64로 감싼 것이다. 캘린더가 하나뿐이라 목록이 없으면 내 기본 캘린더일 때만 맞다고 본다.
+  // 쓸 권한이 없는 캘린더를 넘기면 구글은 내 캘린더 목록 대신 그 캘린더 하나만 보인다. 목록에 내 기본 캘린더가 없으면 저장하지 않는다.
+  const calIds = on => [...document.querySelectorAll('[role="option"]' + (on ? '[aria-selected="true"]' : '') + '[data-value]')].map(e => { try { const b = e.getAttribute('data-value').replace(/-/g, '+').replace(/_/g, '/'); return atob(b + '==='.slice((b.length + 3) % 4)).toLowerCase(); } catch (x) { return ''; } }).filter(x => /^[^\s@]+@[^\s@]+$/.test(x));
+  const ids = calIds(true);
+  need('calendar', ids.length ? ids.length === 1 && ids[0] === f.cal && (f.cal === account || calIds(false).includes(account)) : f.cal === account);
+  need('button', !btn.disabled && btn.getAttribute('aria-disabled') !== 'true');
+  if (press && !out.bad.length) { g.__bwyfgwPressed = true; g.__bwyfgwLive = liveText(); out.pressed = true; btn.click(); }
+  return out;
+}
+async function addEvent(job, step, aborted) {
+  let tab;
+  const url = n => 'https://' + CAL_HOST + '/calendar/u/' + n + '/r/eventedit?' + job.q;
+  const run = async press => { const o = await Promise.race([chrome.scripting.executeScript({target: {tabId: tab.id}, func: addStep, args: [job.form, press]}), sleep(8000).then(() => { throw new Error('script-hang'); })]); return o && o[0] && o[0].result; };
+  try { tab = await chrome.tabs.create({url: url(0), active: false}); await trackTab(tab.id, true); } catch (e) { return {ok: false, error: 'failed'}; }
+  try {
+    const begin = Date.now();
+    let n = 0, t0 = begin, told = false, good = 0, okAt = 0, last = null, first = '', pressed = false;
+    step('open');
+    while (!pressed) {
+      if (aborted()) return {ok: false, error: 'aborted'};
+      if (Date.now() - t0 > ADD_FORM_MS || Date.now() - begin > ADD_ALL_MS) return {ok: false, error: !last ? 'timeout' : !last.account ? 'account-unknown' : last.form ? 'form' : 'timeout', bad: last ? last.bad : []};
+      await sleep(300);
+      let r;
+      if (good >= 1 && !told) { told = true; step('save'); } // 누르기 전에 알린다. 이 뒤에 연결이 끊기면 화면은 '모름'으로 다룬다
+      try { r = await run(good >= 1); } catch (e) { if (good >= 1) { pressed = true; break; } continue; } // 누르는 차례에 답이 끊기면 눌렸을 수 있으므로 다시 누르지 않는다
+      if (!r) continue;
+      if (r.pressed) { pressed = true; break; }
+      if (r.host !== CAL_HOST) return n ? {ok: false, error: 'account', account: first, want: job.want} : {ok: false, error: 'login'};
+      last = r;
+      // 구글에 여러 계정으로 로그인했으면 설정한 계정의 자리(u/0~u/3)를 찾는다. 같은 계정이 다시 나오면 더 없는 것이다.
+      if (r.account && r.account !== job.want && r.path.includes('/u/' + n + '/')) {
+        if (n && r.account === first || n + 1 >= ADD_ACCOUNTS) return {ok: false, error: 'account', account: first || r.account, want: job.want};
+        first = first || r.account; n++; good = 0; okAt = 0; t0 = Date.now(); last = null;
+        try { await chrome.tabs.update(tab.id, {url: url(n)}); } catch (e) { return {ok: false, error: 'failed'}; }
+        continue;
+      }
+      if (n && !r.path.includes('/u/' + n + '/') && r.account === first && Date.now() - t0 > 6000) return {ok: false, error: 'account', account: first, want: job.want};
+      if (!r.form || (n && !r.path.includes('/u/' + n + '/'))) continue;
+      okAt = okAt || Date.now();
+      good = r.bad.length ? 0 : good + 1;
+      if (good === 1) step('check');
+      if (r.bad.length && Date.now() - okAt > (r.bad.join() === 'calendar' ? 5000 : 12000)) return {ok: false, error: r.bad.includes('account') ? 'account-unknown' : r.bad.includes('calendar') ? 'calendar' : 'form', bad: r.bad};
+    }
+    const s0 = Date.now();
+    while (Date.now() - s0 < ADD_SAVE_MS) { await sleep(250); try { const r = await run(false); if (r && r.pressed && r.saved) return {ok: true}; if (r && r.pressed && r.refused) return {ok: false, error: 'refused'}; } catch (e) { /* 화면이 바뀌는 중 */ } }
+    return {ok: false, error: 'unsure'};
+  } finally { try { await chrome.tabs.remove(tab.id); } catch (e) { /* 이미 닫힘 */ } await trackTab(tab.id, false); }
+}
+function handleCalAddPort(port) {
+  let gone = false, used = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  const send = m => { if (!gone) { try { port.postMessage(m); } catch (e) { /* ignore */ } } };
+  port.onMessage.addListener(async msg => {
+    if (used) return; // 연결 하나에 저장 한 번
+    used = true;
+    const job = addJob(msg);
+    if (!job) { send({type: 'result', ok: false, error: 'bad-request'}); return; }
+    if (busy) { send({type: 'result', ok: false, error: 'busy'}); return; }
+    busy = true;
+    try { await cleanupOrphanTabs(true); send(Object.assign({type: 'result'}, await addEvent(job, s => send({type: 'progress', step: s}), () => gone))); }
+    catch (e) { send({type: 'result', ok: false, error: 'failed'}); }
+    finally { busy = false; }
   });
 }
 async function handleCalListPort(port) {
@@ -1029,6 +1145,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name === 'gcal-list') { handleCalListPort(port); return; }
   if (port.name === 'gcal-month') { handleCalMonthPort(port); return; }
   if (port.name === 'fav-icons') { handleFavIconPort(port); return; }
+  if (port.name === 'gcal-add') { handleCalAddPort(port); return; }
   if (port.name === 'news-read') { handleNewsPort(port); return; }
   if (port.name === 'youth-read') { handleYouthPort(port); return; }
   if (port.name === 'polsrc-read') { handlePolSrcPort(port); return; }
