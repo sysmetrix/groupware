@@ -1,4 +1,4 @@
-// GW 비서 · 즐겨찾기 사이트 아이콘 (v1.278, 2026-12-30 사용자 요청)
+// GW 비서 · 즐겨찾기 사이트 아이콘 (v1.280, 2026-12-30 사용자 요청)
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 // 찾는 순서: ① 기본 즐겨찾기는 여기 넣어 둔 그 사이트의 아이콘 ② 확장이 읽어 준, 이 브라우저가 이미 가진 아이콘(ext/background.js favIcons)
 // ③ 그 사이트의 /favicon.ico ④ 방금 추가·수정한 처음 보는 사이트는 확장이 뒤에서 잠깐 열어 받는다(favIcoVisit) ⑤ 아이콘이 없는 사이트는 이름 첫 글자. 아이콘을 모아 주는 다른 회사 서버에는 묻지 않는다.

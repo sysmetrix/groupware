@@ -28,7 +28,7 @@ test('지표 카드: 큰 숫자·보조·작은 그림·갈 곳, 받지 못한 �
   const k = Object.fromEntries(policyKpis(o).map(x => [x.id, x]));
   assert.deepEqual(Object.keys(k), ['bill', 'status', 'notice', 'gov', 'benefit', 'pop', 'field']);
   assert.deepEqual([k.bill.value, k.bill.tone, k.bill.badge, k.bill.viz.series.length, k.bill.go], [String(b.length), 'up', '늘어남', 12, {mode: 'library', tab: 'bill'}]);
-  assert.deepEqual(k.status.viz.segs.map(x => [x.k, x.n]), [['pend', 18], ['ok', 6], ['off', 4]]);
+  assert.deepEqual(k.status.viz.segs.map(x => [x.k, x.n]), [['pend', 18], ['ok', 6], ['alt', 4]]);
   assert.equal(k.status.value, '64%'); assert.equal(k.status.sub, '28건 중 18건 계류 중'); assert.deepEqual(k.status.go, {mode: 'library', tab: 'bill', st: '계류 중'}); // 카드가 말한 18건을 그대로 연다
   assert.deepEqual([k.notice.value, k.notice.tone, k.notice.badge, k.notice.sub, k.notice.go], ['2', 'hot', '임박', '7일 안 마감 1건', {mode: 'library', tab: 'notice'}]);
   assert.deepEqual(k.notice.viz.pts.map(x => x.d), [2, 20]);

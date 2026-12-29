@@ -184,12 +184,12 @@ export function outlookAgo(at, now = Date.now()) {
 // (정책 동향 묶음은 본 번들이 직접 못 쓰므로 순수 함수를 본 번들 모듈인 여기에 둔다.)
 const OLPUB_ORGS = [['assembly', '국회·열린국회정보', 'assembly', '국회'], ['moleg', '법제처', 'dataGo', '법제처'], ['korea', '정책브리핑', 'dataGo', '정책브리핑'], ['welfare', '복지로·정부24', 'dataGo', '복지로·정부24'], ['mois', '행정안전부', 'dataGo', '행정안전부'],
   ['mogef', '성평등가족부', 'dataGo', '성평등가족부'], ['kyci', '한국청소년활동진흥원', 'kyci', '활동진흥원'], ['kywa', '한국청소년상담복지개발원', 'kywa', '상담복지개발원'], ['nypi', '한국청소년정책연구원', 'nypi', '정책연구원'], ['other', '분야별 공공기관', 'dataGo', '분야별 기관'],
-  ['youthcenter', '온통청년', 'youth', '온통청년'], ['openmeteo', 'Open-Meteo', 'weather', 'Open-Meteo'], ['gnews', '구글 뉴스', 'news', '구글 뉴스'], ['lawmaking', '국민참여입법센터', 'polsrc', '입법센터'], ['council', '부천시의회', 'polsrc', '부천시의회'], ['bojo', '보조금통합포털', 'polsrc', '보조금포털']];
+  ['youthcenter', '온통청년', 'youth', '온통청년'], ['openmeteo', 'Open-Meteo', 'weather', 'Open-Meteo'], ['gnews', '구글 뉴스', 'news', '구글 뉴스'], ['lawmaking', '국민참여입법센터', 'polsrc', '입법센터'], ['council', '부천시의회', 'polsrc', '부천시의회'], ['bojo', '보조금통합포털', 'polsrc', '보조금포털'], ['bucheon', '부천시청', 'polsrc', '부천시청']];
 const OLPUB_PATHS = [['dataGo', '공공데이터포털 키', 'dataGo'], ['assembly', '열린국회정보 키', 'assembly'], ['youth', '온통청년 키 + 확장', 'youth'], ['pub', '게시 파일(키 없음)', 'kywa'], ['direct', '직접 받기(키 없음)', 'weather'], ['ext', '확장·중계 받기(키 없음)', 'news']];
 // 화면: [id, 이름, 묶음, 열 화면, 정책 동향 탭]
 const OLPUB_SCREENS = [['policy:bill', '법률안', '정책 동향 · 국회', 'policy', 'bill'], ['policy:notice', '국회 입법예고', '정책 동향 · 국회', 'policy', 'notice'], ['policy:petition', '청원', '정책 동향 · 국회', 'policy', 'petition'], ['policy:report', '연구보고서', '정책 동향 · 국회', 'policy', 'report'],
   ['policy:law', '법령', '정책 동향 · 법령', 'policy', 'law'], ['policy:ordin', '자치법규', '정책 동향 · 법령', 'policy', 'ordin'], ['policy:rule', '행정규칙', '정책 동향 · 법령', 'policy', 'rule'], ['policy:expc', '법령해석', '정책 동향 · 법령', 'policy', 'expc'],
-  ['policy:mnotice', '부처 입법예고', '정책 동향 · 법령', 'policy', 'mnotice'], ['policy:council', '부천시의회', '정책 동향 · 법령', 'policy', 'council'], ['policy:grant', '공모사업', '정책 동향 · 정부·지원', 'policy', 'grant'],
+  ['policy:mnotice', '부처 입법예고', '정책 동향 · 법령', 'policy', 'mnotice'], ['policy:council', '부천시의회', '정책 동향 · 법령', 'policy', 'council'], ['policy:grant', '공모사업', '정책 동향 · 정부·지원', 'policy', 'grant'], ['policy:city', '부천시 공고', '정책 동향 · 정부·지원', 'policy', 'city'],
   ['policy:gov', '정부 발표', '정책 동향 · 정부·지원', 'policy', 'gov'], ['policy:benefit', '지원 서비스', '정책 동향 · 정부·지원', 'policy', 'benefit'], ['policy:ythp', '온통청년', '정책 동향 · 정부·지원', 'policy', 'ythp'], ['policy:facility', '청소년 시설', '정책 동향 · 정부·지원', 'policy', 'facility'], ['policy:cert', '인증 프로그램', '정책 동향 · 정부·지원', 'policy', 'cert'], ['policy:field', '현장', '정책 동향 · 정부·지원', 'policy', 'field'],
   ['policy:survey', '조사 문항', '정책 동향 · 조사', 'policy', 'survey'], ['policy:stat', '실태조사 통계', '정책 동향 · 조사', 'policy', 'stat'], ['policy:kyci', '상담·활동 통계', '정책 동향 · 조사', 'policy', 'kyci'], ['policy:pop', '인구 현황', '정책 동향 · 인구', 'policy', ''],
   ['home:policy', '정책 동향 카드', '홈', 'home', ''], ['home:weather', '날씨 카드', '홈', 'home', ''], ['home:news', '관련 뉴스 카드', '홈', 'home', '']];
@@ -206,7 +206,7 @@ const OLPUB_DS = [
   ['ythp', '청년정책(부천시 신청 가능)', ['youthcenter'], 'youth', ['policy:ythp', 'home:policy'], /^ythall$/],
   ['pub-fac', '청소년 시설·기관 목록', ['mogef', 'kywa', 'kyci'], 'pub', ['policy:facility'], 'kyci/fac.json.gz'], ['pub-kyci', '상담·복지·활동 통계 파일데이터', ['kywa', 'kyci'], 'pub', ['policy:kyci'], 'policy-kyci.json'],
   ['weather', '날씨·공기질 예보', ['openmeteo'], 'direct', ['home:weather'], 'weather'], ['news', '관련 뉴스(구글 뉴스 검색)', ['gnews'], 'ext', ['home:news'], 'news'],
-  ['mnotice', '부처 입법예고(의견 접수 중)', ['lawmaking'], 'ext', ['policy:mnotice'], /^mnotice:/], ['council', '부천시의회 의안(이번 대)', ['council'], 'ext', ['policy:council'], /^council$/], ['grant', '접수 중 공모', ['bojo'], 'ext', ['policy:grant'], /^grantall$/],
+  ['mnotice', '부처 입법예고(의견 접수 중)', ['lawmaking'], 'ext', ['policy:mnotice'], /^mnotice:/], ['council', '부천시의회 의안(이번 대)', ['council'], 'ext', ['policy:council'], /^council$/], ['grant', '접수 중 공모', ['bojo'], 'ext', ['policy:grant'], /^grantall$/], ['city', '부천시 고시·공고', ['bucheon'], 'ext', ['policy:grant', 'policy:city'], /^cityall$/],
 ];
 // 탭: [id, 이름, 종류, 거르는 방법, 주소, 설명, 꺼져 있을 때 안내]
 const OLPUB_TABS = [
@@ -218,7 +218,7 @@ const OLPUB_TABS = [
   ['kywa', '한국청소년상담복지개발원', 'org', d => d[2].includes('kywa'), 'sysmetrix.github.io', '상담·복지 파일데이터 31종과 청소년 시설·기관 목록. 공공데이터포털 파일데이터를 변환해 게시한 것이라 키가 필요 없습니다.', '', '상담복지개발원'],
   ['weather', '날씨·공기질', 'free', d => d[3] === 'direct', 'api.open-meteo.com · air-quality-api.open-meteo.com', '홈 날씨 카드의 예보와 미세먼지. 키가 필요 없습니다. 위치 이름은 bigdatacloud 로 찾습니다.', '', '날씨·공기질'],
   ['news', '관련 뉴스', 'free', d => d[5] === 'news', 'news.google.com (확장이 대신 받음)', '홈 관련 뉴스 카드. 키가 필요 없습니다. 확장이 없으면 중계 사이트로 받습니다.', '', '관련 뉴스'],
-  ['polsrc', '입법·의회·공모', 'free', d => d[3] === 'ext' && d[5] !== 'news', 'opinion.lawmaking.go.kr · council.bucheon.go.kr · www.bojo.go.kr · www.korea.kr (확장이 대신 받음)', '부처 입법예고, 부처 보도자료, 부천시의회 의안, 접수 중 공모. 키가 필요 없고 GW 비서 확장이 최신 판이어야 받습니다.', '', '입법·의회·공모'],
+  ['polsrc', '입법·의회·공모', 'free', d => d[3] === 'ext' && d[5] !== 'news', 'opinion.lawmaking.go.kr · council.bucheon.go.kr · www.bojo.go.kr · www.bucheon.go.kr · www.korea.kr (확장이 대신 받음)', '부처 입법예고, 부처 보도자료, 부천시의회 의안, 접수 중 공모, 부천시 고시·공고. 키가 필요 없고 GW 비서 확장이 최신 판이어야 받습니다.', '', '입법·의회·공모'],
 ];
 export function outlookPublicMap({keys = {}, cache = {}, err = {}, vote = false, wx = null, wxErr = '', news = null, newsErr = '', pub = {}, ext = {}, demo = false} = {}) {
   const num = v => (Number.isFinite(v) ? v : 0), clip = (v, n) => String(v || '').slice(0, n);

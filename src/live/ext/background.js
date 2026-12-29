@@ -414,16 +414,18 @@ function handleYouthPort(port) {
 
 // v1.212 정부 부처 보도자료(정책브리핑)도 같은 길로 읽는다: 낱말로 최근 30일을 찾아 제목·요지·부처·날짜만 돌려준다.
 // v1.202 정책 동향 공개 자료 읽기: 국민참여입법센터의 부처 입법예고 목록과 부천시의회 의안 목록은 그룹웨어 화면에서 직접 읽을 수 없어(CORS 없음) 확장이 대신 읽는다. 보조금통합포털의 접수 중 공모 목록도 같다.
-// 안전: 자료 이름(mnotice·council·grant)과 낱말(한글·영문·숫자·가운뎃점·띄어쓰기 20자)·대수·연도(숫자)만 받고 주소와 본문은 여기서 만든다. 조회만 하고(공모 목록은 사이트가 POST 조회만 받는다), 쿠키 없이, 다른 주소로 넘기면 거부하고 크기·시간을 제한한다.
+// 안전: 자료 이름(mnotice·press·council·grant·city·citydoc)과 낱말(한글·영문·숫자·가운뎃점·띄어쓰기 20자)·대수·연도(숫자)만 받고 주소와 본문은 여기서 만든다. 조회만 하고(공모 목록은 사이트가 POST 조회만 받는다), 쿠키 없이, 다른 주소로 넘기면 거부하고 크기·시간을 제한한다.
 // 표에서 필요한 칸만 돌려준다. 의회 표의 발의자·대표발의·공동발의(개인 이름) 칸과 공모 목록의 담당자·연락처 칸은 돌려주지 않는다. 줄을 하나라도 못 읽으면 0건이 아니라 bad-shape 로 알린다.
 const PS_WORD_RE = /^[가-힣A-Za-z0-9· ]{1,20}$/, PS_TERM_RE = /^[1-9]\d?$/;
-const PS_NOTICE = 'https://opinion.lawmaking.go.kr/gcom/ogLmPp', PS_COUNCIL = 'https://council.bucheon.go.kr/assembly/bill/bill.do', PS_GRANT = 'https://www.bojo.go.kr/da/retrieveTaskReqstList.do', PS_PRESS = 'https://www.korea.kr/briefing/pressReleaseList.do';
+const PS_NOTICE = 'https://opinion.lawmaking.go.kr/gcom/ogLmPp', PS_COUNCIL = 'https://council.bucheon.go.kr/assembly/bill/bill.do', PS_GRANT = 'https://www.bojo.go.kr/da/retrieveTaskReqstList.do', PS_PRESS = 'https://www.korea.kr/briefing/pressReleaseList.do', PS_CITY = 'https://www.bucheon.go.kr/site/program/gosi/', PS_CITY_MENU = 'menuid=148002003001';
 const PS_PAGES = 3, PS_PRESS_PAGES = 6, PS_PRESS_DAYS = 30, PS_MAX_CHARS = 5000000, PS_MS = 25000;
 const PS_ENT = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”'};
-const psText = (h, n) => yClip(String(h || '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]*>/g, ' ').replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]+));/gi, (m, d, x, w) => (d || x ? String.fromCodePoint(Math.min(0x10ffff, d ? +d : parseInt(x, 16))) : PS_ENT[w.toLowerCase()] || m)), n);
+// 주석을 한 번만 훑어 지운다(닫히지 않은 '<!--'가 많아도 느려지지 않게 정규식을 쓰지 않는다)
+const psNoCmt = s => { let out = '', i = 0; for (;;) { const a = s.indexOf('<!--', i), z = a < 0 ? -1 : s.indexOf('-->', a + 4); if (z < 0) return out + s.slice(i); out += s.slice(i, a) + ' '; i = z + 3; } };
+const psText = (h, n) => yClip(psNoCmt(String(h || '')).replace(/<[^<>]*>/g, ' ').replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]+));/gi, (m, d, x, w) => (d || x ? String.fromCodePoint(Math.min(0x10ffff, d ? +d : parseInt(x, 16))) : PS_ENT[w.toLowerCase()] || m)), n);
 const psDates = s => [...String(s).matchAll(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/g)].map(m => m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0'));
 const psTds = tr => [...tr.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/g)];
-const psTrs = body => body.replace(/<!--[\s\S]*?-->/g, '').split(/<tr\b[^>]*>/).slice(1); // 의회 표는 줄을 닫지 않아 여는 태그로 나눈다
+const psTrs = body => psNoCmt(body).split(/<tr\b[^<>]*>/).slice(1); // 의회 표는 줄을 닫지 않아 여는 태그로 나눈다
 const psBody = html => { const m = String(html).match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/); return m ? m[1] : null; };
 const PS_BAD = {ok: false, error: 'bad-shape'};
 // 부처 입법예고 목록 한 쪽 → {ok, total, rows:[{id, name, org, kind, from, due}]}
@@ -493,6 +495,36 @@ function psGrantParse(text) {
   if (rows.some((r, i) => !/^[0-9A-Za-z]+$/.test(r.id) || !r.name || !r.org || (list[i].rceptEndDe && !r.due))) return PS_BAD;
   return {ok: true, total: Math.max(rows.length, ...list.map(r => Number(r.totCnt) || 0)), rows};
 }
+// v1.279 부천시 누리집 고시·공고: 최근 700건 한 쪽을 읽어 게재 중이거나 최근 60일 안에 올라온 것만 돌려준다.
+// 개인에게 하는 알림(공시송달·과태료·주민등록 직권조치·합격자 등)은 제목에 이름이 들어갈 수 있어 화면으로 넘기지 않는다.
+const PS_CITY_ROWS = 700, PS_CITY_DAYS = 60, PS_CITY_CHARS = 1500000;
+const PS_CITY_SKIP = /공시\s*송달|과태료|이행강제금|체납|압류|주민등록|직권|무단|방치|합격자|인적사항|기간제|근로자|채용|등록말소|폐업|청문|사망|무연고|분묘|수용재결|사용재결|명단/;
+const PS_CITY_KEEP = /(?:운영|수탁|수행|추진|제공|참여|참가)\s*(?:기관|단체|기업|법인)\s*(?:공개\s*)?모집/; // '외국인근로자 지원사업 수행기관 모집'처럼 기관을 모집하는 공고는 남긴다
+const psIso = s => [...String(s).matchAll(/(\d{4})-(\d\d)-(\d\d)/g)].map(m => m[1] + m[2] + m[3]);
+const psKst = k => new Date(Date.now() + 9 * 3600000 - k * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+// → {ok, total(돌려준 건수), rows:[{id, no, name, org, date, from, due}]}. due 는 신청 마감이 아니라 게재 종료일이다.
+function psCityParse(html) {
+  const s = String(html), at = s.indexOf('id="gosiForm"'), body = at < 0 ? null : psBody(s.slice(at));
+  if (body === null) return PS_BAD;
+  const rows = [], t8 = psKst(0), old = psKst(PS_CITY_DAYS), trs = psTrs(body);
+  for (const tr of trs) {
+    const td = psTds(tr).map(x => x[2]);
+    if (td.length !== 7) return PS_BAD;
+    const id = td[2].match(/ancmt_mgt_no=(\d{1,12})/), name = psText(td[2], 200), date = psIso(td[4])[0], term = psIso(td[5]);
+    if (!id || !name || !date) return PS_BAD;
+    if ((PS_CITY_SKIP.test(name) && !PS_CITY_KEEP.test(name)) || (date < old && !(term[1] >= t8))) continue; // 게재가 먼저 끝나도 신청은 받고 있을 수 있어 최근 것은 남긴다
+    rows.push({id: id[1], no: psText(td[1], 60), name, org: psText(td[3], 40), date, from: term[0] || date, due: term[1] || ''});
+  }
+  return trs.length ? {ok: true, total: rows.length, rows} : PS_BAD;
+}
+// 공고 한 건의 본문(줄 나눔 유지, 4,000자). 전화번호·이메일은 가린다. 첨부파일은 받지 않는다.
+function psCityDocParse(html, id) {
+  const s = String(html), at = s.indexOf('id="gosiSiteForm"'), part = at < 0 ? '' : s.slice(at), a = part.indexOf('<div class="board-cons">'), z = part.indexOf('첨부파일</th>');
+  if (a < 0 || z < a || !part.slice(0, a).includes('ancmt_mgt_no=' + id + '"')) return PS_BAD;
+  const text = part.slice(a, z).replace(/<br\b[^>]*>|<\/(?:p|div|li|tr|h\d)>/gi, '\u0001').split('\u0001').map(x => psText(x, 600)).filter(Boolean).join('\n').slice(0, 4000)
+    .replace(/(?<!\d)0\d{1,2}[\s.)\-–—]{0,3}\d{3,4}[\s.\-–—]{0,3}\d{4}(?!\d)/g, '(전화번호)').replace(/((?:☎|전화|문의|연락처)[^\d\n]{0,8})\d{3,4}[\s.\-–—]{1,2}\d{4}(?!\d)/g, '$1(전화번호)').replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '(이메일)');
+  return {ok: true, total: 1, rows: [{id, text}]};
+}
 async function psFetch(url, body) {
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), PS_MS) : 0;
@@ -518,6 +550,16 @@ async function polSrcRead(msg) {
     if (!/^20\d\d$/.test(y)) return {ok: false, error: 'bad-year'};
     const r = await psFetch(PS_GRANT, 'curPage=1&perPage=100&searchBsnsYear=' + y + '&searchPssrpSttus=1&searchPssrp=&searchFilterYn=N&asstnSe=&sort=1&fileDownYn=N');
     return r.ok ? psGrantParse(r.text) : r;
+  }
+  if (m.src === 'city') {
+    const r = await psFetch(PS_CITY + 'list?' + PS_CITY_MENU + '&pagesize=' + PS_CITY_ROWS);
+    return !r.ok ? r : r.text.length > PS_CITY_CHARS ? {ok: false, error: 'too-big'} : psCityParse(r.text);
+  }
+  if (m.src === 'citydoc') {
+    const id = String(m.id ?? '');
+    if (!/^\d{1,12}$/.test(id)) return {ok: false, error: 'bad-id'};
+    const r = await psFetch(PS_CITY + 'view?' + PS_CITY_MENU + '&ancmt_mgt_no=' + id);
+    return !r.ok ? r : r.text.length > PS_CITY_CHARS ? {ok: false, error: 'too-big'} : psCityDocParse(r.text, id);
   }
   if (m.src !== 'mnotice' && m.src !== 'press') return {ok: false, error: 'bad-src'};
   const word = typeof m.word === 'string' ? m.word.trim() : '';
@@ -897,7 +939,7 @@ function handleFavPort(port) {
   });
 }
 
-// v1.278 즐겨찾기 아이콘: 브라우저가 이미 가진 사이트 아이콘(Favicon API, 'favicon' 권한)만 읽는다. 사이트나 바깥 서버에 묻지 않는다.
+// v1.280 즐겨찾기 아이콘: 브라우저가 이미 가진 사이트 아이콘(Favicon API, 'favicon' 권한)만 읽는다. 사이트나 바깥 서버에 묻지 않는다.
 // 가 본 적 없는 사이트에는 크롬이 지구본 그림을 준다. 있을 수 없는 주소의 답과 같으면 없는 것으로 본다.
 async function favIconRead(url) {
   const r = await fetch(chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(url) + '&size=48'));

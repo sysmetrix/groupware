@@ -11,16 +11,16 @@ const src = f => readFile(path.join(root, 'src/live/wc/policy', f), 'utf8');
 // 아래 자료는 모두 지어낸 것이다.
 const T = '20261222', PV = '20261220';
 const notice = (id, due, name = '예시 법률안 ' + id) => ({id, name, date: due, due, sub: '예시위원회', url: 'https://pal.assembly.go.kr/x?id=' + id});
-const EMPTY = {t8: T, prevVisit: PV, notices: [], mnotices: [], council: [], grants: [], noticePrev: [], bills: [], petitions: [], reports: [], gov: [], laws: [], ordins: [], rules: [], expcs: []};
+const EMPTY = {t8: T, prevVisit: PV, notices: [], mnotices: [], council: [], city: [], grants: [], noticePrev: [], bills: [], petitions: [], reports: [], gov: [], laws: [], ordins: [], rules: [], expcs: []};
 const lead = (o, state) => R.policyFieldLead(R.policyFieldFeed({...EMPTY, ...o}), state).text;
 const ordins = [{id: 'O1', name: '예시시 예시 조례', date: '20261221', type: '조례', change: '제정'}], rules = [{id: 'R1', name: '예시 고시', date: '20261222', url: 'https://www.law.go.kr/a', sub: '고시'}];
 
 test('한 문장: 가장 가까운 마감일의 건수와 새 자료 건수를 말한다(오늘·내일·며칠 뒤)', () => {
   const four = ['a', 'b', 'c', 'd'].map(i => notice(i, '20261223')), prev = {noticePrev: ['a', 'b', 'c', 'd', 'e']};
-  assert.equal(lead({...prev, notices: [...four, notice('e', '20261227')], ordins, rules}), '내일 마감되는 입법예고 4건, 새 자료 2건이 있습니다');
-  assert.equal(lead({...prev, notices: [notice('a', T)], ordins}), '오늘 마감되는 입법예고 1건, 새 자료 1건이 있습니다');
-  assert.equal(lead({...prev, notices: [notice('a', '20261225')]}), '3일 뒤 마감되는 입법예고 1건이 있고, 새 자료는 없습니다');
-  assert.equal(lead({...prev, notices: [notice('a', '20261229')], ordins}), '7일 뒤 마감되는 입법예고 1건, 새 자료 1건이 있습니다');
+  assert.equal(lead({...prev, notices: [...four, notice('e', '20261227')], ordins, rules}), '7일 안에 마감되는 입법예고 5건(가장 빠른 것은 내일), 새 자료 2건이 있습니다');
+  assert.equal(lead({...prev, notices: [notice('a', T)], ordins}), '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 오늘), 새 자료 1건이 있습니다');
+  assert.equal(lead({...prev, notices: [notice('a', '20261225')]}), '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 3일 뒤)이 있고, 새 자료는 없습니다');
+  assert.equal(lead({...prev, notices: [notice('a', '20261229')], ordins}), '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 7일 뒤), 새 자료 1건이 있습니다');
 });
 
 test('한 문장: 7일 안 마감이나 새 자료가 없을 때', () => {
@@ -38,7 +38,7 @@ test('한 문장: 받지 못한 자료를 없다고 말하지 않는다', () => 
   assert.equal(R.policyFieldLead(none, '받는 중').text, '자료를 받는 중입니다');
   // 일부만 받았으면 '새 자료는 없습니다'라고 하지 않고, 세지 않은 종류를 밝힌다
   const part = R.policyFieldLead(R.policyFieldFeed({...EMPTY, notices: [notice('a', '20261223')], noticePrev: ['a'], laws: null, gov: undefined}));
-  assert.equal(part.text, '내일 마감되는 입법예고 1건이 있습니다');
+  assert.equal(part.text, '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 내일)이 있습니다');
   assert.match(part.notes.join(' '), /받지 못한 자료는 새 자료에 세지 않았습니다\(정부 발표, 법령\)/);
   // 처음 연 날은 비교할 기준이 없다
   const first = R.policyFieldLead(R.policyFieldFeed({...EMPTY, prevVisit: '', ordins}));
@@ -122,13 +122,16 @@ test('시설·현장 첫 화면: 문장·링크·담기·재단 표시·접힌 �
   env.pop = [{label: '24.12', v: 108022}, {label: '25.12', v: 103033}, {label: '26.11', v: 98515}];
   const c = ctx({fview, pc: {b: 98515, diff: -4518, pct: -4.4}, feeds: {notice: [notice('a', '20261223', '예시 <b>법률안</b>')], benefit: [{name: '지원', rank: 0}, {name: '지원2', rank: 2}]}});
   const h = api.polDashMode(c);
-  assert.match(h, /<h2 class="pol-ff-h" id="polFfH">내일 마감되는 국회 입법예고 1건이 있습니다<\/h2>/);
-  assert.match(h, /<a class="pol-row" href="https:\/\/pal\.assembly\.go\.kr\/x\?id=a"[^>]*rel="noopener noreferrer"><span class="pol-d"><b class="hot">D-1<\/b> 국회 입법예고/);
+  assert.match(h, /<h2 class="pol-ff-h" id="polFfH">7일 안에 마감되는 국회 입법예고 1건\(가장 빠른 것은 내일\)이 있습니다<\/h2>/);
+  assert.match(h, /<button type="button" class="pol-row" data-act="polItem" data-v="국회 입법예고\|https:\/\/pal\.assembly\.go\.kr\/x\?id=a" aria-expanded="false"><span class="pol-d"><b class="hot">D-1<\/b> 국회 입법예고/);
+  acts.polItem(null, '국회 입법예고|https://pal.assembly.go.kr/x?id=a'); // 누르면 그 자리에서 기한·출처와 원문 링크가 펼쳐진다
+  assert.match(api.polDashMode(c), /aria-expanded="true"[\s\S]*의견 제출 ~2026-12-23[\s\S]*열린국회정보[\s\S]*href="https:\/\/pal\.assembly\.go\.kr\/x\?id=a"[^>]*rel="noopener noreferrer">원문 열기/);
+  acts.polItem(null, '국회 입법예고|https://pal.assembly.go.kr/x?id=a'); assert.doesNotMatch(api.polDashMode(c), /원문 열기/);
   assert.match(h, /예시 &lt;b&gt;법률안/);
   assert.match(h, /data-act="polPin"/);
   assert.match(h, /<button type="button" class="me" data-act="polFacGo" data-v="가센터\|부천시" aria-label="가센터, 재단 운영, 신고된 수련활동 1,100개, 시설 상세 보기"><span class="pol-ff-n"><span class="bdg check">재단<\/span> 가센터/);
   assert.match(h, /<button type="button" class="" data-act="polFacGo" data-v="나센터\|부천시"[^>]*><span class="pol-ff-n">나센터/);
-  assert.match(h, /관련 지원 서비스 2건: 부천시 1건, 경기도 0건, 중앙 1건/);
+  assert.match(h, /시민이 신청하는 지원 서비스 2건: 부천시 1건, 경기도 0건, 중앙 1건/);
   assert.match(h, /부천시 청소년\(9~24세\) 인구: 24\.12 108,022명에서 26\.11 98,515명, 1년 전보다 -4\.4%/);
   assert.match(h, /class="pol-qk"/); // 여정 검사가 첫 화면이 그려졌는지 보는 자리
   assert.match(h, /<details class="pol-ff-b" ><summary data-act="polFieldBoard">[\s\S]*class="pol-tbl pol-board"/);
@@ -174,9 +177,9 @@ test('정책·기획 첫 화면: 같은 그림을 두 번 두지 않고, 긴 현
 test('지난 입법예고 목록이 없으면 새 입법예고가 없다고 하지 않고 가려내지 못했다고 알린다', () => {
   const say = o => R.policyFieldLead(R.policyFieldFeed({...EMPTY, noticePrev: undefined, ...o})), BLIND = /새 국회 입법예고는 비교할 지난 목록이 없어 가려내지 못했습니다/;
   const a = say({notices: [notice('a', '20261223')]}), b = say({notices: [notice('a', '20270110')]}), c = say({notices: [notice('a', '20261223')], ordins});
-  assert.equal(a.text, '내일 마감되는 입법예고 1건이 있습니다');
+  assert.equal(a.text, '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 내일)이 있습니다');
   assert.equal(b.text, '7일 안에 마감되는 입법예고가 없습니다');
-  assert.equal(c.text, '내일 마감되는 입법예고 1건, 새 자료 1건이 있습니다');
+  assert.equal(c.text, '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 내일), 새 자료 1건이 있습니다');
   for (const x of [a, b, c]) assert.match(x.notes.join(' '), BLIND);
   assert.doesNotMatch(say({noticePrev: ['a'], notices: [notice('a', '20261223')]}).notes.join(' '), BLIND);
   assert.doesNotMatch(say({notices: []}).notes.join(' '), BLIND); // 받은 입법예고가 0건이면 가려낼 것도 없다
@@ -185,8 +188,8 @@ test('지난 입법예고 목록이 없으면 새 입법예고가 없다고 하�
 test('새로 받는 중이거나 일부를 새로 받지 못했으면 옛 저장본만 보고 없다고 하지 않는다', () => {
   const say = (o, st) => R.policyFieldLead(R.policyFieldFeed({...EMPTY, ...o}), '받는 중', st), one = {notices: [notice('a', '20261223')], noticePrev: ['a']};
   assert.equal(say({}, {busy: true}).text, '최신 자료를 받는 중입니다');
-  assert.equal(say(one, {busy: true}).text, '내일 마감되는 입법예고 1건이 있습니다');
-  assert.equal(say({...one, ordins}, {busy: true}).text, '내일 마감되는 입법예고 1건, 새 자료 1건이 있습니다'); // 건수를 말하는 문장은 그대로
+  assert.equal(say(one, {busy: true}).text, '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 내일)이 있습니다');
+  assert.equal(say({...one, ordins}, {busy: true}).text, '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 내일), 새 자료 1건이 있습니다'); // 건수를 말하는 문장은 그대로
   assert.match(say({...one, ordins}, {busy: true}).notes.join(' '), /최신 자료를 받는 중이라/);
   assert.equal(say({ordins}, {errs: ['국회 입법예고', '부처 입법예고']}).text, '새 자료 1건이 있습니다');
   assert.equal(say({}, {errs: ['국회 입법예고', '부처 입법예고']}).text, '입법예고를 새로 받지 못했습니다');
@@ -197,8 +200,8 @@ test('새로 받는 중이거나 일부를 새로 받지 못했으면 옛 저장
 });
 
 test('새 자료가 마감 목록에 이미 있으면 그 밖의 새 자료가 없다고 말한다', () => {
-  assert.equal(lead({notices: [notice('a', '20261223')], noticePrev: []}), '내일 마감되는 입법예고 1건이 있고, 그 밖의 새 자료는 없습니다');
-  assert.equal(lead({notices: [notice('a', '20261223')], noticePrev: ['a'], bills: [{id: 'a', name: '예시 법률안 a', date: '20261221'}]}), '내일 마감되는 입법예고 1건이 있고, 그 밖의 새 자료는 없습니다');
+  assert.equal(lead({notices: [notice('a', '20261223')], noticePrev: []}), '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 내일)이 있고, 그 밖의 새 자료는 없습니다');
+  assert.equal(lead({notices: [notice('a', '20261223')], noticePrev: ['a'], bills: [{id: 'a', name: '예시 법률안 a', date: '20261221'}]}), '7일 안에 마감되는 입법예고 1건(가장 빠른 것은 내일)이 있고, 그 밖의 새 자료는 없습니다');
 });
 
 test('첫 화면: 받는 중·받기 실패를 알리고, 인구는 쓰는 자료의 실패를 본다', async () => {
@@ -292,7 +295,7 @@ const OLD_EXT = '확장 프로그램이 예전 판이라 이 자료를 받을 �
 test('입법예고는 국회·부처를 합쳐 세고 줄에는 나눠 적으며, 전체 단추는 여는 목록마다 건수가 맞는다', () => {
   const o = {notices: [notice('a', '20261223'), notice('b', '20261226'), notice('c', '20270110')], noticePrev: ['a', 'b', 'c'], mnotices: ['1', '2', '3', '4'].map(i => min(i, i === '4' ? '20270201' : '20261223', '20261101'))};
   const f = R.policyFieldFeed({...EMPTY, ...o});
-  assert.equal(R.policyFieldLead(f).text, '내일 마감되는 입법예고 4건이 있고, 새 자료는 없습니다');
+  assert.equal(R.policyFieldLead(f).text, '7일 안에 마감되는 입법예고 5건(가장 빠른 것은 내일)이 있고, 새 자료는 없습니다');
   assert.deepEqual([f.due, f.nearN, f.items.map(x => x.when + x.kind.slice(0, 2)).join()], [5, 4, 'D-1국회,D-1부처,D-1부처,D-1부처,D-4국회']);
   assert.deepEqual(f.more, [['notice', '국회 입법예고', 3], ['mnotice', '부처 입법예고', 4]]);
   assert.equal(R.policyFieldFeed({...EMPTY, notices: [notice('7', '20261223', '같은 이름')], mnotices: [min('7', '20261223', '20261101', '같은 이름')]}).due, 2, '국회와 부처의 번호가 같아도 따로 센다');
@@ -301,11 +304,11 @@ test('입법예고는 국회·부처를 합쳐 세고 줄에는 나눠 적으며
 test('입법예고를 한쪽만 받았으면 그 이름으로 말하고, 못 받은 쪽을 없다고 하지 않는다', () => {
   const say = (o, st, m, x) => { const r = R.policyFieldLead(R.policyFieldFeed({...EMPTY, ...o}), st, {m, ...x}); return [r.text, r.notes.join(' ')]; }, one = {notices: [notice('a', '20261223')], noticePrev: ['a'], mnotices: null};
   let [t, n] = say(one, '받는 중', '조회 못 함');
-  assert.equal(t, '내일 마감되는 국회 입법예고 1건이 있습니다'); assert.match(n, /^부처 입법예고는 조회하지 못해 세지 않았습니다\./);
+  assert.equal(t, '7일 안에 마감되는 국회 입법예고 1건(가장 빠른 것은 내일)이 있습니다'); assert.match(n, /^부처 입법예고는 조회하지 못해 세지 않았습니다\./);
   [t, n] = say({mnotices: null}, '받는 중', '받는 중');
   assert.equal(t, '7일 안에 마감되는 국회 입법예고가 없습니다'); assert.match(n, /부처 입법예고는 아직 받지 않아/);
   [t, n] = say({notices: null, mnotices: [min('1', T, '20261101')]}, '연결 필요');
-  assert.equal(t, '오늘 마감되는 부처 입법예고 1건이 있습니다'); assert.match(n, /국회 입법예고는 열린국회를 연결하면 함께 셉니다/);
+  assert.equal(t, '7일 안에 마감되는 부처 입법예고 1건(가장 빠른 것은 오늘)이 있습니다'); assert.match(n, /국회 입법예고는 열린국회를 연결하면 함께 셉니다/);
   assert.equal(say({notices: null, mnotices: null}, '조회 못 함', '조회 못 함')[0], '입법예고를 조회하지 못했습니다');
   assert.match(say({notices: null, mnotices: null}, '연결 필요', '조회 못 함')[1], /부처 입법예고는 조회하지 못해/);
   // 한쪽만 예전 자료면 새로 받은 쪽만 없다고 말한다
@@ -315,7 +318,7 @@ test('입법예고를 한쪽만 받았으면 그 이름으로 말하고, 못 받
 
 test('확장이 예전 판이면 국회 자료만으로 말하고, 못 받는 세 종류를 한마디로 묶는다', () => {
   const gone = {mnotices: null, council: null, grants: null}, r = R.policyFieldLead(R.policyFieldFeed({...EMPTY, ...gone, notices: [notice('a', '20261223')], noticePrev: ['a'], ordins}), '받는 중', {m: '확장 확인 필요'});
-  assert.equal(r.text, '내일 마감되는 국회 입법예고 1건, 새 자료 1건이 있습니다');
+  assert.equal(r.text, '7일 안에 마감되는 국회 입법예고 1건(가장 빠른 것은 내일), 새 자료 1건이 있습니다');
   assert.equal(r.notes[0], '확장을 최신으로 바꾸면 부처 입법예고·부천시의회·공모사업도 함께 셉니다.');
   assert.doesNotMatch(r.notes.join(' '), /받지 못한 자료|조회하지 못해/);
   const zero = R.policyFieldLead(R.policyFieldFeed({...EMPTY, ...gone}), '받는 중', {m: '확장 확인 필요'}).text;
@@ -326,7 +329,7 @@ test('첫 화면: 재단 관련 의안이 새 자료 맨 앞에 표시와 함께
   const {p, api, ctx} = await screen(), bill = (id, name, tag) => ({id, name, date: '20261221', tag, sub: '기타 · 예시위원회', url: 'https://council.bucheon.go.kr/x'});
   const feeds = {notice: [], mnotice: [min('1', '20261223', '20261221', '예시 <i>시행령')], council: [bill('10-2', '예시시 여성청소년재단 출연안', '재단'), bill('10-3', '예시 조례안', '')], grant: [{id: 'g', name: '무관 공모', from: '20261221', due: '', date: '20261221', tag: '', url: ''}]};
   const h = api.polDashMode(ctx({feeds}));
-  assert.match(h, /id="polFfH">내일 마감되는 입법예고 1건, 새 자료 2건이 있습니다</);
+  assert.match(h, /id="polFfH">7일 안에 마감되는 입법예고 1건\(가장 빠른 것은 내일\), 새 자료 2건이 있습니다</);
   assert.match(h, /D-1<\/b> 부처 입법예고<\/span><span class="pol-t">예시 &lt;i&gt;시행령/);
   assert.match(h, /부천시의회<\/span><span class="pol-t"><span class="bdg check">재단<\/span> 예시시 여성청소년재단 출연안[\s\S]*예시 조례안/);
   assert.match(h, /data-k="부천시의회" data-s="부천시의회"/); assert.match(h, /data-k="부처 입법예고" data-s="국민참여입법센터"/);
@@ -336,7 +339,7 @@ test('첫 화면: 재단 관련 의안이 새 자료 맨 앞에 표시와 함께
   assert.match(api.polDashMode(ctx()), />부천시의회<\/button><button[^>]*>공모사업<\/button>/, '못 받았으면 건수를 적지 않는다');
   p.err = {'mnotice:청소년': OLD_EXT, council: OLD_EXT, grantall: OLD_EXT};
   const old = api.polDashMode(ctx({keys: {assembly: 'x'}, feeds: {notice: [notice('a', '20261223')]}}));
-  assert.match(old, /id="polFfH">내일 마감되는 국회 입법예고 1건이 있습니다</); assert.match(old, /확장을 최신으로 바꾸면 부처 입법예고·부천시의회·공모사업도 함께 셉니다/);
+  assert.match(old, /id="polFfH">7일 안에 마감되는 국회 입법예고 1건\(가장 빠른 것은 내일\)이 있습니다</); assert.match(old, /확장을 최신으로 바꾸면 부처 입법예고·부천시의회·부천시 공고·공모사업도 함께 셉니다/);
 });
 
 test('정책·기획의 새 자료 카드도 같은 규칙이고, 없을 때는 실제로 받은 종류만 말한다', async () => {
@@ -345,7 +348,7 @@ test('정책·기획의 새 자료 카드도 같은 규칙이고, 없을 때는 
   const h = draw({notice: [], council: [{id: 'c', name: '예시청소년센터 위탁 동의안', date: '20261221', tag: '재단', sub: '', url: ''}], mnotice: [min('1', '20270120', '20261221')]});
   assert.match(h, /<span class="bdg info">부천시의회<\/span> <span class="bdg check">재단<\/span> 예시청소년센터[\s\S]*D-29[\s\S]*<span class="bdg info">부처 입법예고/);
   const none = draw({notice: [], mnotice: [], gov: []});
-  assert.match(none, /받은 자료\(국회 입법예고·부처 입법예고·정부 발표\)에는 새로 나온 것이 없습니다/); assert.match(none, /아직 받지 못해 세지 않은 자료: 법률안, 청원,[^<]*부천시의회, 공모사업/);
+  assert.match(none, /받은 자료\(국회 입법예고·부처 입법예고·정부 발표\)에는 새로 나온 것이 없습니다/); assert.match(none, /아직 받지 못해 세지 않은 자료: 법률안, 청원,[^<]*부천시의회, 부천시 공고, 공모사업/);
   assert.match(draw({}), /아직 받은 자료가 없습니다/);
   p.snap = null; assert.match(draw({notice: [notice('a', '20270110')]}), /비교할 지난 목록이 없어 가려내지 못했습니다/);
 });

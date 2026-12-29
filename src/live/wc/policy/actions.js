@@ -5,7 +5,7 @@
   const polPickFocus = () => setTimeout(() => root.getElementById('polPickBtn')?.focus({preventScroll: true}), 0);
   const polPickClose = p => { const was = !!p.pickOpen; p.pickOpen = false; return () => { if (was) polPickFocus(); }; };
   // 주제가 바뀌면 앞 주제에서 걸어 둔 낱말·거르기와 나이 무리를 푼다(남아 있으면 있는 자료도 0건으로 보인다).
-  const polTopicReset = p => { p.popAge = ''; p.popRangeDraft = null; p.q = ''; p.mon = ''; p.st = ''; p.gs = ''; p.more = 20; };
+  const polTopicReset = p => { p.popAge = ''; p.popRangeDraft = null; p.q = ''; p.mon = ''; p.st = ''; p.gs = ''; p.ga = ''; p.more = 20; };
   HOME_ACTS.polPickToggle = () => { const p = policyState(); p.pickOpen = !p.pickOpen; renderMain(); };
   // 접힌 자료 현황 표: 여닫는 것은 브라우저가 하고, 다시 그려도 그대로이게 상태만 적어 둔다(누르는 순간의 open 은 바뀌기 전 값).
   HOME_ACTS.polFieldBoard = el => { const d = el.closest('details'); if (d) policyState().fieldBoard = !d.open; };
@@ -42,7 +42,14 @@
   HOME_ACTS.polMonClear = () => { const p = policyState(); p.mon = ''; p.more = 20; renderMain(); };
   HOME_ACTS.polStClear = () => { const p = policyState(); p.st = ''; p.more = 20; renderMain(); };
   HOME_ACTS.polFilterClear = () => { const p = policyState(); p.q = ''; p.mon = ''; p.st = ''; p.more = 20; renderMain(); };
-  HOME_ACTS.polGrant = (el, v) => { const p = policyState(); p.gs = v === 'all' ? v : 'tag'; polOpenList('grant', p.mode === 'library'); };
+  // 공모를 볼 주제(주제 id | 'all' | 그 밖은 위에서 고른 주제)와 지역. 목록 안에서 누르면 초점을 그대로 둔다.
+  const polGrantOpen = () => { const p = policyState(); if (p.mode === 'library' && p.tab === 'grant') { p.more = 20; renderMain(); return; } polOpenList('grant', false); setTimeout(() => { const g = $('.pol-gp'), b = g && g.querySelector('.chip.on'); if (!g) return; g.scrollIntoView({block: 'start'}); if (b) b.focus({preventScroll: true}); }, 0); /* 밖에서 들어오면 주제·지역 단추부터 보이게 */ };
+  HOME_ACTS.polGrant = (el, v) => { const p = policyState(), t = polTopicNow(); p.gs = v === 'all' ? v : v !== t.id && R.policyTopic(v, null) ? v : ''; if (p.tab !== 'grant' || p.mode !== 'library') p.ga = ''; polGrantOpen(); };
+  HOME_ACTS.polGrantArea = (el, v) => { policyState().ga = R.POLICY_GRANT_AREAS.some(a => a[0] === v) ? v : ''; polGrantOpen(); };
+  // 줄을 눌러 그 자리에서 자격·기한·출처를 펼치고, 첫 화면 구역을 모두 보거나 그 구역으로 간다.
+  HOME_ACTS.polItem = (el, v) => { const p = policyState(); if (!v) return; if (!p.items) p.items = new Set(); if (p.items.has(v)) p.items.delete(v); else p.items.add(v); renderMain(); };
+  HOME_ACTS.polFfMore = (el, v) => { const p = policyState(); p.ffAll = {...p.ffAll, [v]: !(p.ffAll && p.ffAll[v])}; renderMain(); };
+  HOME_ACTS.polFfGo = (el, v) => { const h = root.getElementById('polFf-' + v); if (h) { h.scrollIntoView({block: 'nearest', behavior: 'smooth'}); h.focus({preventScroll: true}); } };
   HOME_ACTS.polRegion = (el, v, e) => { const p = policyState(); if (!R.POLICY_REGIONS.some(r => r.id === v)) return; p.region = v; p.more = 20; if (typeof policyLocalChange === 'function') policyLocalChange({region: v}); renderMain(); };
   HOME_ACTS.polMore = (el, v, e) => { const p = policyState(); p.more += 30; renderMain(); };
   HOME_ACTS.polRefresh = (el, v, e) => { const p = policyState(); policyLoad(true); if (p.mode === 'insight' && polAnNow({p}) === 'cmp') polCmpLoad(true); };

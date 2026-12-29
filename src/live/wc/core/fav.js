@@ -2,7 +2,7 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- 즐겨찾기 (v1.268) ----------
   // 주소는 R.favClean 이 http·https 만 남긴다. renderNav 가 먼저 부를 수 있어 상태는 함수 안에서 만든다.
-  // favOwn: 목록을 바꾼 적이 있음(1 기본 목록에서 시작, 2 내 목록). 없으면 기본 즐겨찾기를 보이고 아무것도 저장하지 않는다(v1.278).
+  // favOwn: 목록을 바꾼 적이 있음(1 기본 목록에서 시작, 2 내 목록). 없으면 기본 즐겨찾기를 보이고 아무것도 저장하지 않는다(v1.280).
   function favList() { return R.favShown(S.settings.favLinks, S.settings.favOwn); }
   function favState() { return favState.st ||= {edit: ''}; } // edit: 고치는 중인 항목 id
   function favLink(f, cls, body, extra = '') { return `<a class="${cls}" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" data-act="favOpen" data-v="${esc(f.id)}" ${extra}>${favGlyph(f)}<span class="lb">${esc(f.name)}</span>${body}</a>`; }

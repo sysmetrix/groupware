@@ -3,7 +3,7 @@
 
   function openChangelog() {
     S.paletteOpen = true;
-    const EXT_MIN_VER = '1.270.3';
+    const EXT_MIN_VER = '1.279.0'; // 부천시 공고 읽기(정책 동향)가 이 판부터 확장에 있다
     const up = store.get('updateInfo', null);
     const upOk = up && /^\d+\.\d+\.\d+$/.test(up.latest || '');
     const newer = upOk && R.compareVersions(up.latest, VERSION) > 0, back = typeof updBack === 'function' && updBack(up), hold = newer && S.settings.autoUpdate !== false && typeof updWait === 'function' ? updWait(up) : 0;
