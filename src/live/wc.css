@@ -4295,3 +4295,41 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 .wc .rp-check-wrap{display:grid;gap:18px}.wc .rp-brief-native{border-top:1px solid var(--line);padding-top:16px}
 @container (max-width:1020px){.wc .rp-split{grid-template-columns:minmax(0,1fr)}.wc .rp-prev-pane{position:static;contain:none;height:auto;min-height:0;max-height:none;border-inline-start:0;padding-inline-start:0;border-top:1px solid var(--line);padding-top:16px}.wc .rp-prev-box{flex:none;max-height:560px}.wc .rp-editor textarea{height:auto}}
 @container (max-width:860px){.wc .rp-grid{grid-template-columns:minmax(0,1fr)}.wc .rp-hb,.wc .rp-bgt-row{grid-template-columns:minmax(0,9em) minmax(48px,1fr) auto}}
+/* v1.275 업데이트 내역 창 가독성 개선 */
+.wc .cl-dlg{width:min(780px,95vw);max-height:88vh;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.wc .cl-head{position:relative;padding:22px 26px 16px;border-bottom:1px solid var(--line);flex:none}
+.wc .cl-head .x{top:16px;right:16px}
+.wc .cl-head-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-right:36px}
+.wc .cl-head-title h2{margin:0;font-size:20px;font-weight:700;line-height:1.35}
+.wc .cl-meta{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px;line-height:1.5}
+.wc .cl-meta b{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.wc .cl-acts{margin-top:12px}
+.wc .cl-note{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--soft);font-size:13px;line-height:1.6;color:var(--fg)}
+.wc .cl-body{flex:1;min-height:0;overflow:auto;padding:14px 26px 24px;overscroll-behavior:contain}
+.wc .cl-count{font-size:13px;color:var(--muted);margin:0 0 12px;line-height:1.5}
+.wc .cl-count a,.wc .cl-older-h a{color:var(--accent);text-decoration:none}
+.wc .cl-count a:hover,.wc .cl-older-h a:hover{text-decoration:underline}
+.wc .cl-item{border-top:1px solid var(--line);padding:14px 4px}
+.wc .cl-item.cur{border-top:0;margin-bottom:8px;padding:14px 16px;border-radius:8px;background:var(--soft)}
+.wc .cl-item.cur+.cl-item{border-top:0}
+.wc .cl-sum{list-style:none;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;user-select:none}
+.wc .cl-sum::-webkit-details-marker{display:none}
+.wc .cl-sum::after{content:"";flex:none;width:7px;height:7px;margin-top:8px;margin-right:4px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .16s var(--e-out)}
+.wc .cl-item[open]>.cl-sum::after{transform:rotate(45deg);margin-top:6px}
+.wc .cl-sum-main{min-width:0;flex:1}
+.wc .cl-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wc .cl-ver{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent)}
+.wc .cl-date{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wc .cl-title{margin-top:4px;font-size:16px;font-weight:700;line-height:1.45;color:var(--fg);word-break:keep-all;overflow-wrap:anywhere}
+.wc .cl-ul{margin:10px 0 2px;padding:0 0 0 20px;display:grid;gap:7px;font-size:14px;line-height:1.7;color:var(--fg);word-break:keep-all;overflow-wrap:anywhere}
+.wc .cl-ul li::marker{color:var(--muted)}
+.wc .cl-older-sec{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.wc .cl-older-h{font-size:13px;font-weight:700;color:var(--fg);margin:0 0 8px}
+.wc .cl-older-h .muted{font-weight:400}
+.wc .cl-older{list-style:none;margin:0;padding:0}
+.wc .cl-old-row{display:grid;grid-template-columns:68px 86px minmax(0,1fr);gap:8px 12px;align-items:baseline;padding:8px 4px;border-top:1px solid var(--line);font-size:14px;line-height:1.55}
+.wc .cl-old-row:first-child{border-top:0}
+.wc .cl-old-ver{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg)}
+.wc .cl-old-date{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wc .cl-old-t{color:var(--fg);word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:600px){.wc .cl-head,.wc .cl-body{padding-inline:16px}.wc .cl-old-row{grid-template-columns:auto 1fr}.wc .cl-old-t{grid-column:1/-1}}
