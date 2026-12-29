@@ -569,13 +569,15 @@ export function reportNativeBriefing(a = {}, {mine = [], budgetRows = [], today 
   };
 }
 
-// ---------- 계획서 대비 결과보고 점검 모델 (v1.273) ----------
+// ---------- 계획서 대비 결과보고 점검 모델 (v1.273~v1.274) ----------
 const RP_AUDIT_INTERIM = /중간|상반기|하반기|분기|반기/;
 const RP_AUDIT_CHANGE = /변경\s*(\(\d+차\))?\s*계획|계획\s*\((?:\d+차\s*)?변경(?:안)?\)|계획(?:\(안\))?\s*변경/;
 const RP_AUDIT_NON_PLAN = /추진\s*실적|시행계획\s*수립|제작비\s*지급|운영계획서\s*제작$|양식\s*표준화|자료\s*제출|계획서?\s*제출$/;
 const RP_AUDIT_GENERIC = new Set(['운영', '계획', '운영계획', '결과보고', '결과', '보고', '연간', '상반기', '하반기', '분기', '중간', '추진', '현황', '사업', '참가', '참가계획', '재단', '지역', '청소년', '청년', '여성', '교육', '활동', '위원회', '역량강화', '운영비', '지급', '변경', '수정', '제출', '요청', '안내', '시행', '알림']);
 const RP_AUDIT_ORDER = {'미상신(종료)': 0, '진행 중': 1, '확인 필요': 2, '결과보고 완료': 3};
 const rpAuditTokens = t => String(t || '').replace(/\d{4}\s*[년.]?/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).map(s => s.toLowerCase()).filter(s => s.length >= 2 && !RP_AUDIT_GENERIC.has(s));
+const rpAuditNormTitle = t => String(t || '').replace(/[\s「」『』"'‘’“”()\[\]·.,:;~\-]/g, '').toLowerCase();
+const rpAuditQuoted = t => { const m = String(t || '').match(/[『「]([^』」]{2,40})[』」]/); return m ? rpAuditNormTitle(m[1]) : ''; };
 const rpAuditPeriodLine = body => {
   for (const raw of String(body || '').split(/\r?\n/)) {
     const m = raw.match(/^\s*(?:[가-하]|\d{1,2})[.)]\s*(?:운영|참가|행사|교육|회의|추진|조사)?\s*(?:일\s*시|일\s*정|기\s*간|날\s*짜)\s*[:：]\s*(.+)$/);
@@ -583,15 +585,23 @@ const rpAuditPeriodLine = body => {
   }
   return '';
 };
-const rpAuditEnd = (body = '', dateIso = '', title = '') => {
+const rpMonthEndIso = (y, m) => {
+  const yy = Number(y), mm = Number(m);
+  if (!yy || mm < 1 || mm > 12) return '';
+  return new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0, 10);
+};
+/** 계획서 본문·제목에서 종료일 추출. {end, approx} 반환(월 범위 말일 추정이면 approx=true). */
+const rpAuditEndInfo = (body = '', dateIso = '', title = '') => {
   const e = tdPlanEnd(body, dateIso);
-  if (e) return e;
+  if (e) return {end: e, approx: false};
   const line = rpAuditPeriodLine(body);
+  const fb = rpDash(dateIso);
+  const titleYear = (String(title || '').match(/(20\d{2})\s*[년.]/) || [])[1];
+  const baseYear = Number(titleYear || (fb || '').slice(0, 4)) || 0;
   if (line) {
-    const fb = rpDash(dateIso);
-    let y = Number((fb || '').slice(0, 4)) || 0, lastM = 0;
+    let y = Number((line.match(/(20\d{2})/) || [])[1]) || baseYear, lastM = 0;
     const found = [];
-    for (const t of line.matchAll(/(?:(\d{4})\s*\.\s*)?(\d{1,2})\s*\.\s*(\d{1,2})\s*\./g)) {
+    for (const t of line.matchAll(/(?:(\d{4})\s*\.\s*)?(\d{1,2})\s*\.\s*(\d{1,2})(?:\s*\.)?(?=\s*(?:$|[~(,\s]|일))/g)) {
       if (t[1]) y = Number(t[1]);
       const mo = Number(t[2]), d = Number(t[3]);
       if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) continue;
@@ -600,32 +610,123 @@ const rpAuditEnd = (body = '', dateIso = '', title = '') => {
       const iso = `${y}-${rpPad(mo)}-${rpPad(d)}`;
       if (new Date(iso).toISOString().startsWith(iso)) found.push(iso);
     }
-    if (found.length) return found.sort().at(-1);
+    if (found.length) return {end: found.sort().at(-1), approx: false};
+    // 월 단위 범위 추정: "2026. 4. ~ 11.", "2026. 9.~12.", "4월 ~ 11월", "2026. 4. ~ 2027. 2." (복수 범위면 최대 월말 선택)
+    const monthEnds = [];
+    for (const mr of line.matchAll(/(?:(20\d{2})\s*[년.\-]\s*)?(\d{1,2})\s*[월.]\s*(?:~|-|부터)\s*(?:(20\d{2})\s*[년.\-]\s*)?(\d{1,2})\s*[월.](?!\s*\d{1,2}\b)/g)) {
+      const y1 = Number(mr[1]) || baseYear, m1 = Number(mr[2]);
+      let y2 = Number(mr[3]) || y1;
+      const m2 = Number(mr[4]);
+      if (!mr[3] && y1 && m2 < m1) y2 = y1 + 1;
+      if (!y1 || !y2 || m1 < 1 || m1 > 12 || m2 < 1 || m2 > 12) continue;
+      if (y2 < y1 || (y2 === y1 && m2 < m1)) continue;
+      const me = rpMonthEndIso(y2, m2);
+      if (me) monthEnds.push({end: me, approx: m2 !== 12});
+    }
+    if (monthEnds.length) {
+      monthEnds.sort((a, b) => a.end.localeCompare(b.end));
+      return monthEnds.at(-1);
+    }
   }
   const src = `${line} ${title}`;
   const isAnnual = /(20\d{2})\s*[년.]\s*(?:1\s*\.\s*~\s*12|연간|연중)/.test(src) || /(연중|연간\s*운영)/.test(src);
-  if (!isAnnual) return '';
-  const ym = line.match(/(20\d{2})/) || String(title || '').match(/(20\d{2})\s*[년.]/) || String(dateIso || '').match(/^(20\d{2})/);
-  return ym ? `${ym[1]}-12-31` : '';
+  if (!isAnnual) return {end: '', approx: false};
+  const ym = (line.match(/(20\d{2})/) || [])[1] || titleYear || (String(dateIso || '').match(/^(20\d{2})/) || [])[1];
+  return ym ? {end: `${ym}-12-31`, approx: false} : {end: '', approx: false};
 };
+const rpAuditEnd = (body = '', dateIso = '', title = '') => rpAuditEndInfo(body, dateIso, title).end;
+/** 본문 상단(첫 6줄)의 "1. 부서-1234(2026. 6. 10.)호, 5678호와 관련" 문구에서 관련 문서번호 보조 추출. */
+export function rpBodyRefs(body = '') {
+  const head = String(body || '').split(/\r?\n/).slice(0, 6).join('\n');
+  if (!head.trim()) return [];
+  const out = [], seen = new Set();
+  const push = (dept, num, d) => {
+    const key = `${dept}-${num}${d ? `(${d})` : ''}`;
+    if (!seen.has(key)) { seen.add(key); out.push(key); }
+  };
+  for (const m of head.matchAll(/(?:^|[\s(,·])([가-힣][가-힣A-Za-z0-9]{1,13})-(\d{1,6})(?:\s*\(\s*(\d{4})\s*[.\-]\s*(\d{1,2})\s*[.\-]\s*(\d{1,2})\.?\s*\))?(?=\s*(?:호|[,·\s]|$))/g)) {
+    const dept = m[1];
+    const d = m[3] ? `${m[3]}. ${Number(m[4])}. ${Number(m[5])}.` : '';
+    push(dept, m[2], d);
+    // 직전 문서번호와 쉼표·가운뎃점으로 곧장 이어진 ", 6273(2026. 9. 1.)호" 패턴만 추출(다른 부서-번호·줄바꿈·'호와/관련'에서 중단)
+    const rest = head.slice(m.index + m[0].length, m.index + m[0].length + 120);
+    const stop = rest.search(/호와|관련|\n|[가-힣][가-힣A-Za-z0-9]{1,13}-\d/);
+    const seg = stop >= 0 ? rest.slice(0, stop) : rest;
+    for (const c of seg.matchAll(/^(?:호)?\s*(?:[,·]\s*(\d{1,6})(?:\s*\(\s*(\d{4})\s*[.\-]\s*(\d{1,2})\s*[.\-]\s*(\d{1,2})\.?\s*\))?\s*호?)+/g)) {
+      for (const item of c[0].matchAll(/[,·]\s*(\d{1,6})(?:\s*\(\s*(\d{4})\s*[.\-]\s*(\d{1,2})\s*[.\-]\s*(\d{1,2})\.?\s*\))?(?=\s*(?:호|[,·]|$))/g)) {
+        push(dept, item[1], item[2] ? `${item[2]}. ${Number(item[3])}. ${Number(item[4])}.` : '');
+      }
+    }
+  }
+  return out;
+}
+/** 기본항목 참조문서(refs) + 본문 첫 줄 관련문서번호를 결합하고, 과거 부서명 오타(숫자·날짜 일치)까지 보조 대조. */
+const rpWithBodyRefs = d => {
+  const br = rpBodyRefs(d && d.body);
+  if (!br.length) return d;
+  const refs = [...new Set([...(Array.isArray(d.refs) ? d.refs : []), ...br])];
+  return {...d, refs};
+};
+const rpDeptSimilar = (a = '', b = '') => {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length < 2 || b.length < 2) return false;
+  for (let i = 0; i <= a.length - 2; i++) if (b.includes(a.slice(i, i + 2))) return true;
+  return false;
+};
+const rpRefNumMatch = (plan = {}, report = {}, allDocs = []) => {
+  if (tdReportFits(plan, report, 'ref', allDocs)) return true;
+  // 부서명 오타 보정(예: 예시기획부-4168 vs 예시경영부-4168): 끝 숫자가 전체 문서 중 유일하고 날짜(또는 유사 부서명)가 일치할 때만
+  const pm = String(plan.docNo || '').match(/^([가-힣][가-힣A-Za-z0-9]{1,13})-(\d{2,6})$/);
+  if (!pm) return false;
+  const pDept = pm[1], pNum = pm[2], pd = rpDash(plan.date), rd = rpDash(report.date);
+  if (pd && rd && rd < pd) return false;
+  const sameNumPlans = (allDocs || []).filter(q => q && String(q.docNo || '').endsWith('-' + pNum));
+  if (sameNumPlans.length !== 1) return false;
+  return (report.refs || []).some(x => {
+    const rm = String(x).match(/^([가-힣][가-힣A-Za-z0-9]{1,13})-(\d{2,6})(?:\(\s*(\d{4})\s*[.\-]\s*(\d{1,2})\s*[.\-]\s*(\d{1,2}))?/);
+    if (!rm || rm[2] !== pNum) return false;
+    if (rm[3] && rm[4] && rm[5] && pd) {
+      return `${rm[3]}-${rpPad(rm[4])}-${rpPad(rm[5])}` === pd;
+    }
+    if (rm[3] && pd) return rm[3] === pd.slice(0, 4) && rpDeptSimilar(pDept, rm[1]);
+    return rpDeptSimilar(pDept, rm[1]);
+  });
+};
+const rpIsPrivateDoc = d => !!(d && (d.secret || d.sec === true || (d.sec != null && !/^(|일반|일반문서|미설정|해제|N|아니오|-)$/i.test(String(d.sec).trim())) || /비공개/.test(String(d.open || ''))));
+const rpIsTripReport = d => !!(d && (/근무상황부/.test(d.binder || '') || /출장\s*(?:결과)?\s*보고/.test(String(d.title || ''))));
 const rpIsAnnualPlan = (plan = {}) => /연간|연중/.test(String(plan.title || '')) || /연중|1\s*\.\s*~\s*12\s*\./.test(rpAuditPeriodLine(plan.body || ''));
 const rpIsSubProjectReport = (plan = {}, report = {}) => {
   if (!rpIsAnnualPlan(plan)) return false;
   const pt = rpAuditTokens(plan.title), rt = rpAuditTokens(report.title);
   if (pt.length < 1 || rt.length < 2) return false;
-  const pSet = new Set(pt), rSet = new Set(rt);
+  const rSet = new Set(rt);
   return !pt.some(k => rSet.has(k)) && pt.join('') !== rt.join('');
 };
 const rpAuditUrl = (origin, id) => origin && id ? `${String(origin).replace(/\/$/, '')}/#/popup?MicroModuleCode=ea&diKeyCode=${encodeURIComponent(id)}&callComp=UCAP001` : '';
 const rpDocNo = d => String((d && d.docNo) || '').trim();
+/** 점검 기간 프리셋('recent'|'year'|'lastyear') → {from, to, label}. */
+export function reportAuditRange(preset = 'recent', today = '') {
+  const t0 = rpDash(today) || kstNow(new Date()).date;
+  const y = Number(t0.slice(0, 4));
+  if (preset === 'year') return {preset: 'year', from: `${y}-01-01`, to: t0, label: `${y}년 올해`};
+  if (preset === 'lastyear') return {preset: 'lastyear', from: `${y - 1}-01-01`, to: `${y - 1}-12-31`, label: `${y - 1}년 지난해`};
+  const since = rpIso((dayNumber(t0) - 365) * 86400000);
+  return {preset: 'recent', from: since, to: t0, label: '최근 1년'};
+}
 
 /**
- * 내가 상신한 일반기안문(최근 N일)을 계획서·변경계획·결과보고·제외문서로 분류·대조한다.
- * 연간 계획서를 참조하는 세부 사업 결과보고나 중간·분기 보고는 최종 완료로 치지 않고 참고·제외문서로 분리한다.
+ * 내가 상신한 일반기안문(지정 기간 또는 최근 N일)을 계획서·변경/재기안·결과보고·제외문서로 분류·대조한다.
+ * - 기본항목 참조문서 + 본문 상단 관련문서번호 보조 추출
+ * - 같은 제목의 단기(7일 이내) 재기안 계획서는 원 계획서에 자동 묶음
+ * - overrides: { [planId]: { type:'match', reportId, reportTitle, reportDocNo, reportDate, reportUrl?, note? } | { type:'exclude', reason } }
+ * - deptReports: 부서문서함 결과보고 목록(동료 상신 후보 대조용, 자동 완료 처리하지 않음)
  */
-export function reportPlanAudit({docs = [], today = '', origin = '', days = 365} = {}) {
+export function reportPlanAudit({docs = [], today = '', origin = '', days = 365, from = '', to = '', overrides = {}, deptReports = []} = {}) {
   const t0 = rpDash(today) || kstNow(new Date()).date;
-  const since = rpIso((dayNumber(t0) - Math.max(1, Number(days) || 365)) * 86400000);
+  const since = rpDash(from) || rpIso((dayNumber(t0) - Math.max(1, Number(days) || 365)) * 86400000);
+  const until = rpDash(to) || t0;
+  const ov = overrides && typeof overrides === 'object' ? overrides : {};
   // 동일 id 중복 제거(본문·기록물철이 있는 항목 우선)
   const byId = new Map();
   for (const d of docs || []) {
@@ -634,29 +735,48 @@ export function reportPlanAudit({docs = [], today = '', origin = '', days = 365}
     if (!prev || (!prev.body && d.body) || (!prev.binder && d.binder)) byId.set(d.id, d);
   }
   const all = [...byId.values()].filter(d => !d.binder || !/(?:^|>\s*)접수문서/.test(d.binder));
-  const recent = all.filter(d => { const dt = rpDash(d.date); return !dt || dt >= since; });
+  // 결과보고는 계획 기간 종료 뒤(예: 이듬해 1~2월) 상신될 수 있으므로 until 이후 결과보고도 매칭 후보로 허용한다
+  const inPlanWindow = d => { const dt = rpDash(d.date); return !dt || (dt >= since && dt <= until); };
+  const inReportWindow = d => { const dt = rpDash(d.date); return !dt || dt >= since; };
+  const recent = all.filter(inPlanWindow);
   const learnedCount = recent.filter(d => d.body || d.binder).length;
-  const plans = [], changes = [], reports = [], excluded = [];
+  const rawPlans = [], changes = [], reports = [], excluded = [];
 
-  for (const d of recent) {
+  for (const d of all) {
     const title = String(d.title || '').trim();
     const isRpt = /결과\s*보고|중간\s*보고|완료\s*보고/.test(title);
     const isChg = !isRpt && RP_AUDIT_CHANGE.test(title);
     const isNonPlan = RP_AUDIT_NON_PLAN.test(title);
     const isPlan = !isRpt && !isChg && !isNonPlan && /계획(\(안\))?$/.test(title);
-    if (isPlan) plans.push(d);
-    else if (isChg) changes.push(d);
-    else if (isRpt) reports.push(d);
+    if (isRpt && inReportWindow(d)) reports.push(rpWithBodyRefs(d));
+    else if (!inPlanWindow(d)) continue;
+    else if (isPlan) rawPlans.push(d);
+    else if (isChg) changes.push(rpWithBodyRefs(d));
     else if (/계획|보고/.test(title) && isNonPlan) {
       excluded.push({id: d.id, docNo: rpDocNo(d) || '(결재중)', date: rpDash(d.date), title, url: rpAuditUrl(origin, d.id), reason: '외부 제출·실적 또는 계획서 외 문서'});
     }
   }
 
-  // 변경·재기안 계획서를 원 계획서에 연결(제목 fallback은 연도·기안일 순서와 충분한 토큰 일치 검증)
+  // 같은 제목으로 7일 이내 다시 기안한 중복 계획서(예: 수정 재기안)는 원 계획서의 변경·재기안으로 묶는다(기록물철이 양쪽 다 있으면 일치 시에만)
+  const plans = [];
   const changeByPlan = new Map();
+  const sortedRawPlans = rawPlans.slice().sort((a, b) => rpDash(a.date).localeCompare(rpDash(b.date)) || String(a.id).localeCompare(String(b.id)));
+  for (const p of sortedRawPlans) {
+    const norm = rpAuditNormTitle(p.title), pd = rpDash(p.date);
+    const dupHost = norm ? plans.find(h => rpAuditNormTitle(h.title) === norm && (!h.binder || !p.binder || h.binder === p.binder) && pd && rpDash(h.date) && Math.abs(dayNumber(pd) - dayNumber(rpDash(h.date))) <= 7) : null;
+    if (dupHost) {
+      const arr = changeByPlan.get(dupHost.id) || [];
+      arr.push(p);
+      changeByPlan.set(dupHost.id, arr);
+    } else {
+      plans.push(p);
+    }
+  }
+
+  // 변경·재기안 계획서를 원 계획서에 연결(기본 참조 + 본문 관련번호 + 연도·토큰 검증 fallback)
   for (const ch of changes) {
     const chTok = rpAuditTokens(ch.title);
-    const host = plans.find(p => tdReportFits(p, ch, 'ref', plans))
+    const host = plans.find(p => rpRefNumMatch(p, ch, all))
       || plans.find(p => {
         if (!tdReportFits(p, ch, 'name')) return false;
         const a = rpAuditTokens(p.title);
@@ -677,19 +797,19 @@ export function reportPlanAudit({docs = [], today = '', origin = '', days = 365}
   const addNote = (pid, msg) => { const arr = notesByPlan.get(pid) || []; arr.push(msg); notesByPlan.set(pid, arr); };
   for (const r of reports) {
     const title = String(r.title || '').trim(), rNo = rpDocNo(r) || '(결재중)', rDate = rpDash(r.date);
-    const matchedPlan = plans.find(p => tdReportFits(p, r, 'ref', plans) || (changeByPlan.get(p.id) || []).some(c => tdReportFits(c, r, 'ref', plans)));
+    const matchedPlan = plans.find(p => rpRefNumMatch(p, r, all) || (changeByPlan.get(p.id) || []).some(c => rpRefNumMatch(c, r, all)));
     if (RP_AUDIT_INTERIM.test(title) || /중간\s*보고/.test(title)) {
       if (matchedPlan) addNote(matchedPlan.id, `중간·분기 보고(${rNo}, ${rDate.slice(5)})`);
-      excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: matchedPlan ? `중간·분기 보고(${rpDocNo(matchedPlan) || '계획서'} 참고)` : '중간·분기·반기 보고'});
+      if (inPlanWindow(r)) excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: matchedPlan ? `중간·분기 보고(${rpDocNo(matchedPlan) || '계획서'} 참고)` : '중간·분기·반기 보고'});
       continue;
     }
-    if (/근무상황부/.test(r.binder || '') || /출장\s*(?:결과)?\s*보고/.test(title)) {
-      excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: '근무상황부·출장 결과보고'});
+    if (rpIsTripReport(r)) {
+      if (inPlanWindow(r)) excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: '근무상황부·출장 결과보고'});
       continue;
     }
     if (matchedPlan && rpIsSubProjectReport(matchedPlan, r)) {
       addNote(matchedPlan.id, `세부 사업 결과보고(${rNo}, ${rDate.slice(5)})`);
-      excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: `연간 계획(${rpDocNo(matchedPlan) || '계획서'}) 세부 사업 결과보고`});
+      if (inPlanWindow(r)) excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: `연간 계획(${rpDocNo(matchedPlan) || '계획서'}) 세부 사업 결과보고`});
       continue;
     }
     finalReports.push({doc: r, matchedPlan});
@@ -698,41 +818,97 @@ export function reportPlanAudit({docs = [], today = '', origin = '', days = 365}
   // 복수 최종 결과보고가 있을 때는 문서번호 채번 완료 → 최신 기안일 순으로 선택
   finalReports.sort((a, b) => (!!rpDocNo(b.doc) - !!rpDocNo(a.doc)) || rpDash(b.doc.date).localeCompare(rpDash(a.doc.date)));
 
+  // 부서문서함 결과보고 후보 정규화(비공개 문서·본인 이미 매칭된 문서 제외, 직원 이름은 담지 않음)
+  const deptPool = (Array.isArray(deptReports) ? deptReports : [])
+    .filter(d => d && d.id && !d.secret && /결과\s*보고/.test(String(d.title || '')) && !RP_AUDIT_INTERIM.test(String(d.title || '')))
+    .map(d => ({
+      id: String(d.id), title: String(d.title || '').trim(), docNo: rpDocNo(d) || '', date: rpDash(d.date),
+      url: d.url || rpAuditUrl(origin, d.id), tokens: rpAuditTokens(d.title), quoted: rpAuditQuoted(d.title),
+    }));
+
   const usedFinal = new Set();
-  const rows = plans.map(p => {
+  const rows = [];
+  let manualCount = 0;
+
+  for (const p of plans) {
     const pTitle = String(p.title || '').trim(), pDate = rpDash(p.date), pNo = rpDocNo(p);
+    const manual = Object.hasOwn(ov, String(p.id)) ? ov[String(p.id)] : null;
+    if (manual && manual.type === 'exclude') {
+      manualCount++;
+      excluded.push({id: p.id, docNo: pNo || '(결재중)', date: pDate, title: pTitle, url: rpAuditUrl(origin, p.id), reason: `[수동 제외] ${String(manual.reason || '점검 대상 제외').trim()}`, manual: true});
+      continue;
+    }
+
     const chs = (changeByPlan.get(p.id) || []).slice().sort((a, b) => rpDash(b.date).localeCompare(rpDash(a.date)));
     const hit = finalReports.find(x => x.matchedPlan && x.matchedPlan.id === p.id);
-    const rpt = hit ? hit.doc : null;
-    if (rpt) usedFinal.add(rpt.id);
-    const pTok = rpAuditTokens(pTitle).join(' ');
-    const sim = !rpt && pTok ? finalReports.find(x => !x.matchedPlan && rpAuditTokens(x.doc.title).join(' ') === pTok && tdReportFits(p, x.doc, 'name')) : null;
-    const chEnd = chs.map(c => rpAuditEnd(c.body, rpDash(c.date), c.title)).find(Boolean) || '';
-    const chPeriod = chs.map(c => rpAuditPeriodLine(c.body)).find(Boolean) || '';
-    const end = chEnd || rpAuditEnd(p.body, pDate, pTitle);
-    const period = chPeriod || rpAuditPeriodLine(p.body);
+    let rpt = hit ? hit.doc : null;
+    if (rpt) usedFinal.add(String(rpt.id));
+
+    let manualMatch = null;
+    if (!rpt && manual && manual.type === 'match') {
+      manualCount++;
+      const foundDoc = manual.reportId ? (all.find(r => String(r.id) === String(manual.reportId)) || deptPool.find(r => String(r.id) === String(manual.reportId))) : null;
+      const hasDoc = !!(foundDoc || manual.reportId);
+      manualMatch = {
+        id: hasDoc ? String(manual.reportId || '') : '',
+        title: (foundDoc && foundDoc.title) || String(manual.reportTitle || '').trim() || (hasDoc ? '' : '수동 완료 처리'),
+        docNo: (foundDoc && rpDocNo(foundDoc)) || String(manual.reportDocNo || '').trim() || (hasDoc ? '(결재중)' : '(수동 완료)'),
+        date: (foundDoc && rpDash(foundDoc.date)) || rpDash(manual.reportDate) || (hasDoc ? '' : t0),
+        url: (foundDoc && (foundDoc.url || rpAuditUrl(origin, foundDoc.id))) || (manual.reportId ? rpAuditUrl(origin, manual.reportId) : ''),
+        note: String(manual.note || '').trim(),
+        direct: !hasDoc,
+      };
+      if (manualMatch.id) usedFinal.add(manualMatch.id);
+    }
+
+    const pTokArr = rpAuditTokens(pTitle), pTok = pTokArr.join(' '), pQuoted = rpAuditQuoted(pTitle);
+    const sim = !rpt && !manualMatch && pTok ? finalReports.find(x => !x.matchedPlan && rpAuditTokens(x.doc.title).join(' ') === pTok && tdReportFits(p, x.doc, 'name')) : null;
+    const chEndInfo = chs.map(c => rpAuditEndInfo(c.body, rpDash(c.date), c.title)).find(x => x.end) || null;
+    const baseEndInfo = rpAuditEndInfo(p.body, pDate, pTitle);
+    const endInfo = chEndInfo || baseEndInfo;
+    const end = endInfo.end;
+    const period = chs.map(c => rpAuditPeriodLine(c.body)).find(Boolean) || rpAuditPeriodLine(p.body);
     const kind = /참가\s*계획|교육|아카데미|연수|포럼|캠프|워크숍/.test(pTitle) && /참가/.test(pTitle) ? '교육참가' : '사업운영';
-    const rDate = rpt ? rpDash(rpt.date) : '', rNo = rpt ? (rpDocNo(rpt) || '(결재중)') : '';
-    const overdueDays = !rpt && end ? dayNumber(t0) - dayNumber(end) : null;
-    const leadDays = rpt && end && rDate ? dayNumber(rDate) - dayNumber(end) : null;
-    const status = rpt ? '결과보고 완료' : !end ? '확인 필요' : end < t0 ? '미상신(종료)' : '진행 중';
+
+    // 부서문서함 결과보고 후보(미완료 계획서에 한해 제시, 자동 완료 처리하지 않음)
+    const deptCandidates = !rpt && !manualMatch && deptPool.length ? deptPool.filter(dr => {
+      if (pDate && dr.date && dr.date < pDate) return false;
+      if (!tdReportFits(p, dr, 'name')) return false;
+      if (pQuoted && dr.quoted && pQuoted === dr.quoted) return true;
+      const overlap = pTokArr.filter(k => dr.tokens.includes(k)).length;
+      return overlap >= 2 || (pTokArr.length === 1 && overlap === 1 && dr.tokens.length <= 2);
+    }).slice(0, 2).map(dr => ({id: dr.id, title: dr.title, docNo: dr.docNo, date: dr.date, url: dr.url})) : [];
+
+    const effRpt = rpt ? {
+      id: rpt.id, title: String(rpt.title || '').trim(), docNo: rpDocNo(rpt) || '(결재중)',
+      date: rpDash(rpt.date), url: rpAuditUrl(origin, rpt.id), unnumbered: !rpDocNo(rpt),
+    } : manualMatch;
+
+    const rDate = effRpt ? effRpt.date : '', rNo = effRpt ? effRpt.docNo : '';
+    const overdueDays = !effRpt && end ? dayNumber(t0) - dayNumber(end) : null;
+    const leadDays = effRpt && end && rDate ? dayNumber(rDate) - dayNumber(end) : null;
+    const status = effRpt ? '결과보고 완료' : !end ? '확인 필요' : end < t0 ? '미상신(종료)' : '진행 중';
     const notes = [...(notesByPlan.get(p.id) || [])];
-    if (rpt && !rpDocNo(rpt)) notes.push('결재중(문서번호 미채번)');
+    if (manualMatch) notes.push(`${manualMatch.direct ? '수동 완료 처리' : '수동 갈음 연결'}${manualMatch.note ? `(${manualMatch.note})` : ''}`);
+    if (effRpt && effRpt.unnumbered) notes.push('결재중(문서번호 미채번)');
+    if (endInfo.approx && !effRpt) notes.push('종료일 월말 추정');
     if (sim) notes.push(`유사 결과보고 확인 필요(${rpDocNo(sim.doc) || '결재중'})`);
+    if (deptCandidates.length) notes.push(`부서 결과보고 후보(${deptCandidates[0].docNo || deptCandidates[0].date})`);
     if (!p.body) notes.push('본문 미확인');
-    return {
+
+    rows.push({
       id: p.id, status, kind, title: pTitle, docNo: pNo || '(결재중)', date: pDate, url: rpAuditUrl(origin, p.id),
       changes: chs.slice().reverse().map(c => `${rpDocNo(c) || '(결재중)'} (${rpDash(c.date)}) ${String(c.title || '').trim()}`),
       end, period, overdueDays,
-      reportId: rpt ? rpt.id : '', reportTitle: rpt ? String(rpt.title || '').trim() : '', reportDocNo: rNo, reportDate: rDate,
-      reportUrl: rpt ? rpAuditUrl(origin, rpt.id) : '', leadDays,
-      note: notes.join(' · '), similarReport: !!sim,
-    };
-  });
+      reportId: effRpt ? effRpt.id : '', reportTitle: effRpt ? effRpt.title : '', reportDocNo: rNo, reportDate: rDate,
+      reportUrl: effRpt ? effRpt.url : '', leadDays,
+      note: notes.join(' · '), similarReport: !!sim, manual: !!manualMatch, deptCandidates, isPrivate: rpIsPrivateDoc(p),
+    });
+  }
 
   // 원 계획서가 최근 범위에 없는 전년도 결과보고 등은 제외문서로 기록
   for (const {doc: r, matchedPlan} of finalReports) {
-    if (matchedPlan || usedFinal.has(r.id)) continue;
+    if (matchedPlan || usedFinal.has(String(r.id)) || !inPlanWindow(r)) continue;
     excluded.push({id: r.id, docNo: rpDocNo(r) || '(결재중)', date: rpDash(r.date), title: String(r.title || '').trim(), url: rpAuditUrl(origin, r.id), reason: '대응 계획서 미확인(이전 기간 계획 등)'});
   }
 
@@ -740,11 +916,79 @@ export function reportPlanAudit({docs = [], today = '', origin = '', days = 365}
   excluded.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
   const cnt = st => rows.filter(x => x.status === st).length;
-  return {
-    today: t0, since, learnedCount, totalDocs: recent.length,
-    counts: {overdue: cnt('미상신(종료)'), ongoing: cnt('진행 중'), check: cnt('확인 필요'), done: cnt('결과보고 완료'), total: rows.length},
-    rows, excluded,
+  // 수동 갈음·AI 추천에 쓸 결과보고 후보 목록(출장·근무상황부·비공개/보안 문서는 제외, 점검 기간 근방 문서 우선 정렬)
+  const nearCutoff = rpIso((dayNumber(until) + 60) * 86400000);
+  const optSort = (a, b) => {
+    const aNear = (!a.date || a.date <= nearCutoff) ? 0 : 1;
+    const bNear = (!b.date || b.date <= nearCutoff) ? 0 : 1;
+    return (aNear - bNear) || (b.date || '').localeCompare(a.date || '');
   };
+  const seenOpt = new Set();
+  const pushOpt = (arr, item) => { if (!item.id || seenOpt.has(item.id)) return; seenOpt.add(item.id); arr.push(item); };
+  const primaryOpts = [];
+  for (const r of reports) {
+    if (rpIsTripReport(r)) continue;
+    pushOpt(primaryOpts, {id: String(r.id), title: String(r.title || '').trim(), docNo: rpDocNo(r) || '(결재중)', date: rpDash(r.date), scope: '내 문서', isPrivate: rpIsPrivateDoc(r)});
+  }
+  for (const dr of deptPool) pushOpt(primaryOpts, {id: dr.id, title: dr.title, docNo: dr.docNo || '(부서)', date: dr.date, scope: '부서문서함', isPrivate: false});
+  primaryOpts.sort(optSort);
+  const refOpts = [];
+  for (const d of all) {
+    if (!inReportWindow(d) || rpIsTripReport(d)) continue;
+    const t = String(d.title || '').trim();
+    if (/계획(\(안\))?$/.test(t) || !/추진\s*실적|실적\s*제출|정산|이수|완료/.test(t)) continue;
+    pushOpt(refOpts, {id: String(d.id), title: t, docNo: rpDocNo(d) || '(결재중)', date: rpDash(d.date), scope: '참고 문서', isPrivate: rpIsPrivateDoc(d)});
+  }
+  refOpts.sort(optSort);
+  const reportOptions = [...primaryOpts, ...refOpts];
+
+  return {
+    today: t0, since, until, learnedCount, totalDocs: recent.length, manualCount,
+    counts: {overdue: cnt('미상신(종료)'), ongoing: cnt('진행 중'), check: cnt('확인 필요'), done: cnt('결과보고 완료'), total: rows.length},
+    rows, excluded, reportOptions,
+  };
+}
+
+/** 소수 건 AI 후보 확인용 입력 텍스트 조립(미상신·확인 필요 최대 8건 + 후보 최대 25건, 보안·비공개 제외, 제목·번호·날짜만 전송하며 5,800자 내 실제 포함된 ID만 화이트리스트 등록). */
+export function reportAuditAiPayload(audit = {}) {
+  const targets = (audit.rows || []).filter(r => !r.isPrivate && (r.status === '미상신(종료)' || r.status === '확인 필요')).slice(0, 8);
+  const cands = (audit.reportOptions || []).filter(r => !r.isPrivate).slice(0, 25);
+  if (!targets.length || !cands.length) return {text: '', planIds: new Set(), reportIds: new Set(), targetCount: 0, candCount: 0};
+  const planLines = [], planIds = new Set();
+  for (const p of targets) {
+    planLines.push(`- id:${p.id} | 번호:${p.docNo} | 기안:${p.date} | 종료:${p.end || '미확인'} | 제목:${p.title}`);
+    planIds.add(String(p.id));
+  }
+  const head = `[미확인 계획서 ${planLines.length}건]\n${planLines.join('\n')}\n\n[후보 결과보고]\n`;
+  let text = head;
+  const reportIds = new Set();
+  for (const r of cands) {
+    const line = `- id:${r.id} | 출처:${r.scope} | 번호:${r.docNo} | 기안:${r.date} | 제목:${r.title}\n`;
+    if (text.length + line.length > 5800) break;
+    text += line;
+    reportIds.add(String(r.id));
+  }
+  if (!reportIds.size) return {text: '', planIds: new Set(), reportIds: new Set(), targetCount: 0, candCount: 0};
+  return {text: text.trimEnd(), planIds, reportIds, targetCount: planIds.size, candCount: reportIds.size};
+}
+
+/** AI 후보 추천 JSON 파싱(입력에 실재한 planId·reportId만 통과시켜 허위 연결을 원천 차단). */
+export function reportAuditParseAi(rawText = '', planIds = new Set(), reportIds = new Set()) {
+  const s = String(rawText || '').trim();
+  const block = s.match(/\[[\s\S]*\]/) || s.match(/\{[\s\S]*\}/);
+  if (!block) return [];
+  let parsed = null;
+  try { parsed = JSON.parse(block[0]); } catch { return []; }
+  const arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.matches) ? parsed.matches : []);
+  const out = [], seen = new Set();
+  for (const x of arr) {
+    if (!x || typeof x !== 'object') continue;
+    const pid = String(x.planId || '').trim(), rid = String(x.reportId || '').trim();
+    if (!pid || !rid || !planIds.has(pid) || !reportIds.has(rid) || seen.has(pid)) continue;
+    seen.add(pid);
+    out.push({planId: pid, reportId: rid, reason: String(x.reason || '').replace(/\s+/g, ' ').trim().slice(0, 140)});
+  }
+  return out.slice(0, 8);
 }
 
 /** 계획서 대비 결과보고 점검 3시트(요약·점검표·제외문서) 엑셀 구조 생성(링크 포함). */
@@ -755,7 +999,8 @@ export function reportPlanAuditXlsxSheets(audit = {}, {totalSubmitted = 0} = {})
   const excluded = Array.isArray(audit.excluded) ? audit.excluded : [];
   const overdue = rows.filter(r => r.status === '미상신(종료)');
   const capped = totalSubmitted >= 1000 ? ' (상신문서 1,000건 상한 도달 · 일부 누락 가능)' : '';
-  const scopeNote = `대상: 전자결재 > 상신문서(본인 기안), ${audit.since || ''} ~ ${t0}${totalSubmitted ? `, 상신문서 ${totalSubmitted}건${capped}` : ''} · 읽은 문서 ${audit.learnedCount || 0}건 · 계획서 ${c.total}건`;
+  const manualNote = audit.manualCount ? ` · 수동 판정 ${audit.manualCount}건 반영` : '';
+  const scopeNote = `대상: 전자결재 > 상신문서(본인 기안), ${audit.since || ''} ~ ${audit.until || t0}${totalSubmitted ? `, 상신문서 ${totalSubmitted}건${capped}` : ''} · 읽은 문서 ${audit.learnedCount || 0}건 · 계획서 ${c.total}건${manualNote}`;
 
   // 1) 요약 시트
   const sumRows = [

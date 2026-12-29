@@ -214,6 +214,33 @@
   HOME_ACTS.rpGoBrief = () => { closeOverlay(); go('briefing'); };
   HOME_ACTS.rpAuditRefresh = () => { reportAuditRefresh(); };
   HOME_ACTS.rpAuditXlsx = () => { reportAuditExportXlsx(); };
+  HOME_ACTS.rpAuditRange = (el, v) => { reportAuditSetRange(v); };
+  HOME_ACTS.rpAuditDept = () => { reportAuditDeptLoad(); };
+  HOME_ACTS.rpAuditAi = el => { reportAuditAiSuggest(el); };
+  HOME_ACTS.rpAuditAiClear = () => { const w = reportState(); w.audit.aiMatches = []; w.audit.aiErr = ''; if (S.view === 'briefing') renderMain(); };
+  HOME_ACTS.rpAuditMark = el => { openReportAuditMarkModal(el.dataset.id); };
+  HOME_ACTS.rpAuditOverrides = () => { openReportAuditOverridesModal(); };
+  HOME_ACTS.rpAuditSaveMatch = el => {
+    const pid = el.dataset.id, rid = ($('#rpOvSel') || {}).value || '', docNo = (($('#rpOvDocNo') || {}).value || '').trim(), note = (($('#rpOvNote') || {}).value || '').trim();
+    if (!rid || rid === '__direct__') { reportAuditDirectComplete(pid, docNo, note); return; }
+    reportAuditQuickMatch(pid, rid, note, true);
+  };
+  HOME_ACTS.rpAuditSaveExclude = el => {
+    const pid = el.dataset.id, reason = (($('#rpOvReason') || {}).value || '').trim() || '점검 대상 제외';
+    if (!reportAuditSaveOverride(pid, {type: 'exclude', reason})) return;
+    const w = reportState();
+    if (w.audit && Array.isArray(w.audit.aiMatches)) w.audit.aiMatches = w.audit.aiMatches.filter(m => String(m.planId) !== String(pid));
+    closeOverlay();
+    if (S.view === 'briefing') renderMain();
+    toast('점검 제외로 저장했습니다.');
+  };
+  HOME_ACTS.rpAuditQuickMatch = el => { reportAuditQuickMatch(el.dataset.id, el.dataset.rid, el.dataset.note || ''); };
+  HOME_ACTS.rpAuditClearOv = el => {
+    if (!reportAuditClearOverride(el.dataset.id)) return;
+    if (S.view === 'briefing') renderMain();
+    openReportAuditOverridesModal();
+    toast('수동 판정을 해제했습니다.');
+  };
 
   // 뒤로·앞으로 자리 등록(NAV_AT)
   if (typeof NAV_AT === 'object') {

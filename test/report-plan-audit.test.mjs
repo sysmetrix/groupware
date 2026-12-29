@@ -1,8 +1,12 @@
-// 결과보고 누락 점검 현황 갱신·3시트 엑셀 내보내기 단위 테스트(v1.273).
+// 결과보고 누락 점검 현황 갱신·고도화 5종·3시트 엑셀 내보내기 단위 테스트(v1.273~v1.274).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {reportPlanAudit, reportPlanAuditXlsxSheets} from '../src/live/report-model.mjs';
+import {
+  reportPlanAudit, reportPlanAuditXlsxSheets, rpBodyRefs,
+  reportAuditRange, reportAuditAiPayload, reportAuditParseAi,
+} from '../src/live/report-model.mjs';
+import {reportAiPrompts} from '../src/live/agent-team.mjs';
 import {docExportXlsxSheets} from '../src/live/doc-export.mjs';
 
 function unzip(bytes) {
@@ -141,10 +145,157 @@ test('화면·처리기·학습 엔진 연결 검증', () => {
   const chk = rd('report/report-check.js');
   const act = rd('report/actions.js');
   const eng = rd('drafting/draft-engine.js');
-  assert.match(chk, /data-act="rpAuditRefresh"/);
-  assert.match(chk, /data-act="rpAuditXlsx"/);
-  assert.match(act, /HOME_ACTS\.rpAuditRefresh\s*=/);
-  assert.match(act, /HOME_ACTS\.rpAuditXlsx\s*=/);
+  const st = rd('report/report-state.js');
+  for (const name of ['rpAuditRefresh', 'rpAuditXlsx', 'rpAuditDept', 'rpAuditAi', 'rpAuditAiClear', 'rpAuditMark', 'rpAuditOverrides', 'rpAuditSaveMatch', 'rpAuditSaveExclude', 'rpAuditQuickMatch', 'rpAuditClearOv']) {
+    assert.match(chk, new RegExp(`data-act="${name}"`), `report-check.js에 data-act="${name}" 포함`);
+    assert.match(act, new RegExp(`HOME_ACTS\\.${name}\\s*=`), `actions.js에 HOME_ACTS.${name} 등록`);
+  }
+  assert.match(chk, /segBar\([^)]*'rpAuditRange'/);
+  assert.match(act, /HOME_ACTS\.rpAuditRange\s*=/);
+  assert.match(st, /range:\s*'recent'/);
   assert.match(eng, /includeEmptyBody\s*=\s*false/);
   assert.match(eng, /docNoFixed/);
+});
+
+test('rpBodyRefs & 부서명 오타 보정: 본문 첫 줄 관련문서번호·연결 번호·부서명 오타를 안전하게 대조하고 날짜·전화·금액은 거른다', () => {
+  const refs = rpBodyRefs('1. 기획부-2042(2026. 4. 2.)호, 2056(2026. 4. 6.)호와 관련입니다.\n2. 문의: 032-1234, 일자 2026-06-10, 소요예산 1,500,000원, 붙임 1, 2부.');
+  assert.deepEqual(refs, ['기획부-2042(2026. 4. 2.)', '기획부-2056(2026. 4. 6.)']);
+
+  const docs = [
+    // 기본항목 refs는 비어 있고 본문 첫 줄에만 관련문서번호 + 부서명 오타(예시 구 부서명) + 날짜 일치
+    {id: '501', docNo: '기획부-4168', title: '2026년 예시 워크숍 운영계획', form: '일반기안문', date: '2026-06-10', binder: '기획 > 일반', body: '  가. 일시: 2026. 6. 20.'},
+    {id: '601', docNo: '기획부-4500', title: '2026년 예시 워크숍 결과보고', form: '일반기안문', date: '2026-06-25', binder: '기획 > 일반', refs: [], body: '1. 옛기획부-4168(2026. 6. 10.)호와 관련입니다.\n2. 결과를 보고합니다.'},
+    // 끝번호(4169)가 타 부서 문서에도 중복되거나 날짜가 다른 경우 오매칭 차단
+    {id: '502', docNo: '기획부-4169', title: '2026년 예시 간담회 운영계획', form: '일반기안문', date: '2026-06-10', binder: '기획 > 일반', body: '  가. 일시: 2026. 6. 20.'},
+    {id: '602', docNo: '기획부-4501', title: '2026년 예시 간담회 결과보고', form: '일반기안문', date: '2026-06-25', binder: '기획 > 일반', refs: [], body: '1. 타부서-4169(2026. 5. 1.)호와 관련입니다.'},
+  ];
+  const audit = reportPlanAudit({docs, today: TODAY, origin: ORIGIN});
+  const r501 = audit.rows.find(r => r.id === '501');
+  assert.equal(r501.status, '결과보고 완료', '본문 관련번호 + 유일 숫자·날짜 일치 시 부서명 오타도 완료 대조');
+  assert.equal(r501.reportDocNo, '기획부-4500');
+  assert.equal(audit.rows.find(r => r.id === '502').status, '미상신(종료)', '날짜가 다른 타 부서 번호는 오매칭하지 않는다');
+});
+
+test('동일 제목 7일 이내 재기안 계획서는 원 계획서에 자동 묶고 어느 번호를 인용해도 완료로 판정한다', () => {
+  const docs = [
+    {id: '701', docNo: '기획부-2042', title: '2026년 예시 교류회 운영계획', form: '일반기안문', date: '2026-04-02', binder: '기획 > 일반', body: '  가. 일시: 2026. 4. 10.'},
+    {id: '702', docNo: '기획부-2056', title: '2026년 예시 교류회 운영계획', form: '일반기안문', date: '2026-04-06', binder: '기획 > 일반', body: '  가. 일시: 2026. 4. 12.'},
+    {id: '801', docNo: '기획부-2150', title: '2026년 예시 교류회 결과보고', form: '일반기안문', date: '2026-04-15', binder: '기획 > 일반', refs: [], body: '1. 기획부-2056(2026. 4. 6.)호와 관련입니다.'},
+  ];
+  const audit = reportPlanAudit({docs, today: TODAY, origin: ORIGIN});
+  assert.equal(audit.rows.length, 1, '7일 이내 동일 제목 재기안은 1건으로 묶는다');
+  assert.equal(audit.rows[0].docNo, '기획부-2042');
+  assert.equal(audit.rows[0].changes.length, 1);
+  assert.match(audit.rows[0].changes[0], /기획부-2056/);
+  assert.equal(audit.rows[0].end, '2026-04-12', '재기안 계획서 일정을 최신 종료일로 반영한다');
+  assert.equal(audit.rows[0].status, '결과보고 완료', '재기안 번호(2056)를 인용한 결과보고도 원 계획서 완료로 판정');
+});
+
+test('비정형 월 단위 일정 파싱(월말 추정)과 점검 기간 프리셋(최근 1년·올해·지난해)', () => {
+  const rRecent = reportAuditRange('recent', '2026-06-15');
+  const rYear = reportAuditRange('year', '2026-06-15');
+  const rLast = reportAuditRange('lastyear', '2026-06-15');
+  assert.equal(rYear.from, '2026-01-01');
+  assert.equal(rYear.to, '2026-06-15');
+  assert.equal(rLast.from, '2025-01-01');
+  assert.equal(rLast.to, '2025-12-31');
+  assert.equal(rRecent.to, '2026-06-15');
+
+  const docs = [
+    // 월 단위 범위(2026. 4. ~ 11.) -> 2026-11-30 월말 추정
+    {id: '901', docNo: '기획부-901', title: '2026년 예시 아카데미 운영계획', form: '일반기안문', date: '2026-03-20', binder: '기획 > 교육', body: '  가. 기간: 2026. 4. ~ 11.'},
+    // 해를 넘기는 월 단위 범위(2026. 11. ~ 2.) -> 2027-02-28 월말 추정
+    {id: '902', docNo: '기획부-902', title: '2026년 예시 동계 캠프 운영계획', form: '일반기안문', date: '2026-10-15', binder: '기획 > 교육', body: '  가. 기간: 2026. 11. ~ 2.'},
+    // 마침표 없는 일 단위 범위 + 복수 월 범위: 끝 일자(12. 15) 정확 인식 및 복수 범위 최대치 선택
+    {id: '905', docNo: '기획부-905', title: '2026년 예시 강좌 운영계획', form: '일반기안문', date: '2026-03-01', binder: '기획 > 교육', body: '  가. 기간: 2026. 4. ~ 12. 15'},
+    {id: '906', docNo: '기획부-906', title: '2026년 예시 분할 워크숍 운영계획', form: '일반기안문', date: '2026-01-05', binder: '기획 > 교육', body: '  가. 기간: 2026. 1. ~ 3., 2026. 10. ~ 12.'},
+    // 지난해 계획서 + 올해 1월 결과보고 -> 지난해 프리셋 조회 시에도 완료 매칭 유지
+    {id: '903', docNo: '기획부-50', title: '2025년 예시 연말 포럼 운영계획', form: '일반기안문', date: '2025-11-10', binder: '기획 > 일반', body: '  가. 일시: 2025. 12. 20.'},
+    {id: '904', docNo: '기획부-10', title: '2025년 예시 연말 포럼 결과보고', form: '일반기안문', date: '2026-01-05', binder: '기획 > 일반', refs: ['기획부-50(2025. 11. 10., "x")']},
+  ];
+  const aYear = reportPlanAudit({docs, today: '2026-12-10', origin: ORIGIN, from: '2026-01-01', to: '2026-12-10'});
+  assert.equal(aYear.rows.find(r => r.id === '901').end, '2026-11-30');
+  assert.equal(aYear.rows.find(r => r.id === '901').status, '미상신(종료)');
+  assert.match(aYear.rows.find(r => r.id === '901').note, /종료일 월말 추정/);
+  assert.equal(aYear.rows.find(r => r.id === '902').end, '2027-02-28');
+  assert.equal(aYear.rows.find(r => r.id === '902').status, '진행 중');
+  assert.equal(aYear.rows.find(r => r.id === '905').end, '2026-12-15', '끝 마침표 없는 일 단위 종료일도 정확히 파싱');
+  assert.equal(aYear.rows.find(r => r.id === '906').end, '2026-12-31', '복수 월 범위는 가장 늦은 종료월을 선택');
+  assert.equal(aYear.rows.some(r => r.id === '903'), false, '올해 기간에는 지난해 계획서를 포함하지 않는다');
+
+  const aLast = reportPlanAudit({docs, today: '2026-12-10', origin: ORIGIN, from: rLast.from, to: rLast.to});
+  assert.equal(aLast.rows.length, 1);
+  assert.equal(aLast.rows[0].status, '결과보고 완료', '지난해 계획서도 이듬해 1월 결과보고와 정상 대조');
+});
+
+test('수동 판정(갈음 연결·직접 완료 처리·점검 제외)과 부서문서함 후보 대조(자동 완료 금지·비공개 제외·직원명 미노출)', () => {
+  const docs = [
+    {id: 'p1', docNo: '기획부-10', title: '2026년 「예시 해커톤」 운영계획', form: '일반기안문', date: '2026-05-01', binder: '기획 > 일반', body: '  가. 일시: 2026. 5. 15.'},
+    {id: 'p2', docNo: '기획부-11', title: '2026년 자체 점검 계획', form: '일반기안문', date: '2026-05-02', binder: '기획 > 일반', body: '  가. 일시: 2026. 5. 10.'},
+    {id: 'p3', docNo: '기획부-12', title: '2026년 「예시 간담회」 운영계획', form: '일반기안문', date: '2026-06-01', binder: '기획 > 일반', body: '  가. 일시: 2026. 6. 10.'},
+    {id: 'p4', docNo: '기획부-13', title: '2026년 예시 타시스템 교육 참가 계획', form: '일반기안문', date: '2026-06-05', binder: '기획 > 교육', body: '  가. 일시: 2026. 6. 12.'},
+    {id: 'r1', docNo: '기획부-99', title: '2026년 연간 사업 통합 결과보고', form: '일반기안문', date: '2026-12-20', binder: '기획 > 일반', body: '통합 결과'},
+    {id: 'r2', docNo: '기획부-95', title: '2026년 상반기 추진실적 제출', form: '일반기안문', date: '2026-07-05', binder: '기획 > 대외', body: '실적 제출'},
+  ];
+  const deptReports = [
+    {id: 'd1', docNo: '기획부-200', title: '2026년 「예시 간담회」 운영 결과보고', date: '2026-06-15', writer: '비노출이름', secret: false},
+    {id: 'd2', docNo: '기획부-201', title: '2026년 「예시 간담회」 비밀 결과보고', date: '2026-06-16', writer: '비노출이름', secret: true},
+  ];
+  const overrides = {
+    p1: {type: 'match', reportId: 'r1', reportTitle: '2026년 연간 사업 통합 결과보고', reportDocNo: '기획부-99', reportDate: '2026-12-20', note: '연간 통합 갈음'},
+    p2: {type: 'exclude', reason: '자체 계획으로 결과보고 불필요'},
+    p4: {type: 'match', reportId: '', reportDocNo: '(수동 완료)', reportTitle: '이수증 제출 완료', reportDate: '2026-12-29', note: '이수증 제출 완료'},
+  };
+  const audit = reportPlanAudit({docs, today: TODAY, origin: ORIGIN, overrides, deptReports});
+  assert.equal(audit.manualCount, 3);
+  assert.equal(audit.rows.find(r => r.id === 'p1').status, '결과보고 완료');
+  assert.match(audit.rows.find(r => r.id === 'p1').note, /수동 갈음 연결\(연간 통합 갈음\)/);
+  assert.equal(audit.excluded.some(x => x.id === 'r1'), false, '수동 갈음 연결된 결과보고는 제외문서에 중복 기록하지 않는다');
+  const rp4 = audit.rows.find(r => r.id === 'p4');
+  assert.equal(rp4.status, '결과보고 완료', '문서 없이 직접 완료 처리한 계획서도 완료 상태로 반영한다');
+  assert.equal(rp4.reportDocNo, '(수동 완료)');
+  assert.match(rp4.note, /수동 완료 처리\(이수증 제출 완료\)/);
+  assert.equal(audit.rows.some(r => r.id === 'p2'), false, '수동 제외 계획서는 점검표에서 제외문서로 이동');
+  assert.ok(audit.excluded.some(x => x.id === 'p2' && /\[수동 제외\]/.test(x.reason)));
+  assert.ok(audit.reportOptions.some(o => o.id === 'r2' && o.scope === '참고 문서'), '추진실적·정산 등 참고 문서도 선택 후보에 포함');
+
+  const rp3 = audit.rows.find(r => r.id === 'p3');
+  assert.equal(rp3.status, '미상신(종료)', '부서 후보만으로는 자동 완료 처리하지 않는다');
+  assert.equal(rp3.deptCandidates.length, 1, '비공개 부서문서는 후보에서 제외한다');
+  assert.equal(rp3.deptCandidates[0].id, 'd1');
+  assert.equal('writer' in rp3.deptCandidates[0], false, '부서 후보에 직원 이름은 담지 않는다');
+
+  const sheets = reportPlanAuditXlsxSheets(audit);
+  assert.match(sheets[0].sub[0], /수동 판정 3건 반영/);
+});
+
+test('AI 후보 추천: 입력 조립(근무상황부·보안문서·본문 제외)·화이트리스트 파싱(허위 ID 차단)·audit 프롬프트 검증', () => {
+  const docs = [
+    {id: 'p1', docNo: '기획부-10', title: '2026년 예시 포럼 참가 계획', form: '일반기안문', date: '2026-07-01', binder: '기획 > 교육', sec: '일반문서', open: '공개', body: '  가. 일시: 2026. 7. 10.'},
+    {id: 'p_sec', docNo: '기획부-11', title: '2026년 보안 점검 계획', form: '일반기안문', date: '2026-07-02', binder: '기획 > 일반', sec: '보안문서', body: '  가. 일시: 2026. 7. 11.'},
+    {id: 'r1', docNo: '기획부-80', title: '2026년 하계 역량강화 결과보고', form: '일반기안문', date: '2026-07-20', binder: '기획 > 교육', sec: '일반문서', open: '공개', body: '민감본문내용포함'},
+    {id: 'r_trip', docNo: '기획부-81', title: '2026년 출장 결과보고(홍길동)', form: '일반기안문', date: '2026-07-21', binder: '근무상황부 > 기획부', body: '출장'},
+    {id: 'r_sec', docNo: '기획부-82', title: '2026년 비공개 감사 결과보고', form: '일반기안문', date: '2026-07-22', binder: '기획 > 일반', sec: '일반문서', open: '비공개(5호)', body: '비밀'},
+  ];
+  const audit = reportPlanAudit({docs, today: TODAY, origin: ORIGIN});
+  assert.ok(audit.reportOptions.some(o => o.id === 'r1'), '일반문서 결과보고는 선택 후보에 포함된다');
+  assert.ok(audit.reportOptions.some(o => o.id === 'r_sec'), '본인 비공개(5호) 결과보고도 수동 갈음 드롭다운에서는 선택할 수 있다');
+  assert.equal(audit.reportOptions.some(o => o.id === 'r_trip'), false, '근무상황부 출장 결과보고는 선택 후보에서 제외한다');
+  const payload = reportAuditAiPayload(audit);
+  assert.equal(payload.targetCount, 1);
+  assert.equal(payload.candCount, 1);
+  assert.ok(payload.text.includes('id:p1') && payload.text.includes('id:r1'));
+  assert.equal(payload.text.includes('p_sec'), false, '보안 계획서는 AI 페이로드에서 제외한다');
+  assert.equal(payload.text.includes('r_trip'), false, '근무상황부·출장 결과보고는 AI 페이로드에서 제외한다');
+  assert.equal(payload.text.includes('r_sec'), false, '비공개·보안 문서는 AI 페이로드에서 제외한다');
+  assert.equal(payload.text.includes('민감본문내용포함'), false, 'AI 페이로드에는 본문 원문을 보내지 않는다');
+
+  const raw = '```json\n[{"planId":"p1","reportId":"r1","reason":"포럼 참가 내용 포함"},{"planId":"fake","reportId":"r1","reason":"허위"},{"planId":"p1","reportId":"fake2","reason":"허위2"}]\n```';
+  const parsed = reportAuditParseAi(raw, payload.planIds, payload.reportIds);
+  assert.deepEqual(parsed, [{planId: 'p1', reportId: 'r1', reason: '포럼 참가 내용 포함'}]);
+  assert.deepEqual(reportAuditParseAi('JSON 아님', payload.planIds, payload.reportIds), []);
+
+  const prompt = reportAiPrompts('audit', payload.text);
+  assert.match(prompt.system, /planId/);
+  assert.match(prompt.user, /id:p1/);
 });
