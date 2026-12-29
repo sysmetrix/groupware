@@ -492,7 +492,7 @@
     const stale = plan && !plan.lay ? plan : null; // 줄바꿈을 읽지 않던 때의 사본이면 다시 읽고, 못 읽으면 그대로 쓴다
     const subMeta = !plan && getPendingPlansList.sub ? getPendingPlansList.sub[planDocId] : null;
     if (!plan && !subMeta) { toast('선택한 계획서 정보를 찾지 못했습니다.'); return; }
-    const unread = !plan;
+    const unread = !plan, end = typeof usageTask === 'function' ? usageTask('result') : () => {};
     plan = plan || subMeta;
     const templatesFor = plan => {
       const kindOf = t => /참가/.test(t || '') ? '참가' : /운영/.test(t || '') ? '운영' : '';
@@ -510,14 +510,15 @@
     const evidence = {sources: [], suggestions: [], scope: '', later: {plan: planP && planP.then(p => ({plan: p, template: templatesFor(p)[0]})), evidence: found}};
     const templates = templatesFor(plan);
     const reviewed = await reviewResultDraft(plan,evidence,templates[0]);
-    if (!reviewed || owner !== currentKey || owner !== getUserKey()) return;
+    if (!reviewed || owner !== currentKey || owner !== getUserKey()) { end('quit'); return; }
     if (planP) plan = await planP;
     const {title,body} = reviewed;
     const meta = reviewed.useMeta ? R.predictDraftMeta(patModel(), {title, sourceDocNo: plan.docNo, sourceTitle: plan.title}) : {};
     if (plan.binder && !/^접수문서/.test(plan.binder)) { meta.binder = plan.binder; meta.basis = `계획서(${plan.docNo || '선택한 계획서'})와 같은 기록물철`; }
     const f = await openDraftFrame('mg_20160303185413307', '일반기안문', `결과보고: ${plan.title}`);
-    if (!f) { toast('기안 열기를 취소했거나 화면이 아직 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); return; }
+    if (!f) { toast('기안 열기를 취소했거나 화면이 아직 준비되지 않았습니다. 기존 내용은 그대로 두었습니다.'); end('fail'); return; }
     const steps = await fillDraft(f, {title, meta, body, ref: {title: plan.title, docNo: plan.docNo}, attach: reviewed.attach});
+    end(steps.some(x => x.name === '임시저장' && x.ok && x.docId) ? 'done' : 'unsure'); // 임시저장을 다시 읽어 확인한 것만 완료다
     const blanks = R.draftBlankCount(body.text);
     const notes = [...(blanks ? [`실제 값을 몰라 ○로 비운 곳이 ${blanks}곳 있습니다. 상신 전에 바꾸세요.`] : []), ...body.notes, reviewed.reportIn ? '붙임 파일명·개수와 소요예산 문구는 실제 결과에 맞게 확인하세요.' : '결과보고서 파일은 붙이지 않았습니다. 상신 전에 기안 창에서 첨부하세요.'];
     showDraftReport(title, steps, notes);

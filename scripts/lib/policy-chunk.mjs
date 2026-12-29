@@ -118,6 +118,7 @@ function polChunkLoad() {
     const make = window.BWYFGW_POLCH;
     delete window.BWYFGW_POLCH;
     if (typeof make !== 'function') throw new Error('추가 화면 묶음을 실행하지 못했습니다');
+    if (typeof idbWait === 'function') await idbWait(); // 정책 자료(IndexedDB)를 읽은 뒤에 연다. 먼저 열면 빈 자료로 보고 모두 다시 받는다
     POLCH.ex = make(polBridge());
     if (POLCH.ingest) { const a = POLCH.ingest; POLCH.ingest = null; if (POLCH.key === currentKey) try { POLCH.ex.policySyncIngest(...a); } catch (e) { logError('policy.chunk', e.message); } }
     return POLCH.ex;

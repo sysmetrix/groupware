@@ -234,13 +234,14 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     const valid = () => S.budget === b && (typeof currentKey === 'undefined' || owner === currentKey) && (typeof getUserKey !== 'function' || getUserKey() === owner);
     if (!valid()) return;
     const row = b.table && b.table.rows.find(r => r.code === code);
-    const seq = ++b.seq;
+    const seq = ++b.seq, end = typeof usageTask === 'function' ? usageTask('budget') : () => {};
     b.ledger = {bgtCd: code, name: row ? row.name : code, rows: null}; b.month = ''; b.ledgerQuery = ''; b.ledgerPage = 1; b.budgetTab = 'ledger';
     if (b.keep) budgetKeepApply(code);
     renderMain();
     let res;
     try { res = await GW.budgetLedger({project: b.project, bgtCd: code, year: b.table && b.table.year, gisu: b.table && b.table.gisu}); } catch (e) { res = {error: e.message}; }
-    if (!valid() || seq !== b.seq || !b.ledger || b.ledger.bgtCd !== code) return;
+    if (!valid() || seq !== b.seq || !b.ledger || b.ledger.bgtCd !== code) { end('quit'); return; }
+    end(res.error ? 'fail' : row && res.checkSum !== row.executed ? 'unsure' : 'done'); // 집행액과 합계가 다르면 완료로 세지 않는다
     if (res.error) b.ledger.error = res.error;
     else { if (typeof contractNote === 'function') contractNote('budgetLedger', res); const ok = row ? res.checkSum === row.executed : null; Object.assign(b.ledger, {rows: res.rows, checkSum: res.checkSum, check: ok === null ? '합계' : ok ? `합계 ✓ 집행액 ${won(row.executed)}원과 일치` : `합계 ⚠ 집행액 ${won(row.executed)}원과 ${won(row.executed - res.checkSum)}원 차이`}); }
     if (S.view === 'budget') renderMain();
@@ -255,14 +256,14 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     if (!t || t.error) return;
     const head = b.filter ? t.rows.find(r => r.code === b.filter) : t.total;
     const leaves = t.rows.filter(r => r.level === '세');
-    const seq = ++b.seq;
+    const seq = ++b.seq, end = typeof usageTask === 'function' ? usageTask('budget') : () => {};
     b.ledger = {bgtCd: '__ALL', name: `${b.filter ? (head ? head.name : b.filter) : ((b.catalog || []).find(p => p.project === b.project)?.name || t.label || t.project)} 전체`, rows: null}; b.month = ''; b.ledgerQuery = ''; b.ledgerPage = 1; b.budgetTab = 'ledger';
     if (b.keep) budgetKeepApply('__ALL');
     renderMain();
     try {
       // 한 세목이 실패해도 나머지는 보여 주고, 실패한 세목은 따로 알린다
       const settled = await Promise.allSettled(leaves.map(async r => ({r, l: await GW.budgetLedger({project: b.project, bgtCd: r.code, year: t.year, gisu: t.gisu})})));
-      if (!validOwner() || seq !== b.seq) return;
+      if (!validOwner() || seq !== b.seq) { end('quit'); return; }
       const valid = s => s.status === 'fulfilled' && s.value.l && !s.value.l.error && Array.isArray(s.value.l.rows) && Number.isFinite(s.value.l.checkSum);
       const parts = settled.filter(valid).map(s => s.value);
       const failed = leaves.filter((r, i) => !valid(settled[i])).map(r => r.code);
@@ -270,8 +271,9 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
       const sum = rows.reduce((s, r) => s + r.amount, 0);
       const bad = parts.filter(p => p.l.checkSum !== p.r.executed);
       const target = head && Number.isFinite(head.executed) ? head.executed : null;
+      end(!parts.length ? 'fail' : failed.length || bad.length || sum !== target ? 'unsure' : 'done');
       Object.assign(b.ledger, {rows, checkSum: sum, check: !leaves.length ? '⚠ 조회할 세목이 없어 대조할 수 없습니다' : failed.length ? `⚠ 일부만 읽음: 세목 ${failed.join(', ')} 조회 실패 · 읽은 합계 ${won(sum)}원${target === null ? ' (대조 기준 없음)' : ` (전체 ${won(target)}원)`}` : target === null ? `⚠ 대조 기준 없음 · 읽은 합계 ${won(sum)}원${bad.length ? ` · 확인 필요 세목 ${bad.map(p => p.r.code).join(', ')}` : ''}` : sum === target && !bad.length ? `합계 ✓ ${won(target)}원과 일치 (세목 ${parts.length}개, ${rows.length}건)` : `합계 ⚠ ${won(target)}원과 ${won(target - sum)}원 차이${bad.length ? ` · 확인 필요 세목 ${bad.map(p => p.r.code).join(', ')}` : ''}`});
-    } catch (e) { if (validOwner() && seq === b.seq) b.ledger.error = e.message; }
+    } catch (e) { end('fail'); if (validOwner() && seq === b.seq) b.ledger.error = e.message; }
     if (validOwner() && S.view === 'budget') renderMain();
     if (validOwner() && seq === b.seq && b.keep) budgetKeepDone();
   }

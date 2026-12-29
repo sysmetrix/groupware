@@ -4,14 +4,19 @@
 // briefing.mjs 뒤에 이어 붙는다: import 금지, DOM·localStorage 접근 금지, 최상위 비공개 이름은 us 접두.
 
 export const USAGE_KEEP_DAYS = 60;
-export const USAGE_KINDS = ['view', 'act', 'tool', 'toolAi', 'task'];
+export const USAGE_KINDS = ['view', 'act', 'tool', 'toolAi', 'task', 'step'];
 /** 시작과 결과를 짝지어 세는 업무. 여기 있는 이름만 적는다. 기록 모양은 task: {expense: 시작 횟수, 'expense:done': 결과 횟수}. */
 export const USAGE_TASKS = [
+  {id: 'approval', label: '결재 처리'},
+  {id: 'result', label: '결과보고 기안'},
+  {id: 'budget', label: '예산 집행내역 조회'},
   {id: 'attendance', label: '근태 신청 준비'},
   {id: 'expense', label: '지출결의 준비'},
   {id: 'reserve', label: '자원 예약'},
   {id: 'todo', label: '할 일 저장'},
 ];
+/** 근태 신청을 그만두기 직전에 만진 칸(step). 적은 값은 남기지 않는다. */
+export const USAGE_STEPS = [['attNone', '열기만 함'], ['attType', '종류'], ['attDate', '날짜·시간'], ['attDetail', '방문처·사유'], ['attBinder', '기록물철'], ['attTitle', '제목'], ['attSubmit', '입력 확인 안내가 나온 뒤']];
 /** done 다시 읽어 확인함 · unsure 확인하지 못함 · fail 하지 못함 · quit 사용자가 그만둠 */
 export const USAGE_RESULTS = ['done', 'unsure', 'fail', 'quit'];
 const US_TASK_KEYS = new Set(USAGE_TASKS.flatMap(t => [t.id, ...USAGE_RESULTS.map(r => t.id + ':' + r)]));
@@ -21,6 +26,7 @@ const US_MAX_KEYS_PER_DAY = 400;
 
 /** 한국 시간 기준 날짜(YYYY-MM-DD). */
 import {kstNow} from './briefing.mjs';
+import {compareVersions} from './governance-model.mjs';
 export function usageDay(now = Date.now()) { return kstNow(new Date(Number(now))).date; }
 
 /** 지난 분을 짧은 말로: 12분 전, 2시간 전. */
@@ -50,6 +56,15 @@ export function quickTop(use, ids, max = 3) {
 }
 /** 최근 검색어: 새것이 앞, 같은 말은 하나만. */
 export const recentAdd = (list, q, max = 5) => [q, ...(Array.isArray(list) ? list : []).filter(x => x !== q)].slice(0, max);
+
+/** 새 판을 처음 열 때 업데이트 내역 창을 띄울지. 하루에 여러 판이 나와도 창은 하루 한 번이고, 미룬 판은 다음 날 함께 보인다.
+ *  돌려주는 값: show 창을 띄움, seen 본 것으로 적음, from 이 판 다음부터가 새것. 처음 쓰거나 이전 판으로 돌아왔으면 창 없이 적기만 한다. */
+export function changelogPlan(st, version, day) {
+  const seen = (st && st.seenVersion) || '', cmp = seen ? compareVersions(seen, version) : 1;
+  if (cmp === 0) return {show: false, seen: false, from: ''};
+  if (cmp > 0) return {show: false, seen: true, from: ''};
+  return st.newsDay === day ? {show: false, seen: false, from: seen} : {show: true, seen: true, from: seen};
+}
 
 /** 시작 시간. 준비는 코드 실행부터, 첫 화면·첫 자료는 처음 연 순간부터 잰 ms. 기록 모양은 start: {ready: [{at, ms}], …}, 조회 속도(perf*)와 같은 틀을 쓴다. */
 export const USAGE_STARTS = [{id: 'ready', label: '준비'}, {id: 'open', label: '첫 화면'}, {id: 'data', label: '첫 자료'}];
@@ -113,7 +128,7 @@ export function usageTaskRows(o = {}) {
 }
 export const USAGE_TASK_HEAD = ['업무', '시작', '완료 확인', '미확인', '실패', '그만둠', '결과 없음'];
 export const usageTaskCells = r => [r.label, r.start, r.done, r.unsure, r.fail, r.quit, r.open];
-export const USAGE_TASK_NOTE = '‘완료 확인’은 결과를 다시 읽어 맞은 것만 셉니다. 근태 신청과 지출결의는 준비까지만 세며, 결재했다는 뜻이 아닙니다. ‘결과 없음’은 아직 하는 중이거나 탭을 닫아 결과를 모르는 것입니다.';
+export const USAGE_TASK_NOTE = '‘완료 확인’은 결과를 다시 읽어 맞은 것만 셉니다. 결재 처리는 처리 창에 연 문서가 결재 대기 목록에서 빠진 것, 결과보고는 임시저장까지 확인한 것입니다. 근태 신청과 지출결의는 준비까지만 세며, 결재했다는 뜻이 아닙니다. ‘결과 없음’은 아직 하는 중이거나 탭을 닫아 결과를 모르는 것입니다.';
 
 /** 시작 시간 하나를 더한 새 기록. 음수·숫자 아님·10분 초과·모르는 이름이면 null. */
 export function usageStartAdd(log, id, ms, now = Date.now()) {
@@ -201,6 +216,7 @@ export function usageSummary(log, {now = Date.now(), days = 28, views = []} = {}
     roi: {confirmOk, confirmCancel, confirmRate: confirmTotal ? Math.round((confirmOk / confirmTotal) * 100) : null, toolErrTotal},
     journeys,
     tasks: usageTaskRows(sum.task),
+    steps: USAGE_STEPS.filter(([k]) => sum.step[k]).map(([k, label]) => [label, sum.step[k]]).sort((a, b) => b[1] - a[1]),
     starts: usageStartRows(cur.start, from, to),
     unusedViews: views.filter(v => !sum.view[v]),
   };
@@ -232,6 +248,7 @@ export function usageReport(log, {now = Date.now(), days = 28, views = [], versi
     ...s.tasks.map(r => `| ${usageTaskCells(r).join(' | ')} |`),
     '',
     USAGE_TASK_NOTE,
+    ...(s.steps.length ? ['', `근태 신청을 그만두기 직전에 만진 칸: ${s.steps.map(([k, n]) => `${k} ${n}회`).join(', ')}`] : []),
     '',
     '## 시작 시간',
     `| ${USAGE_START_HEAD.join(' | ')} |`,

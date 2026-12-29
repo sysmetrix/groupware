@@ -1,8 +1,10 @@
 // GW 비서 · 버전과 업데이트 내역
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  function openChangelog() {
+  /** from: 지난번에 본 버전. 있으면(자동으로 뜬 창) 그 뒤에 바뀐 것을 맨 위에 묶어 보인다. 직접 열어도 여기까지 본 것으로 적는다. */
+  function openChangelog(from = '') {
     S.paletteOpen = true;
+    if (typeof saveLocal === 'function' && (S.settings.seenVersion !== VERSION || from)) { S.settings.seenVersion = VERSION; if (from) S.settings.newsDay = R.usageDay(); saveLocal(); }
     const EXT_MIN_VER = '1.279.0'; // 부천시 공고 읽기(정책 동향)가 이 판부터 확장에 있다
     const up = store.get('updateInfo', null);
     const upOk = up && /^\d+\.\d+\.\d+$/.test(up.latest || '');
@@ -13,11 +15,14 @@
     const all = Array.isArray(R.CHANGELOG) ? R.CHANGELOG : [];
     const detailed = all.filter(c => Array.isArray(c.items) && c.items.length);
     const older = all.filter(c => !Array.isArray(c.items) || !c.items.length);
-    const detailRows = detailed.map((c, i) => {
+    const isNew = c => from && R.compareVersions(c.v, from) > 0 && R.compareVersions(c.v, VERSION) <= 0, news = detailed.filter(isNew);
+    const row = (c, i) => {
       const pts = c.items.flatMap(x => String(x || '').split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean));
       const isCur = c.v === VERSION;
       return `<details class="cl-item${isCur ? ' cur' : ''}" ${i < 3 ? 'open' : ''}><summary class="cl-sum"><div class="cl-sum-main"><div class="cl-top"><b class="cl-ver">v${esc(c.v)}</b>${isCur ? '<span class="bdg confirm">현재 버전</span>' : ''}<span class="cl-date">${esc(c.date)}</span></div><div class="cl-title">${esc(c.title)}</div></div></summary><ul class="cl-ul">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
-    }).join('');
+    };
+    // 새것이 많으면 제목만 펼쳐 두고, 세 개까지는 내용도 편다.
+    const detailRows = news.length ? `<div class="cl-count"><b>지난번 확인 뒤 바뀐 것 ${news.length}건</b>${news.length > 3 ? ' · 제목을 누르면 내용이 보입니다' : ''}</div>${news.map((c, i) => row(c, news.length > 3 ? 9 : i)).join('')}<div class="cl-count">이전 업데이트</div>${detailed.filter(c => !isNew(c)).map(c => row(c, 9)).join('')}` : detailed.map(row).join('');
     const olderRows = older.length
       ? `<div class="cl-older-sec"><div class="cl-older-h">이전 버전 요약 <span class="muted">(${older.length}건 · 자세한 내용은 <a href="https://github.com/sysmetrix/groupware/releases" target="_blank" rel="noopener">GitHub 릴리스</a>)</span></div><ul class="cl-older">${older.map(c => `<li class="cl-old-row"><b class="cl-old-ver">v${esc(c.v)}</b><span class="cl-old-date">${esc(c.date)}</span><span class="cl-old-t">${esc(c.title)}</span></li>`).join('')}</ul></div>`
       : '';

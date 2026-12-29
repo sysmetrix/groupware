@@ -23,9 +23,10 @@
   };
   const getPrefix = () => 'bwyfgw:wc:' + currentKey + ':';
 
-  const IDB_KEYS = new Set(['patterns', 'routing']);
-  const idbMem = new Map();
-  let idbDb = null, idbStarted = false;
+  // 큰 자료는 IndexedDB에 둔다. 정책 동향 목록·시군 인구(약 2MB)는 localStorage 한도(약 5MB)의 절반 가까이를 차지해 옮겼다(v1.283).
+  const IDB_KEYS = new Set(['patterns', 'routing', 'policyCache', 'policyPopG']);
+  const idbMem = new Map(), idbGone = new Set();
+  let idbDb = null, idbStarted = false, idbReady = Promise.resolve();
   function idbOpen() {
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
     if (idbDb) return Promise.resolve(idbDb);
@@ -33,52 +34,65 @@
       try {
         const req = indexedDB.open('bwyfgw_db', 1);
         req.onupgradeneeded = () => { try { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); } catch {} };
-        req.onsuccess = () => { idbDb = req.result; res(idbDb); };
+        req.onsuccess = () => { idbDb = req.result; idbDb.onclose = () => { idbDb = null; }; res(idbDb); };
         req.onerror = () => res(null);
       } catch { res(null); }
     });
   }
+  // localStorage 에 있던 것은 IndexedDB에 실제로 적힌 뒤에만 지운다. 적지 못하면 localStorage 에 남긴다(자리가 모자라면 이 화면에서만 쓴다).
   function idbPut(fk, val) {
-    idbMem.set(fk, val);
+    idbMem.set(fk, val); idbGone.delete(fk);
+    const keep = () => { try { if (idbMem.get(fk) === val) localStorage.setItem(fk, JSON.stringify(val)); } catch {} };
     idbOpen().then(db => {
-      if (!db) return;
-      try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(val, fk); } catch {}
+      if (!db) return keep();
+      try {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.oncomplete = () => { try { localStorage.removeItem(fk); } catch {} };
+        tx.onabort = keep;
+        tx.objectStore('kv').put(val, fk);
+      } catch { keep(); }
     });
   }
   function idbDel(fk) {
-    idbMem.delete(fk);
+    idbMem.delete(fk); idbGone.add(fk);
     idbOpen().then(db => {
       if (!db) return;
       try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(fk); } catch {}
     });
   }
+  // 읽기 전에 적은 값은 보관하던 자료를 모른 채 만든 것이라, 덮어쓰지 않고 합친다(같은 항목은 새로 적은 것).
+  const idbMerge = (k, old, now) => (!now || !old ? now || old : k === 'patterns' ? {...old, ...now, docs: {...old.docs, ...now.docs}} : k === 'policyCache' ? {...old, ...now} : now);
+  function idbLoaded(k, fk, val) {
+    if (idbGone.has(fk)) return; // 읽는 사이 지운 자료는 되살리지 않는다
+    // IndexedDB에 적히면 localStorage 것은 지우므로, 남아 있으면 그 뒤에(쓰기 실패·옛 판) 적은 더 새것이다.
+    let ls; try { const raw = localStorage.getItem(fk); if (raw !== null) ls = JSON.parse(raw); } catch {}
+    const early = idbMem.has(fk), v = early ? idbMerge(k, ls === undefined ? val : ls, idbMem.get(fk)) : ls === undefined ? val : ls;
+    if (v === undefined) return;
+    if (early || ls !== undefined) idbPut(fk, v); else idbMem.set(fk, v);
+    if (k === 'patterns' && typeof govPurge === 'function') govPurge();
+    if (k === 'routing' && !S.routing) S.routing = v;
+    if (k.startsWith('policy') && S.policy) S.policy = null; // 자료 없이 만든 화면 상태는 버리고 다음에 읽을 때 다시 만든다
+  }
   function idbInit() {
     if (idbStarted || typeof indexedDB === 'undefined') return;
     idbStarted = true;
-    idbOpen().then(db => {
-      if (!db) return;
+    const p = getPrefix();
+    for (const k of IDB_KEYS) { idbMem.delete(p + k); idbGone.delete(p + k); } // 다른 계정에 갔다 온 사이 다른 탭에서 지우거나 바꿨을 수 있어 다시 읽는다
+    idbReady = idbOpen().then(db => db && Promise.all([...IDB_KEYS].map(k => new Promise(done => {
       try {
-        const p = getPrefix();
-        for (const k of IDB_KEYS) {
-          const fk = p + k;
-          const lsRaw = localStorage.getItem(fk);
-          const tx = db.transaction('kv', 'readonly');
-          const rq = tx.objectStore('kv').get(fk);
-          rq.onsuccess = () => {
+        const fk = p + k, rq = db.transaction('kv', 'readonly').objectStore('kv').get(fk);
+        rq.onerror = done;
+        rq.onsuccess = () => {
+          try {
             if (p !== getPrefix()) return; // 계정이 바뀐 뒤 돌아온 응답은 적용하지 않는다.
-            if (rq.result !== undefined) {
-              idbMem.set(fk, rq.result);
-              if (k === 'patterns' && typeof govPurge === 'function') govPurge();
-              if (k === 'routing' && !S.routing) S.routing = rq.result;
-              if (lsRaw !== null) try { localStorage.removeItem(fk); } catch {}
-            } else if (lsRaw !== null) {
-              try { const parsed = JSON.parse(lsRaw); idbPut(fk, parsed); localStorage.removeItem(fk); if (k === 'patterns' && typeof govPurge === 'function') govPurge(); } catch {}
-            }
-          };
-        }
-      } catch {}
-    });
+            idbLoaded(k, fk, rq.result);
+          } catch {} finally { done(); }
+        };
+      } catch { done(); }
+    }))));
   }
+  /** 보관함을 다 읽을 때까지 기다린다(2초까지만: 보관함이 막혀도 화면은 연다). */
+  const idbWait = () => Promise.race([idbReady, new Promise(r => setTimeout(r, 2000))]);
   idbInit();
 
   const store = {
@@ -100,7 +114,7 @@
         }
         if (v === null) return d;
         const parsed = JSON.parse(v);
-        if (IDB_KEYS.has(k) && typeof indexedDB !== 'undefined') { idbPut(p + k, parsed); try { localStorage.removeItem(p + k); } catch {} }
+        if (IDB_KEYS.has(k) && typeof indexedDB !== 'undefined') idbPut(p + k, parsed);
         return parsed;
       } catch { return d; }
     },
@@ -108,7 +122,6 @@
       if (currentKey === 'default') return false;
       if (IDB_KEYS.has(k) && typeof indexedDB !== 'undefined') {
         idbPut(getPrefix() + k, v);
-        try { localStorage.removeItem(getPrefix() + k); } catch {}
         return true;
       }
       const raw = JSON.stringify(v);
@@ -358,7 +371,7 @@
     if (e.key !== null && !e.key.startsWith(prefix)) return;
     if (getUserKey() !== currentKey) return;
     // 사용·속도·오류는 진단 창을 열 때, hook 기록은 알림 처리 때만 읽는다. 업무 흐름은 flowSeen을 다시 읽는다.
-    if (e.key && ['usage', 'perf', 'errors', 'hookLog', 'hookSeen', 'hookFlow'].includes(e.key.slice(prefix.length))) return;
+    if (e.key && ['usage', 'usageTest', 'perf', 'errors', 'hookLog', 'hookSeen', 'hookFlow'].includes(e.key.slice(prefix.length))) return;
     const before = JSON.stringify(localValues());
     syncLocal();
     if (JSON.stringify(localValues()) !== before) S.undo = []; // 되돌리기 기록은 다른 탭의 변경을 지울 수 있다

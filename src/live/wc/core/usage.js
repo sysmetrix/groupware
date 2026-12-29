@@ -1,17 +1,20 @@
 // GW 비서 · 사용 기록 (어떤 화면·버튼·비서 도구를 며칠에 몇 번 썼는지. 이름과 횟수만, 이 브라우저에만)
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 // 계산은 src/live/usage.mjs(R.usage*)에 있다. 여기서는 세는 곳을 잇고 화면을 그린다.
+  // AI 도구가 화면을 시험할 때(?gw-test=1 로 연 탭, 자동화 브라우저)는 따로 센다. 사람이 쓴 기록과 섞이면 무엇을 고칠지 잘못 고른다.
+  const usageTest = (() => { try { if (/[?&]gw-test=1(&|$)/.test(location.search)) sessionStorage.setItem('bwyfgw:test', '1'); return sessionStorage.getItem('bwyfgw:test') === '1'; } catch { return false; } })();
+  const USAGE_KEY = usageTest ? 'usageTest' : 'usage';
   let usageLastView = '';
   const usageOn = () => S.settings.usageLog !== false;
   /** from(ms)에 시작한 조회의 속도를 적어도 되는지. 조회하는 사이 기록을 지웠으면 적지 않는다. */
-  function usagePerfOk(from) { return usageOn() && from > ((store.get('usage', null) || {}).since || 0); }
+  function usagePerfOk(from) { return usageOn() && !usageTest && from > ((store.get(USAGE_KEY, null) || {}).since || 0); }
   /** 한 번 썼음을 적는다. 저장에 실패해도 조용히 넘어간다(기록 때문에 본래 일이 막히면 안 된다). */
   function usageNote(kind, key) {
     if (key && (kind === 'tool' || kind === 'toolAi') && typeof monNote === 'function') { try { monNote(kind, key); } catch (e) { logError('monitor', e.message); } } // 업무 흐름 화면의 담당 상태(저장하지 않음)
     try {
       if (!usageOn() || !key || currentKey === 'default') return;
       // store.set 은 공간이 모자라면 대화 기록 같은 다른 자료를 지워 자리를 만든다. 횟수 세기 때문에 그렇게 되면 안 되므로 직접 쓰고, 실패하면 이번 한 번을 버린다.
-      LS.set(getPrefix() + 'usage', JSON.stringify(R.usageBump(store.get('usage', null), kind, String(key))));
+      LS.set(getPrefix() + USAGE_KEY, JSON.stringify(R.usageBump(store.get(USAGE_KEY, null), kind, String(key))));
     } catch {}
   }
   // ---- 업무의 시작과 결과를 짝짓기 ----
@@ -25,9 +28,9 @@
     try {
       const run = {id, owner: currentKey, at: Date.now(), left};
       if (!usageOn() || !usageOwnerOk(run.owner)) return () => false;
-      const next = R.usageTaskStart(store.get('usage', null), id, run.at);
+      const next = R.usageTaskStart(store.get(USAGE_KEY, null), id, run.at);
       if (!next) return () => false;
-      LS.set(getPrefix() + 'usage', JSON.stringify(next)); // store.set 을 쓰지 않는 까닭은 usageNote 와 같다
+      LS.set(getPrefix() + USAGE_KEY, JSON.stringify(next)); // store.set 을 쓰지 않는 까닭은 usageNote 와 같다
       run.since = next.since || 0;
       usageRunning.add(run);
       return result => usageFinish(run, result);
@@ -37,11 +40,11 @@
     try {
       if (!R.USAGE_RESULTS.includes(result) || !usageRunning.delete(run)) return false;
       if (!usageOn() || !usageOwnerOk(run.owner)) return false; // 계정이 바뀌었으면 누구의 기록에도 적지 않는다
-      const log = store.get('usage', null);
+      const log = store.get(USAGE_KEY, null);
       if (((log && log.since) || 0) !== run.since) return false; // 그 사이 다른 탭에서라도 기록을 지웠으면 짝이 될 시작이 없다
       const next = R.usageTaskResult(log, run.id, result, run.at);
       if (!next) return false;
-      LS.set(getPrefix() + 'usage', JSON.stringify(next));
+      LS.set(getPrefix() + USAGE_KEY, JSON.stringify(next));
       return true;
     } catch { return false; }
   }
@@ -87,19 +90,53 @@
       startOwn();
       const q = startQ.splice(0);
       if (!usageOn() || key !== currentKey) return;
-      let log = store.get('usage', null), n = 0;
+      let log = store.get(USAGE_KEY, null), n = 0;
       const since = (log && log.since) || 0;
       for (const x of q) {
         // 다른 계정에서 쟀거나, 재기 시작한 뒤 기록을 지웠으면 적지 않는다
         const next = x.owner === currentKey && x.wall > since ? R.usageStartAdd(log, x.id, x.ms, x.wall) : null;
         if (next) { log = next; n++; }
       }
-      if (n) LS.set(getPrefix() + 'usage', JSON.stringify(log)); // store.set 을 쓰지 않는 까닭은 usageNote 와 같다
+      if (n) LS.set(getPrefix() + USAGE_KEY, JSON.stringify(log)); // store.set 을 쓰지 않는 까닭은 usageNote 와 같다
     } catch {}
+  }
+  // ---- 결재 처리: 처리 창에 연 결재 대기 문서가 목록에서 빠졌는지 새 자료로 확인한다 ----
+  const usageDocs = new Set();
+  const usagePending = () => { const l = S.a && S.a.approval && S.a.approval.lists && S.a.approval.lists.pending, st = S.raw && S.raw.status && S.raw.status.approval; return l && !l.error && Array.isArray(l.docs) && !(st && st.ok === false) ? l.docs : null; };
+  const usageHas = (docs, id) => docs.some(d => d.docId === id) || ((S.apMore && S.apMore.pending) || []).some(d => d.docId === id); // '더 보기'로 불러온 문서도 대기 문서다
+  function usageDocNow() {
+    const sel = S.sel, docs = usagePending();
+    if (!S.open || !S.pane || !S.pane.url || !sel || !docs) return '';
+    const act = sel.type === 'action' ? S.a.actions.find(x => x.key === sel.key) : null, id = sel.type === 'doc' && sel.kind === 'pending' ? sel.docId : act && act.ref && act.ref.docId;
+    return id && usageHas(docs, id) ? id : '';
+  }
+  function usageDocCheck() {
+    const id = usageDocNow();
+    if (!id || usageDocs.has(id)) return;
+    usageDocs.add(id);
+    const t0 = Date.now(), read = () => (S.lastRefresh ? S.lastRefresh.getTime() : 0);
+    let shut = 0;
+    const left = () => {
+      const docs = usagePending();
+      if (!docs) return '';
+      if (!docs.some(d => d.docId === id) && read() > t0) { const l = S.a.approval.lists.pending; return Number.isFinite(l.total) && l.total <= docs.length ? 'done' : 'unsure'; } // 목록을 다 읽은 것이 확실할 때만 빠졌다고 한다
+      if (usageDocNow() === id) { shut = 0; return ''; }
+      shut = shut || Date.now(); // 닫은 뒤에 읽은 목록에도 남아 있어야 보기만 한 것이다
+      return read() > shut ? 'quit' : '';
+    };
+    usageTask('approval', () => { const r = left(); if (r) usageDocs.delete(id); return r; });
+  }
+  // ---- 그만두기 직전에 만진 칸 ----
+  /** box 안에서 마지막으로 만진 칸을 따라간다. 돌려준 함수를 부르면 따라가기를 끝내고 그 이름을 준다. */
+  function usageSteps(box, map, first) {
+    let at = first;
+    const owner = currentKey, on = ['click', 'input', 'change'], f = e => { const t = e.target, hit = t && t.closest && map.find(([sel]) => t.closest(sel)); if (hit) at = hit[1]; };
+    for (const n of on) box.addEventListener(n, f, true);
+    return () => { for (const n of on) box.removeEventListener(n, f, true); return usageOwnerOk(owner) ? at : ''; }; // 계정이 바뀌었으면 누구의 기록에도 적지 않는다
   }
   /** 화면이 바뀌었으면 한 번 적는다. 화면은 버튼·단축키·비서 등 여러 길로 바뀌므로 바뀐 결과를 보고 센다. */
   function usageViewCheck() {
-    usageSweep(); startFlush();
+    usageDocCheck(); usageSweep(); startFlush();
     if (!S.open || !S.view || S.view === usageLastView) return;
     usageLastView = S.view;
     usageNote('view', S.view);
@@ -107,7 +144,7 @@
   const usageTimer = setInterval(usageViewCheck, 4000);
 
   function usageData(days = 28) {
-    return {log: store.get('usage', null), opt: {days, views: VIEWS.map(v => v.id), version: VERSION, errors: store.get('errors', [])}};
+    return {log: store.get(USAGE_KEY, null), opt: {days, views: VIEWS.map(v => v.id), version: VERSION, errors: store.get('errors', [])}};
   }
   function openUsage() {
     closeOverlay();
@@ -132,6 +169,8 @@
       <h3 class="u-m-14px-0-4px u-fs-14px">업무별 결과</h3>
       <div class="u-overflow-auto"><table class="u-w-100p u-border-collapse-collapse u-fs-13px"><thead><tr>${R.USAGE_TASK_HEAD.map((h, i) => `<th scope="col" class="u-ws-nowrap${i ? ' u-ta-right' : ''}" style="padding:5px 4px${i ? '' : ';text-align:left'}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.tasks.map(r => `<tr class="u-border-top-1px-solid-var-line">${R.usageTaskCells(r).map((c, i) => i ? `<td class="u-ta-right u-ws-nowrap" style="padding:5px 4px">${Number(c)}회</td>` : `<th scope="row" class="u-ws-nowrap" style="padding:5px 4px;text-align:left;font-weight:400">${esc(c)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>
       <div class="muted u-mt-6px">${esc(R.USAGE_TASK_NOTE)}</div>
+      ${s.steps.length ? `<div class="muted u-mt-6px">근태 신청을 그만두기 직전에 만진 칸: ${esc(s.steps.map(([k, n]) => `${k} ${n}회`).join(', '))}</div>` : ''}
+      ${usageTest ? '<div class="box warn u-mt-6px">시험용으로 연 탭입니다. 이 탭의 사용은 따로 세며, 여기에도 시험 기록만 보입니다.</div>' : ''}
       <h3 class="u-m-14px-0-4px u-fs-14px">시작 시간</h3>
       <div class="u-overflow-auto"><table class="u-w-100p u-border-collapse-collapse u-fs-13px"><thead><tr>${R.USAGE_START_HEAD.map((h, i) => `<th scope="col" class="u-ws-nowrap${i ? ' u-ta-right' : ''}" style="padding:5px 4px${i ? '' : ';text-align:left'}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.starts.map(r => `<tr class="u-border-top-1px-solid-var-line">${R.usageStartCells(r).map((c, i) => `<td class="u-ws-nowrap${i ? ' u-ta-right' : ''}" style="padding:5px 4px">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <div class="muted u-mt-6px">${esc(R.USAGE_START_NOTE)}</div>
@@ -145,8 +184,8 @@
   HOME_ACTS.openUsage = () => openUsage();
   HOME_ACTS.usageExport = () => { const {log, opt} = usageData(USAGE_EXPORT_DAYS); download(`GW 비서_사용기록_${R.usageDay()}.md`, R.usageReport(log, opt), 'text/markdown;charset=utf-8'); toast('사용 기록 파일을 만들었습니다.'); };
   // 개발자의 usage:report 도구가 읽는 날짜별 원자료. 이름 규칙에 맞는 키와 횟수, 시작 시간만 남긴다.
-  HOME_ACTS.usageExportJson = () => { startFlush(); const {days, start} = R.usageNormalize(store.get('usage', null)); download(`GW 비서_사용기록_${R.usageDay()}.json`, JSON.stringify({v: 1, days, start}), 'application/json;charset=utf-8'); toast('분석용 사용 기록 파일을 만들었습니다.'); };
+  HOME_ACTS.usageExportJson = () => { startFlush(); const {days, start} = R.usageNormalize(store.get(USAGE_KEY, null)); download(`GW 비서_사용기록_${R.usageDay()}.json`, JSON.stringify({v: 1, days, start}), 'application/json;charset=utf-8'); toast('분석용 사용 기록 파일을 만들었습니다.'); };
   HOME_ACTS.usageCopy = () => { const {log, opt} = usageData(USAGE_EXPORT_DAYS); copyText(R.usageReport(log, opt)); toast('사용 기록을 복사했습니다.'); };
   HOME_ACTS.usageToggle = () => { S.settings.usageLog = !usageOn(); saveLocal(); toast(usageOn() ? '사용 기록을 켰습니다.' : '사용 기록을 껐습니다. 이미 적힌 기록은 남아 있습니다.'); openUsage(); };
-  HOME_ACTS.usageClear = () => { usageRunning.clear(); startQ.length = 0; store.del('perf'); if (currentKey !== 'default') LS.set(getPrefix() + 'usage', JSON.stringify({v: 1, days: {}, since: Math.max(Date.now(), ((store.get('usage', null) || {}).since || 0) + 1)})); /* 다른 탭에서 하던 업무의 결과가 새 기록에 붙지 않게 지운 때만 남긴다 */ toast('사용 기록과 조회 속도 기록을 지웠습니다.'); openUsage(); };
+  HOME_ACTS.usageClear = () => { usageRunning.clear(); startQ.length = 0; if (!usageTest) { store.del('perf'); store.del('usageTest'); } if (currentKey !== 'default') LS.set(getPrefix() + USAGE_KEY, JSON.stringify({v: 1, days: {}, since: Math.max(Date.now(), ((store.get(USAGE_KEY, null) || {}).since || 0) + 1)})); /* 다른 탭에서 하던 업무의 결과가 새 기록에 붙지 않게 지운 때만 남긴다 */ toast('사용 기록과 조회 속도 기록을 지웠습니다.'); openUsage(); };
   const USAGE_EXPORT_DAYS = 60;
