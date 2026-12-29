@@ -60,7 +60,7 @@
     favState().edit = '';
     S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg fav-dlg" data-stop="1" role="dialog" aria-label="즐겨찾기 관리"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2>즐겨찾기 관리</h2>
-<p class="muted">왼쪽 메뉴의 즐겨찾기를 누르면 아래 순서로 표시됩니다.</p>
+<p class="muted">왼쪽 메뉴의 즐겨찾기를 누르면 아래 순서로 표시됩니다. 처음 보는 사이트는 아이콘을 가져오려고 뒤에서 잠깐 열었다 닫습니다.</p>
 <div class="fav-add">${favField('favUrl', '주소', '', 'https://')}${favField('favName', '이름', '', '비우면 주소에서 가져옵니다', R.FAV_NAME)}<button type="button" class="btn primary" data-act="favAdd">추가</button></div>
 <p id="favSay" class="fav-say" role="status"></p><ul id="favRows" class="fav-rows">${favRowsHtml()}</ul>
 <div id="favSync" class="fav-sync"></div></div></div>`;
@@ -108,7 +108,7 @@
   HOME_ACTS.favAdd = () => {
     const r = R.favAdd(favList(), {url: $('#favUrl').value, name: $('#favName').value});
     if (!r.ok) { favSayErr(r.error, '#favUrl'); return; }
-    const bad = favStore(r.list);
+    const bad = favStore(r.list); favIcoVisit(r.item);
     $('#favUrl').value = ''; $('#favName').value = '';
     favPaint(`추가했습니다: ${r.item.name}.${bad}`, {err: !!bad}); $('#favUrl').focus();
   };
@@ -117,7 +117,7 @@
   HOME_ACTS.favSave = () => {
     const id = favState().edit, r = R.favEdit(favList(), id, {url: $('#favEUrl').value, name: $('#favEName').value, mark: $('#favEMark').value});
     if (!r.ok) { favSayErr(r.error, '#favEUrl'); return; }
-    const bad = favStore(r.list); favState().edit = '';
+    const bad = favStore(r.list); favState().edit = ''; favIcoVisit(r.item);
     favPaint(`저장했습니다: ${r.item.name}.${bad}`, {err: !!bad, focus: `[data-act="favEdit"][data-v="${id}"]`});
   };
   HOME_ACTS.favMove = (el, v) => {

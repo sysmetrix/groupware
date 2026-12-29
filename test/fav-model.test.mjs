@@ -90,7 +90,7 @@ function iconFrag({icons = null, site = () => false, list = [], saved = {}} = {}
   class Image { set src(v) { probed.push(v); this.naturalWidth = 16; queueMicrotask(() => site(v) ? this.onload() : this.onerror()); } }
   const ctx = vm.createContext({R: {favHost, favMark, favIconOk, favIconSite}, esc: s => String(s).replace(/"/g, '&quot;'), currentKey: 'u1', BRAND_ICON: 'data:image/png;base64,LOGO', favList: () => list, root: {querySelectorAll: () => []}, store: {get: (k, d) => mem[k] || d, set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); }},
     document: {documentElement: {getAttribute: () => icons ? '1' : null}}, window: win, location: {origin: 'o'}, Image, setTimeout: () => 0, clearTimeout() {}, encodeURIComponent, Date, Math, Object, Array, Promise, Set, JSON});
-  vm.runInContext(readFileSync(new URL('../src/live/wc/core/fav-icon.js', import.meta.url), 'utf8') + ';this.api = {favIcoSrc, favGlyph, favIcoLoad};', ctx);
+  vm.runInContext(readFileSync(new URL('../src/live/wc/core/fav-icon.js', import.meta.url), 'utf8') + ';this.api = {favIcoSrc, favGlyph, favIcoLoad, map: favIcoMap};', ctx);
   return {...ctx.api, mem, asked, probed};
 }
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -110,6 +110,7 @@ test('아이콘: 확장 → 사이트 favicon.ico → 글자 순서로 찾고, �
   const again = iconFrag({icons: {[c.url]: PNG}, list: [a, b, c], saved: t.mem.favIco}); await again.favIcoLoad();
   assert.deepEqual(again.asked, [[b.url, c.url]]); assert.deepEqual(again.probed, []); assert.equal(again.favIcoSrc(c), PNG, '한 번 열고 나면 확장이 준 아이콘으로 바뀐다');
   const old = iconFrag({site: () => true, list: [a]}); await old.favIcoLoad(); assert.equal(old.favIcoSrc(a), 'https://a.example.com/favicon.ico', '옛 확장이나 확장이 없을 때');
+  const race = iconFrag({icons: null, site: () => { race.saved[a.url] = {t: 2, d: PNG}; return false; }, list: [a]}); race.saved = race.map(); await race.favIcoLoad(); assert.equal(race.favIcoSrc(a), PNG, '늦게 끝난 확인이 받아 온 아이콘을 지우지 않는다');
   const gone = iconFrag({icons: {}, list: [a], saved: {...t.mem.favIco, 'https://gone.example.com/': {t: 1}}}); await gone.favIcoLoad(); assert.equal(gone.asked.length, 0);
 });
 
@@ -170,6 +171,20 @@ test('확장 아이콘: 브라우저가 가진 것만 주고, 모르는 사이�
   const got = await vm.runInContext(src.slice(i, j) + ';favIcons', ctx)(['https://a.example.com/', 'https://never.example.com/', 'https://html.example.com/', 'https://bad.example.com/']);
   assert.deepEqual(Object.keys(got), ['https://a.example.com/']); assert.equal(favIconOk(got['https://a.example.com/']), true);
   assert.ok(seen.every(u => u.startsWith('chrome-extension://x/_favicon/?pageUrl=')), '바깥에 묻지 않는다');
+});
+
+test('방금 추가한 처음 보는 사이트: 뒤쪽 탭으로 잠깐 열어 받고 닫는다. 아는 사이트는 열지 않고, 보고 있는 탭은 닫지 않는다', async () => {
+  const src = ext('background.js'), i = src.indexOf('async function favIconRead'), j = src.indexOf('function handleFavIconPort');
+  const run = async ({known = false, after = 2, active = false} = {}) => {
+    const log = []; let n = 0; const png = c => 'data:image/png;base64,' + c;
+    const ctx = vm.createContext({chrome: {tabs: {create: async o => { log.push(['create', o.active]); return {id: 5}; }, update: async (id, o) => { log.push(['muted', o.muted]); }, get: async () => { n++; return {active: active && n < 3, status: 'complete'}; }, remove: async id => { log.push(['remove', id]); }}}, setTimeout, Promise, Object});
+    const visit = vm.runInContext(src.slice(i, j) + ';favVisitWait = 1; favIconVisit', ctx); ctx.favIconRead = async u => u.includes('none.invalid') ? png('NONE') : known || n >= after ? png('ICON') : png('NONE');
+    return {d: await visit('https://new.example.com/', {id: 1, windowId: 1, index: 0}), log};
+  };
+  assert.deepEqual(await run({known: true}), {d: 'data:image/png;base64,ICON', log: []});
+  assert.deepEqual(await run(), {d: 'data:image/png;base64,ICON', log: [['create', false], ['muted', true], ['remove', 5]]});
+  assert.deepEqual((await run({after: 999})).log.at(-1), ['remove', 5], '아이콘이 없는 사이트도 닫는다'); assert.equal((await run({after: 999})).d, '');
+  assert.deepEqual((await run({active: true, after: 5})).log, [['create', false], ['muted', true], ['muted', false]], '한 번이라도 눌러 본 탭은 다른 탭으로 돌아갔어도 닫지 않는다');
 });
 
 test('다리 아이콘: 방금 누른 때만, 웹 주소만 전한다', () => {
