@@ -85,6 +85,13 @@ test('계정을 바꾸면 그 계정의 자료만 읽는다', async () => {
   same(a.store.get('policyCache', null), {who: 'B'}); same(disk.get(key('policyCache', 'A')), {who: 'A'});
 });
 
+test('다른 계정에 갔다 온 사이 지운 자료는 되살아나지 않는다', async () => {
+  const disk = new Map([[key('patterns'), {docs: {old: 1}}]]), a = boot({disk}); await a.idbWait();
+  a.switchUserStorage('B'); await a.idbWait(); disk.delete(key('patterns'));
+  a.switchUserStorage('A'); await a.idbWait(); await settle();
+  assert.equal(a.store.get('patterns', null), null); assert.ok(!disk.has(key('patterns')));
+});
+
 test('정책 묶음은 보관함을 읽은 뒤에 연다', () => {
   const chunk = fs.readFileSync(new URL('../scripts/lib/policy-chunk.mjs', import.meta.url), 'utf8');
   assert.ok(chunk.includes('await idbWait()') && chunk.indexOf('await idbWait()') < chunk.indexOf('POLCH.ex = make('));
