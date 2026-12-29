@@ -1,0 +1,75 @@
+// 큰 자료(정책 동향)를 IndexedDB로 옮기기: 옮기는 중·실패·계정 전환에서 자료가 남는지(v1.282)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const src = fs.readFileSync(new URL('../src/live/wc/core/storage.js', import.meta.url), 'utf8');
+const key = (k, u = 'A') => `bwyfgw:wc:${u}:${k}`;
+const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
+
+/** IndexedDB 흉내: disk 는 '새로 고침' 뒤에도 남는다. fail: open 실패, abort: 쓰기 실패. */
+function fakeIdb(disk, {fail = false, abort = false} = {}) {
+  const later = f => setImmediate(f);
+  const db = {objectStoreNames: {contains: () => true}, transaction() {
+    const tx = {objectStore: () => ({
+      get(k) { const rq = {}, v = disk.has(k) ? structuredClone(disk.get(k)) : undefined; later(() => { rq.result = v; rq.onsuccess && rq.onsuccess(); }); return rq; },
+      put(v, k) { const c = structuredClone(v); later(() => { if (abort) return tx.onabort && tx.onabort(); disk.set(k, c); tx.oncomplete && tx.oncomplete(); }); },
+      delete(k) { later(() => { disk.delete(k); tx.oncomplete && tx.oncomplete(); }); },
+    })};
+    return tx;
+  }};
+  return {open() { const rq = {}; later(() => { if (fail) return rq.onerror(); rq.result = db; rq.onsuccess(); }); return rq; }};
+}
+function boot({ls = new Map(), disk = new Map(), user = 'A', idb = {}, S} = {}) {
+  const who = {user};
+  const localStorage = new Proxy({getItem: k => ls.get(k) ?? null, setItem: (k, v) => { ls.set(k, String(v)); }, removeItem: k => { ls.delete(k); }}, {ownKeys: () => [...ls.keys()], getOwnPropertyDescriptor: () => ({enumerable: true, configurable: true})});
+  const ctx = vm.createContext({console, localStorage, indexedDB: fakeIdb(disk, idb), setTimeout, sessionStorage: {getItem: () => (who.user ? JSON.stringify({ucUserInfo: {empSeq: who.user}}) : null)}, window: {addEventListener() {}}, previewCache: new Map(), routingFailAt: 0, toast() {}});
+  vm.runInContext(src + ';globalThis.api={S,store,idbWait,switchUserStorage};', ctx);
+  if (S) Object.assign(ctx.api.S, S);
+  return {...ctx.api, ls, disk};
+}
+const same = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
+const CACHE = {pop: {ok: 1}, 'bill:청소년': {at: 1, rows: [{id: 'x'}]}};
+
+test('localStorage 에 있던 정책 자료는 IndexedDB에 적힌 뒤 지워지고, 새로 고쳐도 그대로 읽힌다', async () => {
+  const ls = new Map([[key('policyCache'), JSON.stringify(CACHE)], [key('policyPopG'), '{"v":2}'], [key('chatHist'), '["h"]']]);
+  const a = boot({ls});
+  assert.ok(ls.has(key('policyCache')), '적히기 전에는 지우지 않는다');
+  await a.idbWait(); await settle();
+  assert.ok(!ls.has(key('policyCache')) && !ls.has(key('policyPopG'))); assert.ok(ls.has(key('chatHist')));
+  same(a.disk.get(key('policyCache')), CACHE);
+  const b = boot({ls, disk: a.disk}); await b.idbWait();
+  same(b.store.get('policyCache', null), CACHE); same(b.store.get('policyPopG', null), {v: 2});
+});
+
+test('IndexedDB를 열지 못하거나 쓰지 못하면 localStorage 의 자료가 남는다', async () => {
+  for (const idb of [{fail: true}, {abort: true}]) {
+    const ls = new Map([[key('policyCache'), JSON.stringify(CACHE)]]), a = boot({ls, idb});
+    await a.idbWait(); await settle();
+    same(a.store.get('policyCache', null), CACHE); await settle();
+    same(JSON.parse(ls.get(key('policyCache'))), CACHE);
+    a.store.set('patterns', {docs: {n: 1}}); await settle();
+    same(JSON.parse(ls.get(key('patterns'))), {docs: {n: 1}}, '새로 적은 자료도 잃지 않는다');
+  }
+});
+
+test('보관함을 읽기 전에 빈 자료로 덮어써도 보관하던 자료가 되살아나고, 빈 화면 상태는 버린다', async () => {
+  const disk = new Map([[key('policyCache'), CACHE], [key('patterns'), {docs: {old: 1}}]]);
+  const a = boot({disk, S: {policy: {cache: {}}}});
+  a.store.set('policyCache', {}); a.store.set('patterns', {docs: {}});
+  await a.idbWait(); await settle();
+  same(a.store.get('policyCache', null), CACHE); same(disk.get(key('policyCache')), CACHE); same(disk.get(key('patterns')), {docs: {old: 1}});
+  assert.equal(a.S.policy, null);
+});
+
+test('계정을 바꾸면 그 계정의 자료만 읽는다', async () => {
+  const disk = new Map([[key('policyCache', 'A'), {who: 'A'}], [key('policyCache', 'B'), {who: 'B'}]]);
+  const a = boot({disk}); a.switchUserStorage('B');
+  await a.idbWait(); await settle();
+  same(a.store.get('policyCache', null), {who: 'B'}); same(disk.get(key('policyCache', 'A')), {who: 'A'});
+});
+
+test('정책 묶음은 보관함을 읽은 뒤에 연다', () => {
+  const chunk = fs.readFileSync(new URL('../scripts/lib/policy-chunk.mjs', import.meta.url), 'utf8');
+  assert.ok(chunk.includes('await idbWait()') && chunk.indexOf('await idbWait()') < chunk.indexOf('POLCH.ex = make('));
+});

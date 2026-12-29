@@ -23,9 +23,10 @@
   };
   const getPrefix = () => 'bwyfgw:wc:' + currentKey + ':';
 
-  const IDB_KEYS = new Set(['patterns', 'routing']);
+  // 큰 자료는 IndexedDB에 둔다. 정책 동향 목록·시군 인구(약 2MB)는 localStorage 한도(약 5MB)의 절반 가까이를 차지해 옮겼다(v1.282).
+  const IDB_KEYS = new Set(['patterns', 'routing', 'policyCache', 'policyPopG']);
   const idbMem = new Map();
-  let idbDb = null, idbStarted = false;
+  let idbDb = null, idbStarted = false, idbReady = Promise.resolve();
   function idbOpen() {
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
     if (idbDb) return Promise.resolve(idbDb);
@@ -33,16 +34,23 @@
       try {
         const req = indexedDB.open('bwyfgw_db', 1);
         req.onupgradeneeded = () => { try { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); } catch {} };
-        req.onsuccess = () => { idbDb = req.result; res(idbDb); };
+        req.onsuccess = () => { idbDb = req.result; idbDb.onclose = () => { idbDb = null; }; res(idbDb); };
         req.onerror = () => res(null);
       } catch { res(null); }
     });
   }
+  // localStorage 에 있던 것은 IndexedDB에 실제로 적힌 뒤에만 지운다. 적지 못하면 localStorage 에 남긴다(자리가 모자라면 이 화면에서만 쓴다).
   function idbPut(fk, val) {
     idbMem.set(fk, val);
+    const keep = () => { try { if (idbMem.get(fk) === val) localStorage.setItem(fk, JSON.stringify(val)); } catch {} };
     idbOpen().then(db => {
-      if (!db) return;
-      try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(val, fk); } catch {}
+      if (!db) return keep();
+      try {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.oncomplete = () => { try { localStorage.removeItem(fk); } catch {} };
+        tx.onabort = keep;
+        tx.objectStore('kv').put(val, fk);
+      } catch { keep(); }
     });
   }
   function idbDel(fk) {
@@ -52,33 +60,38 @@
       try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(fk); } catch {}
     });
   }
+  // 보관함에서 읽은 값을 쓴다. 읽기 전에 적은 값은 빈 자료에서 만든 것이라, 보관하던 자료를 되살려 다시 적는다.
+  function idbLoaded(k, fk, val) {
+    const early = idbMem.has(fk);
+    if (early) idbPut(fk, val); else idbMem.set(fk, val);
+    if (k === 'patterns' && typeof govPurge === 'function') govPurge();
+    if (k === 'routing' && !S.routing) S.routing = val;
+    if (k.startsWith('policy') && S.policy) S.policy = null; // 자료 없이 만든 화면 상태는 버리고 다음에 읽을 때 다시 만든다
+    try { localStorage.removeItem(fk); } catch {}
+  }
   function idbInit() {
     if (idbStarted || typeof indexedDB === 'undefined') return;
     idbStarted = true;
-    idbOpen().then(db => {
-      if (!db) return;
+    const p = getPrefix();
+    idbReady = idbOpen().then(db => db && Promise.all([...IDB_KEYS].map(k => new Promise(done => {
       try {
-        const p = getPrefix();
-        for (const k of IDB_KEYS) {
-          const fk = p + k;
-          const lsRaw = localStorage.getItem(fk);
-          const tx = db.transaction('kv', 'readonly');
-          const rq = tx.objectStore('kv').get(fk);
-          rq.onsuccess = () => {
+        const fk = p + k, rq = db.transaction('kv', 'readonly').objectStore('kv').get(fk);
+        rq.onerror = done;
+        rq.onsuccess = () => {
+          try {
             if (p !== getPrefix()) return; // 계정이 바뀐 뒤 돌아온 응답은 적용하지 않는다.
-            if (rq.result !== undefined) {
-              idbMem.set(fk, rq.result);
-              if (k === 'patterns' && typeof govPurge === 'function') govPurge();
-              if (k === 'routing' && !S.routing) S.routing = rq.result;
-              if (lsRaw !== null) try { localStorage.removeItem(fk); } catch {}
-            } else if (lsRaw !== null) {
-              try { const parsed = JSON.parse(lsRaw); idbPut(fk, parsed); localStorage.removeItem(fk); if (k === 'patterns' && typeof govPurge === 'function') govPurge(); } catch {}
+            if (rq.result !== undefined) idbLoaded(k, fk, rq.result);
+            else if (!idbMem.has(fk)) {
+              const raw = localStorage.getItem(fk);
+              if (raw !== null) { idbPut(fk, JSON.parse(raw)); if (k === 'patterns' && typeof govPurge === 'function') govPurge(); }
             }
-          };
-        }
-      } catch {}
-    });
+          } catch {} finally { done(); }
+        };
+      } catch { done(); }
+    }))));
   }
+  /** 보관함을 다 읽을 때까지 기다린다(2초까지만: 보관함이 막혀도 화면은 연다). */
+  const idbWait = () => Promise.race([idbReady, new Promise(r => setTimeout(r, 2000))]);
   idbInit();
 
   const store = {
@@ -100,7 +113,7 @@
         }
         if (v === null) return d;
         const parsed = JSON.parse(v);
-        if (IDB_KEYS.has(k) && typeof indexedDB !== 'undefined') { idbPut(p + k, parsed); try { localStorage.removeItem(p + k); } catch {} }
+        if (IDB_KEYS.has(k) && typeof indexedDB !== 'undefined') idbPut(p + k, parsed);
         return parsed;
       } catch { return d; }
     },
@@ -108,7 +121,6 @@
       if (currentKey === 'default') return false;
       if (IDB_KEYS.has(k) && typeof indexedDB !== 'undefined') {
         idbPut(getPrefix() + k, v);
-        try { localStorage.removeItem(getPrefix() + k); } catch {}
         return true;
       }
       const raw = JSON.stringify(v);

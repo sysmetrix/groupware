@@ -21,6 +21,7 @@ const US_MAX_KEYS_PER_DAY = 400;
 
 /** 한국 시간 기준 날짜(YYYY-MM-DD). */
 import {kstNow} from './briefing.mjs';
+import {compareVersions} from './governance-model.mjs';
 export function usageDay(now = Date.now()) { return kstNow(new Date(Number(now))).date; }
 
 /** 지난 분을 짧은 말로: 12분 전, 2시간 전. */
@@ -50,6 +51,15 @@ export function quickTop(use, ids, max = 3) {
 }
 /** 최근 검색어: 새것이 앞, 같은 말은 하나만. */
 export const recentAdd = (list, q, max = 5) => [q, ...(Array.isArray(list) ? list : []).filter(x => x !== q)].slice(0, max);
+
+/** 새 판을 처음 열 때 업데이트 내역 창을 띄울지. 하루에 여러 판이 나와도 창은 하루 한 번이고, 미룬 판은 다음 날 함께 보인다.
+ *  돌려주는 값: show 창을 띄움, seen 본 것으로 적음, from 이 판 다음부터가 새것. 처음 쓰거나 이전 판으로 돌아왔으면 창 없이 적기만 한다. */
+export function changelogPlan(st, version, day) {
+  const seen = (st && st.seenVersion) || '', cmp = seen ? compareVersions(seen, version) : 1;
+  if (cmp === 0) return {show: false, seen: false, from: ''};
+  if (cmp > 0) return {show: false, seen: true, from: ''};
+  return st.newsDay === day ? {show: false, seen: false, from: seen} : {show: true, seen: true, from: seen};
+}
 
 /** 시작 시간. 준비는 코드 실행부터, 첫 화면·첫 자료는 처음 연 순간부터 잰 ms. 기록 모양은 start: {ready: [{at, ms}], …}, 조회 속도(perf*)와 같은 틀을 쓴다. */
 export const USAGE_STARTS = [{id: 'ready', label: '준비'}, {id: 'open', label: '첫 화면'}, {id: 'data', label: '첫 자료'}];
