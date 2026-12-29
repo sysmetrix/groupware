@@ -6,7 +6,7 @@
   // at: 훑어보는 시각(분), pos: 눈금 손잡이가 마지막에 있던 시각, drag: 날을 넘기려고 끄는 중.
   const homeRailSt = {off: 0, sel: '', at: null, pos: null, drag: false};
   const homeRailSay = (m, now) => { const x = R.homeRailAtMin(m, homeRailLast.sc); return [(now ? '지금 ' : '') + x.time, x.text]; }; // [시각, 그 시각에 걸린 것]
-  const homeRailRest = () => (homeRailLast.sc.now >= 0 ? homeRailSay(homeRailLast.sc.now, true) : ['', '아래 눈금을 끌거나 ←→로 이동하면 그 시각의 일정과 부재가 보입니다']);
+  const homeRailRest = () => (homeRailLast.sc.now >= 0 ? homeRailSay(homeRailLast.sc.now, true) : ['', '눈금을 끌거나 ←→로 시각별 일정 확인']);
   const homeD8 = (base, n) => new Date(Date.UTC(+base.slice(0, 4), +base.slice(4, 6) - 1, +base.slice(6, 8)) + n * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
   const homeMinHm = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
   const homeHmMin = s => { const m = /^(\d{2}):(\d{2})/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : null; };
@@ -240,20 +240,20 @@
       if (d.otUnknown) notes.push('<span>시간외 신청 확인 중 또는 조회 불가</span>');
       if (restDay || nowMin >= end) notes.push(homeNextDayNote());
     } else {
-      if (v.loading) notes.push('<span>이 날의 그룹웨어 일정을 불러오는 중입니다</span>');
+      if (v.loading) notes.push('<span>그룹웨어 일정 조회 중</span>');
       else if (v.loadErr) notes.push(`<span>${esc(v.loadErr)}</span>`);
-      else if (v.unknown) notes.push('<span>이 날의 그룹웨어 일정은 아직 읽지 않았습니다</span>');
-      else if (!r.blocks.length && !r.allDay.length) notes.push('<span>시간이 정해진 일정이 없습니다</span>');
+      else if (v.unknown) notes.push('<span>그룹웨어 일정 미조회</span>');
+      else if (!r.blocks.length && !r.allDay.length) notes.push('<span>시간 지정 일정 없음</span>');
       if (restDay) notes.push(`<span>${di.weekend ? '주말입니다' : `그룹웨어 휴일 기록: ${esc(di.holiday)}`}</span>`);
-      if (v.teamUnknown) notes.push('<span>부서 부재는 아직 확인하지 못했습니다</span>');
-      notes.push('<span>자원 예약은 오늘만 보여 드립니다</span>');
+      if (v.teamUnknown) notes.push('<span>부서 부재 미확인</span>');
+      notes.push('<span>자원 예약은 오늘만 표시</span>');
     }
     if (resGap) notes.push(`<span>${resGap}${canRes && !d.resLoading ? ' <button type="button" class="hm-link" data-act="homeTile" data-v="reserve">자원 예약 화면 열기</button>' : ''}</span>`);
     if (res.length) notes.push(`<button type="button" class="hm-link hm-btn dr-rmore${homeRailSt.allRes || rl.blocks.length < res.length ? ' must' : ''}" data-act="homeRailResAll" aria-expanded="${!!homeRailSt.allRes}">자원 예약 ${res.length}건 ${homeRailSt.allRes ? '목록 접기' : '모두 보기'}</button>`);
     if (people.length > 4) notes.push(`<button type="button" class="hm-link hm-btn" data-act="homeRailPeople" aria-expanded="${!homeRailSt.fewPeople}">${!homeRailSt.fewPeople ? '4명만 표시' : `외 ${people.length - 4}명 모두 보기`}</button>`);
     if (d8 >= t8 && typeof teamPlannedGapNote === 'function') { const gapNote = teamPlannedGapNote(d8.slice(0, 6)); if (gapNote) notes.push(`<span>${esc(gapNote)}</span>`); }
     if (r.outside) notes.push(`<span>이 시간대 밖 일정 ${r.outside}건</span>`);
-    const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '잔여 가용 시간' : '가용 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : `<div class="dr-free"><span class="dr-free-k">가용 시간</span><span class="dr-free-m">${schedKnown ? '근무 시간 안에 30분 넘게 빈 곳이 없습니다' : '일정을 확인하지 못해 가용 시간을 계산하지 않았습니다'}</span></div>`;
+    const free = gaps.length ? `<div class="dr-free"><span class="dr-free-k">${today ? '잔여 가용 시간' : '가용 시간'}</span>${gaps.slice(0, 3).map((g, i) => `<button type="button" class="dr-fc${sel === 'g.' + i ? ' on' : ''}" data-act="homeRailSel" data-v="g.${i}" aria-pressed="${sel === 'g.' + i}">${esc(g.from)}~${esc(g.to)}</button>`).join('')}${gaps.length > 3 ? `<span class="dr-free-m">외 ${gaps.length - 3}곳</span>` : ''}</div>` : restDay || (today && nowMin >= wh.endMin) ? '' : `<div class="dr-free"><span class="dr-free-k">가용 시간</span><span class="dr-free-m">${schedKnown ? '30분 이상 빈 시간 없음' : '일정 미확인 (가용 시간 미계산)'}</span></div>`;
     const tl = !today && typeof R.homeTimelineCompact === 'function' ? R.homeTimelineCompact(v.timeline, 30) : null;
     const list = res.length && homeRailSt.allRes ? homeResList(res) : tl && tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(homeTlRow).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건</div>` : ''}` : '';
     const spans = lanes.flatMap(L => L.r.blocks.map((b, i) => { const t = b.time === '종일' ? [0, 1440] : b.time.split('~').map(homeHmMin); return {id: L.k + '.' + i, k: L.person ? (b.kind === 'car' && !b.mixed ? 'w' : 'a') : L.k, who: L.k, name: L.person ? L.name : b.label, f: t[0], t: t[1]}; }));

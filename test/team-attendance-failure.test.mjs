@@ -56,5 +56,5 @@ test('직원 근태 오류는 홈 자리 비움 현황에서 조회 실패로 �
   const data = context.homeData();
   assert.equal(data.teamError, '신청 실패');
   assert.match(context.homeTopHtml(data), /조회 실패/);
-  assert.match(context.homeDashHtml(data), /직원 근태를 조회하지 못해/);
+  assert.match(context.homeDashHtml(data), /직원 근태 조회 실패/);
 });
