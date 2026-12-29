@@ -230,8 +230,8 @@
     const r = await polSrcLoad([{src: 'city'}], R.policyCityParse);
     if (!r.ok) return r;
     const want = R.policyCityAsk(r.rows), ask = want.slice(0, R.POLICY_CITY_ASK), doc = new Map();
-    let i = 0;
-    await Promise.all([0, 1, 2].map(async () => { while (i < ask.length) { const a = ask[i++], d = await polExtAsk('polsrc', {src: 'citydoc', doc: a.id}, 30000), t = d && d.ok && Array.isArray(d.rows) && d.rows[0]; if (t) doc.set(a.id, R.policyCityDoc(t.text, a.date)); } }));
+    let i = 0, miss = 0; // 사이트가 멈춰 3건을 잇달아 못 읽으면 나머지는 두고 끝낸다('받는 중'에 오래 묶이지 않게)
+    await Promise.all([0, 1, 2].map(async () => { while (i < ask.length && miss < 3) { const a = ask[i++], d = await polExtAsk('polsrc', {src: 'citydoc', doc: a.id}, 30000), t = d && d.ok && Array.isArray(d.rows) && d.rows[0]; if (t) { miss = 0; doc.set(a.id, R.policyCityDoc(t.text, a.date)); } else miss++; } }));
     const lost = want.length - doc.size;
     return {ok: true, capped: false, tips: lost ? [`부천시 공고 ${lost}건은 본문을 읽지 못해 신청 기한 대신 게재 종료일을 보여 드립니다`] : [], rows: r.rows.map(x => (x.kind === 'call' ? R.policyCityMerge(x, doc.get(x.id)) : x))};
   }

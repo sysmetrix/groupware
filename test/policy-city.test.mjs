@@ -19,9 +19,10 @@ const list = rows => `<script>"<table><tbody><tr>"</script><form id="gosiForm" a
 const doc = (id, body) => `<form id="gosiSiteForm" action="/site/program/gosi/view?menuid=148002003001&amp;ancmt_mgt_no=${id}" method="post"><div class="board-cons">${body}</div></td></tr><tr><th scope="row">첨부파일</th></tr></form>`;
 
 test('확장: 부천시 공고는 고정 주소를 쿠키 없이 읽고, 개인에게 하는 알림과 끝난 공고는 넘기지 않는다', async () => {
-  const calls = [], ask = ext(list([tr(5, '예시 &amp; 청소년 지원사업 모집 공고', day(-1), day(9)), tr(4, '홍길동 주민등록 직권조치 공시송달 공고', day(-1), day(9)), tr(3, '예시 기간제근로자 채용 합격자 공고', day(-1), day(9)), tr(2, '끝난 모집 공고', day(-80), day(-1)), tr(1, '기간이 없는 옛 공고', day(-90), '')].join('')), calls);
+  const calls = [], ask = ext(list([tr(5, '예시 &amp; 청소년 지원사업 모집 공고', day(-1), day(9)), tr(4, '홍길동 주민등록 직권조치 공시송달 공고', day(-1), day(9)), tr(3, '예시 기간제근로자 채용 합격자 공고', day(-1), day(9)), tr(8, '외국인근로자 지원사업 수행기관 모집 공고', day(-1), ''), tr(2, '끝난 모집 공고', day(-80), day(-1)), tr(1, '기간이 없는 옛 공고', day(-90), '')].join('')), calls);
   const r = await ask({src: 'city', url: 'https://evil.example/'});
-  assert.deepEqual([r.ok, r.total, r.rows], [true, 1, [{id: '5', no: '예시시 공고 제1호', name: '예시 & 청소년 지원사업 모집 공고', org: '예시과', date: d8(-1), from: d8(-1), due: d8(9)}]]);
+  assert.deepEqual([r.ok, r.total, r.rows[1].id], [true, 2, '8']);
+  assert.deepEqual(r.rows.slice(0, 1), [{id: '5', no: '예시시 공고 제1호', name: '예시 & 청소년 지원사업 모집 공고', org: '예시과', date: d8(-1), from: d8(-1), due: d8(9)}]);
   assert.equal(calls[0][0], 'https://www.bucheon.go.kr/site/program/gosi/list?menuid=148002003001&pagesize=700');
   assert.deepEqual([calls[0][1].credentials, calls[0][1].redirect, calls[0][1].method], ['omit', 'error', undefined]);
   for (const bad of ['<html>점검 중</html>', list(''), list('<tr><td>칸이 다름</td></tr>'), list(tr('x', '번호 없음', day(-1), day(2)))]) assert.equal((await ext(bad)({src: 'city'})).error, 'bad-shape', '못 읽은 것을 0건이라고 하지 않는다');
@@ -32,6 +33,11 @@ test('확장: 공고 본문은 번호만 받아 읽고 전화번호·이메일�
   const calls = [], r = await ext(doc(77, '1. 신청기간 : 2026. 12. 1. ~ 12. 9.<br>문의 032-000-0000 / a.b@example.go.kr'), calls)({src: 'citydoc', id: '77'});
   assert.equal(calls[0][0], 'https://www.bucheon.go.kr/site/program/gosi/view?menuid=148002003001&ancmt_mgt_no=77');
   assert.equal(r.rows[0].text, '1. 신청기간 : 2026. 12. 1. ~ 12. 9.\n문의 (전화번호) / (이메일)');
+  const mask = async t => (await ext(doc(77, t))({src: 'citydoc', id: '77'})).rows[0].text;
+  for (const t of ['010 1234 5678', '01012345678', '070–1234–5678', '(032) 000-0000', '문의 625-0000']) assert.doesNotMatch(await mask(t), /\d{4}/, t);
+  assert.equal(await mask('접수 2026-12-28 ~ 2027-01-18, 예산 1234-5678'), '접수 2026-12-28 ~ 2027-01-18, 예산 1234-5678', '날짜와 번호는 그대로 둔다');
+  const t0 = Date.now(); await ext(doc(77, '<!--'.repeat(100000) + '<'.repeat(100000)))({src: 'citydoc', id: '77'}); await ext(list('<!--'.repeat(100000)))({src: 'city'}); assert.ok(Date.now() - t0 < 3000, '이상한 본문에도 멈추지 않는다');
+  assert.equal((await ext('x'.repeat(1500001))({src: 'city'})).error, 'too-big');
   assert.equal((await ext(doc(78, 'x'))({src: 'citydoc', id: '77'})).error, 'bad-shape', '다른 공고의 본문을 붙이지 않는다');
   for (const id of ['', '1 or 1', '../x', undefined]) { const c = []; assert.equal((await ext('', c)({src: 'citydoc', id})).error, 'bad-id'); assert.equal(c.length, 0); }
 });
@@ -46,6 +52,7 @@ test('공고 본문: 적혀 있는 대상·금액·신청기간만 읽고 없으
   assert.deepEqual(D('1. 공고 및 접수: 2026. 12. 28.(월) ~ 2027. 1. 18.(월) / 22일간\n2. 지원기간: 2027. 3~10월\n3. 지원금액: 총 사업비 7,000만원/ 차등 지원\n4. 지원대상\n- 예시시 비영리 단체\n- 예시 기관'), {who: '예시시 비영리 단체 / 예시 기관', money: '총 사업비 7,000만원/ 차등 지원', from: '20261228', due: '20270118', time: ''});
   assert.deepEqual(D('라. 사업예산 : 18,000,000원\n마. 신청대상 : 관내 예시 기관\n바. 신청기간 : 2026. 12. 23.(수) ~ 2027. 1. 13.(수) 09:00~18:00(토요일・공휴일 제외)'), {who: '관내 예시 기관', money: '18,000,000원', from: '20261223', due: '20270113', time: '18:00'});
   assert.deepEqual([D('○ 공모접수 : 2026. 11. 2. 09:00 ~ 12.31. 18:00 (수시접수)').due, D('신청기간: 12. 23. ~ 1. 13.까지').due, D('접수기한: 2027. 1. 5. 17시까지').time], ['20261231', '20270113', '17:00']);
+  assert.equal(D('지원대상 : 관내 단체 (문의 담당 홍길동 010 1234 5678)').who, '관내 단체');
   for (const t of ['접수기간 : 2026. 2. 10.(화) ~ 예산 소진 시까지', '신청기간: 2026. 1. ~상시 신청 가능 / 9:00~18:00', '모집기간: 2026. 9. 3. ~', '사업기간 : 2027년 3월 ~ 12월', '질의접수 : 2026. 9. 4. ~ 9. 8.', '다음과 같이 공고합니다.', '', '3. 신청접수\n○ 공고기간 : 2026. 2. 10.(화) ~ 예산 소진 시까지\n○ 접수기간 : 2026. 2. 10.(화) ~ 예산 소진 시까지']) assert.equal(D(t).due, '', t);
 });
 

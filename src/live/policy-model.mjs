@@ -1677,7 +1677,7 @@ export function policyCityDoc(text, base8) {
     if (!m) continue;
     const label = m[1].replace(/\s+/g, ''), more = [];
     if (!m[2].trim()) for (let k = i + 1; k < lines.length && more.length < 3 && /^(?:[-·•∙*○◦ㅇ▪]|[가-하][.)])/.test(lines[k]) && !(bare && /^[가-하]/.test(lines[i])) && !POL_DOC_LABEL.test(lines[k]); k++) more.push(lines[k].replace(/^(?:[-·•∙*○◦ㅇ▪]|[가-하][.)])\s*/, ''));
-    const val = polStr(m[2].trim() || more.join(' / '), 300);
+    const val = polStr(m[2].trim() || more.join(' / '), 300).replace(/\s*[(（,·/]?\s*(?:문의|담당자?|연락처)\s*(?:처|:|：|\s).*$/, ''); // 담당자 이름·연락처는 담지 않는다
     if (!val) continue;
     if (!out.who && /^(지원|신청|공모|참여|모집|응모|사업)?(대상|자격)(자|기관|단체)?$|^(지원|신청|공모|참여|응모)(대상|자격)/.test(label)) out.who = polStr(val, 140);
     else if (!out.money && /^(총)?(지원|보조|사업)(금액|규모|예산|비|한도)$|^지원금$/.test(label)) out.money = polStr(val, 80);
