@@ -96,7 +96,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // v1.212: 304KB. 사용자 요청 '정부 발표에 새로 고침이 없고 뉴스가 별로 없다' - 부처 보도자료 받기·합치기와 정부 발표만 새로 받는 함수(policy.js·policy-model.mjs) 약 +3KB.
 // v1.261: 400KB. 반복 작업 기록기(화면 조각 5개와 recorder-model.mjs)를 본 번들에서 이 묶음으로 옮겼다. 본 번들은 그만큼 줄었다.
 // v1.267: 460KB. 흐름·보고 화면(조각 5개)과 report-model.mjs를 본 번들에서 옮겨 와 약 +60KB. 본 번들은 그만큼 줄었다.
-export const MAX_POLICY_CHUNK_BYTES = 460 * 1024;
+// v1.279 460→480KB: 부천시 공고 읽기·공모 주제별 보기·지역 지표와 예산 집계표(약 +22KB).
+export const MAX_POLICY_CHUNK_BYTES = 480 * 1024;
 // 2000KB(2026-12-23, 1975KB에서 상향: v1.218.0 구글 캘린더 화면으로 여유가 거의 없던 뒤 기록기의 표·새 창·고르기 칸 기록과 여러 건 실행이 약 +20KB).
 // 2100KB(2026-12-23, 사용자 승인 최적화 1~7번: 2000KB에서 배포 번들이 2,045.8KB(여유 2.2KB, 0.1%)까지 차 기능 한 줄이면 빌드가 멈추는 상태라 다음 수정 여유(약 100KB)를 확보했다. terser passes 3→2로 +44B).
 // v1.235.1(2026-12-25): 상한은 그대로 두고 템플릿의 고정 글자까지 묶어 배포 번들을 2,144.7KB에서 약 1,996KB(천 바이트 단위)로 줄였다. 여유 약 154KB.
@@ -788,7 +789,7 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     // MCP 연결 점검은 확장 전용 화면에서 사용자가 지정한 HTTPS 호스트만 선택적으로 승인한다.
     optional_host_permissions: ['https://*/*'],
     options_page: 'agent-hub.html',
-    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://www.youthcenter.go.kr/*', 'https://opinion.lawmaking.go.kr/*', 'https://council.bucheon.go.kr/*', 'https://www.bojo.go.kr/*', 'https://www.korea.kr/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*', ...(personalKpi ? ['https://bwyf-kpi.vercel.app/*'] : [])],
+    host_permissions: ['https://calendar.google.com/*', 'https://news.google.com/*', 'https://www.youthcenter.go.kr/*', 'https://opinion.lawmaking.go.kr/*', 'https://council.bucheon.go.kr/*', 'https://www.bucheon.go.kr/*', 'https://www.bojo.go.kr/*', 'https://www.korea.kr/*', 'https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*', 'https://gw.bwyf.or.kr/*', ...(personalKpi ? ['https://bwyf-kpi.vercel.app/*'] : [])],
     background: {service_worker: 'background.js', ...(personalKpi ? {type: 'module'} : {})},
     ...(personalKpi ? {web_accessible_resources: [{resources: ['panel.html'], matches: ['https://gw.bwyf.or.kr/*']}]} : {}),
     content_scripts: [

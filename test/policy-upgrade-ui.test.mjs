@@ -15,7 +15,7 @@ async function screen(custom = null) {
     store: {get: (k, d) => (k in db ? JSON.parse(JSON.stringify(db[k])) : d), set: (k, v) => { db[k] = JSON.parse(JSON.stringify(v)); return true; }}, typed: '',
     root: {getElementById: () => null, querySelector: () => null, querySelectorAll: () => []}, $: q => (q === '#polCustom' ? {value: env.typed, focus: () => {}} : null),
     policyLocalChange: x => { db.sync = x; }, polPopSeriesFor: () => null, chartTable: () => '', polFacLinks: () => ''};
-  const api = new Function('env', `with (env) { ${code}\n return {polPickHtml, polFailBox, polFoundMode, polFeedList, polFeedLi, polAllView, polReportMode, polSourceHtml, polConn, polNew, polAnRow, polLibraryMode, polViewSave, polGrantOnly}; }`)(env);
+  const api = new Function('env', `with (env) { ${code}\n return {polPickHtml, polFailBox, polFoundMode, polFeedList, polFeedLi, polAllView, polReportMode, polSourceHtml, polConn, polNew, polAnRow, polLibraryMode, polViewSave}; }`)(env);
   const ctx = (o = {}) => { const topic = R.policyTopic(p.topic, p.custom); return {p, keys: {dataGo: 'x', assembly: 'x'}, topic, t8: '20261222', ym: '202612', demo: false, noKey: false, youth: p.topic === 'youth', region: {id: 'bucheon', label: '부천시'}, rows: () => null, bill: null, law: null, ord: null, fview: null, narr: [], ...o}; };
   return {p, db, env, acts, api, ctx, said};
 }
@@ -34,7 +34,7 @@ test('주제 줄: 최근 고른 분야와 직접 입력 주제가 접힌 줄에 
 });
 
 test('주제를 바꾸면 찾던 낱말과 공모 범위가 풀리고, 넘친 낱말은 알린다', async () => {
-  const {p, env, acts, db, said, api} = await screen(R.policyCustomTopic('예시낱말')), dirty = () => Object.assign(p, {q: '낱말', mon: '202611', st: '가결', gs: 'all'}), clean = () => assert.deepEqual([p.q, p.mon, p.st, p.gs], ['', '', '', '']);
+  const {p, env, acts, db, said, api} = await screen(R.policyCustomTopic('예시낱말')), dirty = () => Object.assign(p, {q: '낱말', mon: '202611', st: '가결', gs: 'all', ga: 'bucheon'}), clean = () => assert.deepEqual([p.q, p.mon, p.st, p.gs, p.ga], ['', '', '', '', '']);
   dirty(); acts.polTopic(null, 'edu'); clean();
   dirty(); acts.polCustomClear(); assert.equal(p.q, '낱말'); // 보고 있지 않은 직접 입력 주제를 지울 때는 그대로 둔다
   env.R = {...R, policyCustomTopic: t => ({...R.policyCustomTopic(t), dropped: ['넷째']})}; env.typed = '하나 둘째 셋째'; acts.polCustomApply(); clean();
@@ -43,12 +43,15 @@ test('주제를 바꾸면 찾던 낱말과 공모 범위가 풀리고, 넘친 �
   p.rf = ['edu']; api.polViewSave(); assert.deepEqual(db.policyView.rf, ['edu']);
 });
 
-test('공모사업: 주제 관련이 있으면 그것만 먼저, 없으면 전체를 보이고 구간 단추로 바꾼다', async () => {
+test('공모사업: 고른 주제의 공모만 보이고, 없으면 다른 공모로 채우지 않고 전체 단추를 둔다', async () => {
   const {p, api, acts} = await screen(), list = () => api.polFeedList('grant', R.policyTopic(p.topic)), has = (h, s) => assert.deepEqual([/예시 유통 공모/.test(h), /청소년 예시 공모/.test(h)], s);
   p.cache.grantall = grants(['예시 유통 공모', '청소년 예시 공모']);
   has(list(), [false, true]); acts.polGrant(null, 'all'); has(list(), [true, true]); acts.polGrant(null, 'tag'); has(list(), [false, true]);
-  p.gs = ''; p.cache.grantall = grants(['예시 유통 공모']); has(list(), [true, false]);
-  acts.polGrant(null, 'tag'); assert.match(list(), /이름에 [^<]*든 공모는 지금 없습니다/);
+  p.gs = ''; p.cache.grantall = grants(['예시 유통 공모']); has(list(), [false, false]);
+  assert.match(list(), /&#39;청소년&#39;에 해당하는 공모가 지금 없습니다[\s\S]*data-act="polGrant" data-v="all">전체 공모 1건 보기/);
+  // 위 주제를 바꾸지 않고 공모만 다른 주제로 본다
+  p.cache.grantall = grants(['예시 여성 공모', '청소년 예시 공모']); acts.polGrant(null, 'women'); assert.deepEqual([p.topic, p.gs, /예시 여성 공모/.test(list()), /청소년 예시 공모/.test(list())], ['youth', 'women', true, false]);
+  acts.polGrantArea(null, 'bucheon'); assert.match(list(), /&#39;여성·양성평등&#39;에 해당하는 공모가 지금 없습니다/); acts.polGrantArea(null, '없는곳'); assert.equal(p.ga, '');
 });
 
 test('받기 실패: 신청·인증키 문제에만 그 자료의 [연결 확인]을 더하고, 키를 바꿀 때도 신청 링크를 보인다', async () => {

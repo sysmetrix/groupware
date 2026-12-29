@@ -16,6 +16,7 @@
   root.setAttribute('data-bwyfgw-youth', '1');
   root.setAttribute('data-bwyfgw-polsrc', '1');
   root.setAttribute('data-bwyfgw-press', '1');
+  root.setAttribute('data-bwyfgw-city', '1');
   root.setAttribute('data-bwyfgw-extconn', '1');
   root.setAttribute('data-bwyfgw-favtab', '1');
   const monthClose = chrome.runtime.getManifest?.()?.content_scripts?.some(entry => entry.js?.includes('kpi.js'));
@@ -196,13 +197,13 @@
       yPort.postMessage({key: m.key, test: !!m.test});
       return;
     }
-    // 정책 동향 공개 자료(부처 입법예고·부처 보도자료·부천시의회 의안·보조금통합포털 공모): 자료 이름과 낱말·대수·연도만 확인해 확장에 전하고, 필요한 칸만 남긴 목록을 돌려받는다(읽기 전용).
+    // 정책 동향 공개 자료(부처 입법예고·부처 보도자료·부천시의회 의안·보조금통합포털 공모·부천시 고시공고): 자료 이름과 낱말·대수·연도·공고 번호만 확인해 확장에 전하고, 필요한 칸만 남긴 목록을 돌려받는다(읽기 전용).
     if (m.bwyfgw === 'polsrc-read') {
-      var pAsk = m.src === 'mnotice' || m.src === 'press' ? {src: m.src, word: m.word} : m.src === 'council' ? {src: 'council', th: m.th} : m.src === 'grant' ? {src: 'grant', year: m.year} : null;
+      var pAsk = m.src === 'mnotice' || m.src === 'press' ? {src: m.src, word: m.word} : m.src === 'council' ? {src: 'council', th: m.th} : m.src === 'grant' ? {src: 'grant', year: m.year} : m.src === 'city' ? {src: 'city'} : m.src === 'citydoc' ? {src: 'citydoc', id: m.doc} : null;
       if (!pAsk) return;
       var pDone = false;
       function pReply(obj) { if (pDone) return; pDone = true; window.postMessage(Object.assign({bwyfgw: 'polsrc-reply', id: m.id}, obj), location.origin); }
-      var pBad = 'word' in pAsk ? (typeof m.word !== 'string' || !/^[가-힣A-Za-z0-9· ]{1,20}$/.test(m.word)) && 'bad-word' : pAsk.src === 'council' ? !/^[1-9]\d?$/.test(String(m.th)) && 'bad-term' : !/^20\d\d$/.test(String(m.year)) && 'bad-year';
+      var pBad = 'word' in pAsk ? (typeof m.word !== 'string' || !/^[가-힣A-Za-z0-9· ]{1,20}$/.test(m.word)) && 'bad-word' : pAsk.src === 'council' ? !/^[1-9]\d?$/.test(String(m.th)) && 'bad-term' : pAsk.src === 'city' ? false : pAsk.src === 'citydoc' ? !/^\d{1,12}$/.test(String(m.doc)) && 'bad-id' : !/^20\d\d$/.test(String(m.year)) && 'bad-year';
       if (pBad) { pReply({type: 'result', ok: false, error: pBad}); return; }
       var pPort;
       try { pPort = chrome.runtime.connect({name: 'polsrc-read'}); } catch (e) { pReply({type: 'result', ok: false, error: 'no-extension'}); return; }

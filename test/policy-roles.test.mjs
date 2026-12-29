@@ -38,7 +38,7 @@ test('자료 찾기: 묶음 차례와 처음 열리는 종류가 관점마다 �
   const tabs = policyTabsFor('youth'), order = r => policyLibCats(r, tabs).map(c => c[0]).join('>');
   assert.equal(order('field'), 'all>support>law>gov>stat');
   assert.equal(order('plan'), 'all>law>gov>stat>support');
-  assert.equal(policyLibCats('field', tabs)[1][2].join(','), 'benefit,grant,ythp,facility,cert'); // 그 주제에 없는 종류는 뺀다(현장은 청소년 주제에 시설·인증이 따로 있다)
+  assert.equal(policyLibCats('field', tabs)[1][2].join(','), 'benefit,grant,city,ythp,facility,cert'); // 그 주제에 없는 종류는 뺀다(현장은 청소년 주제에 시설·인증이 따로 있다)
   assert.deepEqual(['field', 'plan', 'public-management'].map(r => policyRoleTab(r, 'youth')), ['benefit', 'notice', 'law']);
   assert.equal(policyRoleTab('public-management', 'mgmt'), 'law');
   assert.equal(policyRoleTab('field', 'mgmt'), 'all', '그 주제에 없는 종류는 전체 최신으로');
@@ -59,8 +59,8 @@ test('주제 × 관점: 묶음 이름·종류·설명이 그 주제에 맞고, �
     if (t.id !== 'youth') assert.doesNotMatch(words, /인증|청소년/, at);
   }
   const hint = t => policyModeHint('field', 'library', t);
-  assert.equal(hint(policyTopic('child')), '지원 서비스, 공모사업, ' + policyFieldFor('child', []).label + ' 순으로 먼저 보여 줍니다');
-  assert.equal(hint(policyTopic('youth')), '지원 서비스, 공모사업, 온통청년, 청소년 시설, 인증 프로그램 순으로 먼저 보여 줍니다');
+  assert.equal(hint(policyTopic('child')), '지원 서비스, 공모사업, 부천시 공고, ' + policyFieldFor('child', []).label + ' 순으로 먼저 보여 줍니다');
+  assert.equal(hint(policyTopic('youth')), '지원 서비스, 공모사업, 부천시 공고, 온통청년, 청소년 시설, 인증 프로그램 순으로 먼저 보여 줍니다');
   assert.match(hint(policyTopic('young')), /온통청년/);
   assert.equal(policyModeHint('plan', 'library', policyTopic('child')), policyModeHint('plan', 'library'));
 });

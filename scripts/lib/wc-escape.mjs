@@ -250,7 +250,8 @@ export const URL_ATTR_OK = {
   'policy/connect.js': [/^esc\(href\)$/], // href 는 POL_SOURCES 표의 고정 https 주소(data.go.kr·open.assembly.go.kr 발급 안내)만
   'policy/policy-home.js': [/^esc\(href\)$/],
   'policy/modes.js': [/^esc\(x\.url\)$/, /^esc\(x\.u\)$/],
-  'policy/dash.js': [/^esc\(r\.url\)$/, /^esc\(x\.url\)$/], // r.url 은 입법예고 줄(파서가 허용 호스트만 남긴 주소), x.url 은 R.policyNewItems 가 만든 값(법률안·청원·보고서·정부 발표의 같은 파서 주소)
+  'policy/local-stat.js': [/^esc\(x\.url\)$/, /^esc\(b\.url\)$/], // v1.279 R.POLICY_BC_STATS·R.POLICY_BC_BUDGET 에 적어 둔 상수 주소(부천시 통계·예산 누리집, KOSIS)
+  'policy/dash.js': [/^esc\(r\.url\)$/, /^esc\(x\.url\)$/, /^esc\(yf\.url\)$/], // yf.url 은 R.POLICY_BC_YOUTH_FAC 의 상수 주소. // r.url 은 입법예고 줄(파서가 허용 호스트만 남긴 주소), x.url 은 R.policyNewItems 가 만든 값(법률안·청원·보고서·정부 발표의 같은 파서 주소)
   'policy/insight.js': [/^esc\(x\.url\)$/], // x.url 은 법률안 고정 주소, 입법예고 파서가 허용 호스트만 남긴 주소, R.policyPastRows 가 https 만 남긴 주소
   'policy/board.js': [/^esc\(x\.url\)$/], // x.url 은 R.policyBoard·R.policyAllFeed 가 만든 값(법률안·법령은 고정 https 주소, 나머지는 파서가 허용 호스트만 남긴 주소)
   'policy/field.js': [/^esc\(l\.u\)$/, /^esc\(src\.page\)$/, /^esc\(map\)$/], // l.u 는 R.POLICY_LINKS·R.policyStatUrl 의 고정 https 주소(2026-12-11 응답 확인한 공식 누리집·KOSIS 검색), src.page 는 R.POLICY_LIVE 의 data.go.kr 활용신청 주소, map 은 R.policyMapUrl(카카오맵 고정 주소 + encodeURIComponent)
