@@ -39,6 +39,8 @@ export function flowHours(from, to, off = new Set()) {
   for (let d = Math.floor(a / 864e5); d <= Math.floor(b / 864e5) && d - a / 864e5 < 400; d++) { const x = new Date(d * 864e5), w = x.getUTCDay(); if (w && w !== 6 && !off.has(x.toISOString().slice(0, 10))) ms += Math.min(b, (d + 1) * 864e5) - Math.max(a, d * 864e5); }
   return ms / 36e5;
 }
+/** 최근 종결: 지정한 날수 안에 끝난 문서. 결재 경로의 '종결' 수와 아직 읽지 못한 수가 같은 범위를 쓴다. today: 'YYYY-MM-DD' */
+export const flowRecentDone = (d, today = '', days = 7) => approvalStatus(d).kind === 'done' && !!d.end && dayNumber(today) - dayNumber(d.end.slice(0, 10)) <= days;
 const flowMid = (l, q = .5) => { const a = l.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * q))] : null; };
 /**
  * 내가 올린 문서가 결재선을 지나가는 모습. 결재선은 사람마다, 문서마다 다르므로 문서에 적힌 것만 쓴다.
@@ -48,7 +50,7 @@ const flowMid = (l, q = .5) => { const a = l.filter(Number.isFinite).sort((x, y)
  * 걸린 시간은 모두 근무일로 센다. 보통값은 다섯 건 넘게 있을 때만 말한다.
  */
 export function flowRoute({docs = [], lines = {}, now = '', off = new Set(), days = 7} = {}) {
-  const today = dayNumber(now.slice(0, 10)), fin = docs.filter(d => d.end && approvalStatus(d).kind === 'done'), total = new Map(), last = d => (String(d.status).match(/\(([^)]+)\)/) || [])[1] || '';
+  const day = now.slice(0, 10), fin = docs.filter(d => d.end && approvalStatus(d).kind === 'done'), total = new Map(), last = d => (String(d.status).match(/\(([^)]+)\)/) || [])[1] || '';
   for (const d of fin) { const h = flowHours(d.date, d.end, off); if (h !== null) for (const k of [d.form + '|' + last(d), '|' + last(d)]) total.set(k, [...(total.get(k) || []), h]); }
   const typ = (form, who) => { const l = [total.get(form + '|' + who), total.get('|' + who)].find(x => x && x.length >= 5); return l ? {mid: flowMid(l), slow: flowMid(l, .9), n: l.length} : null; };
   const pid = s => (s.name + ' ' + s.duty).trim(), spent = new Map(), people = new Map(), flows = [];
@@ -56,7 +58,7 @@ export function flowRoute({docs = [], lines = {}, now = '', off = new Set(), day
     const kind = approvalStatus(d).kind, going = kind === 'going', line = (lines[d.docId] || []).filter(s => s.name && (going || s.at)); if (!line.length) continue; // 전결로 먼저 끝난 문서의 남은 줄은 지나가지 않은 길이다
     const seqs = [...new Set(line.map((s, i) => s.seq || -1 - i))], stages = seqs.map(q => line.filter((s, i) => (s.seq || -1 - i) === q)), at = going ? stages.findIndex(g => g.some(s => !s.at)) : -1, end = i => stages[i].map(s => s.at).sort().pop() || '';
     stages.forEach((g, i) => { if (i && end(i - 1)) for (const s of g) { const h = s.at ? flowHours(end(i - 1), s.at, off) : null; if (h !== null) spent.set(pid(s), [...(spent.get(pid(s)) || []), h]); } });
-    if (!going && !(kind === 'done' && d.end && today - dayNumber(d.end.slice(0, 10)) <= days)) continue;
+    if (!going && !flowRecentDone(d, day, days)) continue;
     const steps = stages.flatMap((g, i) => g.map(s => ({...s, id: pid(s), stage: i, state: s.at || !going ? 'ok' : i === at ? 'cur' : 'next'}))), cur = steps.filter(s => s.state === 'cur');
     for (const s of steps) { const p = people.get(s.id) || {id: s.id, name: s.name, duty: s.duty, rank: 0, hold: 0, unread: 0, pass: 0}; p.rank = Math.max(p.rank, s.stage); p.pass++; if (s.state === 'cur') { p.hold++; if (!s.read) p.unread++; } people.set(p.id, p); }
     flows.push({docId: d.docId, title: d.title, form: d.form, url: d.url || '', going, steps, path: stages.map((g, i) => (steps.find(s => s.stage === i && s.state === 'cur') || steps.find(s => s.stage === i)).id), at, cur, wait: at > 0 ? flowHours(end(at - 1), now, off) : null, since: at > 0 ? end(at - 1) : '', typ: typ(d.form, stages[stages.length - 1][0].name), took: d.end ? flowHours(d.date, d.end, off) : null, end: d.end || ''});

@@ -3,8 +3,8 @@
 // 내 상신문서와 그 결재선만 읽는다(GW.submittedRange, GW.docLine). 끝난 문서의 결재선은 바뀌지 않으므로 이 브라우저(docLines)에 적어 두고 다시 읽지 않는다. 계산은 route-model.mjs.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const TDR = {owner: '', docs: null, at: 0, okAt: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, lineFail: [], view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false, homeFail: [], timer: 0};
-  const todoRouteOwn = () => { if (TDR.owner !== currentKey) Object.assign(TDR, {owner: currentKey, docs: null, at: 0, okAt: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, lineFail: [], view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false, homeFail: []}); return TDR; };
+  const TDR = {owner: '', docs: null, at: 0, okAt: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, lineFail: [], view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false, homeFail: [], doneBusy: false, doneTried: {}, timer: 0};
+  const todoRouteOwn = () => { if (TDR.owner !== currentKey) Object.assign(TDR, {owner: currentKey, docs: null, at: 0, okAt: 0, busy: false, err: '', sel: '', lines: null, reading: false, failed: 0, lineFail: [], view: null, home: null, homeKey: '', homeAt: 0, homeBusy: false, homeFail: [], doneBusy: false, doneTried: {}}); return TDR; };
   const todoRouteHm = ms => new Date(ms + 9 * 36e5).toISOString().slice(11, 16);
   const todoRouteLines = () => { const v = store.get('docLines', null); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
   /** 이 보기를 보고 있을 때만 다시 그린다. */
@@ -40,6 +40,8 @@
     const lines = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v.s.map(([name, duty, role, at, read, seq, by]) => ({name, duty, role, at, read: !!read, seq, by}))]));
     return R.flowRoute({docs, lines, now: new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 16).replace('T', ' '), off});
   }
+  /** 최근 종결됐는데 끝까지의 결재선을 아직 읽지 못한 문서. 이 수가 있으면 '종결' 수를 0처럼 단정하지 않는다. */
+  const todoRoutePending = (docs, lines) => docs.filter(d => R.flowRecentDone(d, today()) && !lines[d.docId]?.f);
   /** 사람의 자리. gap: 같은 순서의 사람 사이 높이. */
   function todoRoutePlace(r, gap = 84) {
     const max = Math.max(1, ...r.people.map(p => p.rank)) + 1, pos = {end: {x: max, y: 0}};
@@ -49,14 +51,14 @@
   function todoRouteMap(v, {id, act, sel = ''}) {
     const me = (S.raw && S.raw.principal && S.raw.principal.name) || '', going = v.flows.filter(f => f.going).length, top = y => v.high / 2 + y * v.gap;
     const node = p => { const at = v.pos[p.id], i = p.name === me && !p.rank; return `<button type="button" class="mr-p${p.hold ? ' on' : ''}${sel === 'p:' + p.id ? ' pick' : ''}" style="--x:${(at.x / v.max).toFixed(4)};top:${top(at.y)}px" data-act="${act}" data-v="${esc('p:' + p.id)}" aria-pressed="${sel === 'p:' + p.id}"><i>${i ? '나' : p.hold || ''}</i><b>${esc(i ? '상신' : `${p.name} ${p.duty}`)}</b><small>${(i ? [`결재 중 ${going}건`] : [p.unread ? `미확인 ${p.unread}` : '', p.mid === null ? '' : `통상 ${todoRouteH(p.mid)}`]).filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' · ')}</small></button>`; };
-    return `<div id="${id}" role="group" aria-label="결재 경로"><div class="mr-b" style="height:${v.high}px;--n:${v.max}"><svg aria-hidden="true"></svg>${v.people.map(node).join('')}<button type="button" class="mr-p end${sel === 'done' ? ' pick' : ''}" style="--x:1;top:${v.high / 2}px" data-act="${act}" data-v="done" aria-pressed="${sel === 'done'}"><i>${v.flows.length - going}</i><b>종결</b><small>최근 7일</small></button></div></div>`;
+    return `<div id="${id}" role="group" aria-label="결재 경로"><div class="mr-b" style="height:${v.high}px;--n:${v.max}"><svg aria-hidden="true"></svg>${v.people.map(node).join('')}<button type="button" class="mr-p end${sel === 'done' ? ' pick' : ''}" style="--x:1;top:${v.high / 2}px" data-act="${act}" data-v="done" aria-pressed="${sel === 'done'}"><i>${v.donePending ? (v.doneLoading ? '…' : v.flows.length - going || '?') : v.flows.length - going}</i><b>종결</b><small>${v.donePending ? (v.doneLoading ? '확인 중' : `${v.donePending}건 확인 못 함`) : '최근 7일'}</small></button></div></div>`;
   }
   function todoRouteHtml() {
     const t = todoRouteOwn(); queueMicrotask(() => { todoRouteEnsure(true); todoRouteDraw(); });
     if (!t.docs) return t.err ? `<div class="empty" role="alert"><b>${esc(t.err)}</b></div>` : `<div class="list" aria-busy="true" aria-label="내 상신문서 불러오는 중">${'<div class="sk row"></div>'.repeat(4)}</div>`;
     const merged = {...todoRouteLines(), ...(t.lines || {})}, r = todoRouteGraph(t.docs, merged), q = TD.q.trim().toLowerCase();
     if (t.sel.startsWith('p:') && !r.people.some(p => 'p:' + p.id === t.sel)) t.sel = '';
-    const going = r.flows.filter(f => f.going), done = r.flows.filter(f => !f.going), slow = going.filter(f => f.slow), all = t.docs.filter(d => R.approvalStatus(d).kind === 'going').length; TDR.view = todoRoutePlace(r);
+    const going = r.flows.filter(f => f.going), done = r.flows.filter(f => !f.going), slow = going.filter(f => f.slow), all = t.docs.filter(d => R.approvalStatus(d).kind === 'going').length; TDR.view = {...todoRoutePlace(r), donePending: todoRoutePending(t.docs, merged).length, doneLoading: !!(t.reading || !t.lines)};
     const pass = f => (!q || f.title.toLowerCase().includes(q)) && todoRouteOn(f, t.sel);
     const part = (name, l) => (l.length ? `<section class="mf-s"><h2>${esc(name)} <span class="muted">${l.length}</span></h2><ul class="mf-l">${l.map(todoRouteRow).join('')}</ul></section>` : '');
     const staleIds = t.reading ? [] : (t.lineFail || []).filter(id => merged[id] && r.flows.some(f => f.docId === id));
@@ -95,12 +97,29 @@
     const staleIds = loading ? [] : (t.homeFail || []).filter(id => merged[id] && r.flows.some(f => f.going && f.docId === id));
     const staleAts = staleIds.map(id => merged[id].a).filter(Number.isFinite);
     const stale = staleIds.length, staleAt = staleAts.length ? Math.min(...staleAts) : 0;
-    return drawn ? {...todoRoutePlace(r, 44), total, fetched, hasMore, unknownMore, missing, loading, stale, staleAt} : {flows: [], total, fetched, hasMore, unknownMore, missing, loading, stale, staleAt};
+    const pending = todoRoutePending(docs, merged), doneLoading = !!(typeof GW.docLine === 'function' && (t.doneBusy || pending.some(d => !t.doneTried[d.docId])));
+    return drawn ? {...todoRoutePlace(r, 44), donePending: pending.length, doneLoading, total, fetched, hasMore, unknownMore, missing, loading, stale, staleAt} : {flows: [], total, fetched, hasMore, unknownMore, missing, loading, stale, staleAt};
+  }
+  // 홈의 종결 문서 결재선: 저장해 둔 것이 없는 것만 한 번 읽어 적어 둔다. 없으면 이 브라우저에서는 '종결' 수와 통상 시간이 비어 다른 브라우저와 다르게 보인다.
+  // 실패한 문서는 10분 뒤에 다시 읽는다. 최근 종결을 먼저 읽는다.
+  async function todoRouteHomeDone(done) {
+    const t = todoRouteOwn(), owner = currentKey; if (t.doneBusy || typeof GW.docLine !== 'function') return;
+    const have = todoRouteLines(), want = todoRouteHomeDocs().filter(d => d.end && R.approvalStatus(d).kind === 'done' && !have[d.docId]?.f && !(Date.now() - t.doneTried[d.docId] < 10 * 60000))
+      .sort((a, b) => String(b.end).localeCompare(String(a.end))).slice(0, 30);
+    if (!want.length) return; t.doneBusy = true; const got = {}; let bad = 0;
+    try { for (const d of want) { if (bad >= 4) break; t.doneTried[d.docId] = Date.now(); try { const r = await GW.docLine(d.docId); got[d.docId] = {f: 1, a: Date.now(), s: r.steps.map(x => [x.name, x.duty, x.role, x.at, x.read ? 1 : 0, x.seq, x.by])}; } catch (e) { bad++; logError('home.route', e.message); } if (currentKey !== owner) return; } }
+    finally { if (TDR.owner === owner) t.doneBusy = false; }
+    // 연달아 실패해 멈췄으면 남은 것도 이번에는 '확인 못 함'으로 둔다.
+    for (const d of want) t.doneTried[d.docId] ||= Date.now();
+    t.home = {...(t.home || {}), ...got}; // 저장이 안 돼도 이번 화면에는 남고, 결재 중일 때 읽은 옛 줄을 덮는다
+    if (Object.keys(got).length) store.set('docLines', Object.fromEntries(Object.entries({...todoRouteLines(), ...got}).sort((a, b) => (b[1].a || 0) - (a[1].a || 0)).slice(0, 200)));
+    done();
   }
   async function todoRouteHomeLoad(done) {
     const t = todoRouteOwn(), owner = currentKey, docs = todoRouteHomeDocs().filter(d => R.approvalStatus(d).kind === 'going').slice(0, 8); if (!docs.length || typeof GW.docLine !== 'function') return;
-    const key = docs.map(d => d.docId + d.approver).join(); if (t.homeBusy || (t.homeKey === key && Date.now() - t.homeAt < 10 * 60000)) return; Object.assign(t, {homeBusy: true, homeKey: key, homeAt: Date.now()});
+    const fin = todoRouteHomeDone(done), key = docs.map(d => d.docId + d.approver).join(); if (t.homeBusy || (t.homeKey === key && Date.now() - t.homeAt < 10 * 60000)) return fin; Object.assign(t, {homeBusy: true, homeKey: key, homeAt: Date.now()});
     const got = {}, fail = []; try { for (const d of docs) { try { const r = await GW.docLine(d.docId); got[d.docId] = {a: Date.now(), s: r.steps.map(x => [x.name, x.duty, x.role, x.at, x.read ? 1 : 0, x.seq, x.by])}; } catch (e) { fail.push(d.docId); logError('home.route', e.message); } if (currentKey !== owner) return; } t.home = {...(t.home || {}), ...got}; t.homeFail = fail; } finally { if (TDR.owner === owner) t.homeBusy = false; }
     done();
+    return fin;
   }
   HOME_ACTS.trSel = (el, v) => { const t = todoRouteOwn(); t.sel = t.sel === v ? '' : v || ''; const l = $('#tdList'); if (l) { htmlSet(l, todoListHtml()); (l.querySelector(`[data-act="trSel"][data-v="${CSS.escape(t.sel)}"]`) || l.querySelector('[data-act="trSel"]'))?.focus({preventScroll: true}); } };
