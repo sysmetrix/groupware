@@ -275,6 +275,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !t.closest) return false;
     const f = $('#navFly'), open = !!f && !f.hidden, inFly = open && f.contains(t), here = t.closest('#nav a, #nav button');
     if (e.key === 'Escape' && open) { e.preventDefault(); const back = inFly && root.querySelector(`#nav a[data-v="${navFlyId}"]`); if (back) back.focus({preventScroll: true}); navFlyHide(); return true; }
+    if (e.key === 'Escape' && here && typeof wcEl !== 'undefined' && wcEl.classList.contains('nav-peek')) { e.preventDefault(); wcEl.classList.remove('nav-peek'); const nt = root.querySelector('#navTg'); if (nt) { nt.setAttribute('aria-expanded', 'false'); nt.focus({preventScroll: true}); } return true; }
     const step = {ArrowDown: 1, ArrowUp: -1}[e.key];
     if (inFly) {
       const bs = [...f.querySelectorAll('button')];
@@ -297,9 +298,38 @@
     }
     return false;
   }
-  { const nv = $('#nav'), f = $('#navFly');
+  { const nv = $('#nav'), f = $('#navFly'), edge = $('#navEdge'), tg = $('#navTg');
     const later = (fn, ms) => { clearTimeout(navFlyTimer); navFlyTimer = setTimeout(fn, ms); };
     const leave = () => later(() => { if (!f.contains(root.activeElement)) navFlyHide(); }, 220);
+    // 노션 스타일 위로 접힘 호버 드로어(901px 이상에서 navhide일 때): 토글 버튼·왼쪽 가장자리 호버로 펼쳐지고 벗어나면 다시 위로 접힌다.
+    let navPeekTimer = 0;
+    const canPeek = () => wcEl.classList.contains('navhide') && window.innerWidth > 900;
+    const navPeekSet = on => {
+      wcEl.classList.toggle('nav-peek', on);
+      if (tg && wcEl.classList.contains('navhide')) attrSet(tg, 'aria-expanded', String(on));
+    };
+    const navPeekShow = (ms = 80) => {
+      if (!canPeek()) return;
+      clearTimeout(navPeekTimer);
+      navPeekTimer = setTimeout(() => { if (canPeek()) navPeekSet(true); }, ms);
+    };
+    const navPeekHide = (ms = 240) => {
+      clearTimeout(navPeekTimer);
+      navPeekTimer = setTimeout(() => {
+        if (!wcEl.classList.contains('nav-peek')) return;
+        if (nv.contains(root.activeElement) || f.contains(root.activeElement) || S.menuOpen === 'fav') return;
+        navPeekSet(false);
+      }, ms);
+    };
+    if (edge) {
+      edge.addEventListener('pointerenter', e => { if (e.pointerType === 'touch') return; delete wcEl.dataset.navMute; navPeekShow(60); });
+      edge.addEventListener('pointerleave', () => navPeekHide(240));
+    }
+    if (tg) {
+      tg.addEventListener('pointerenter', e => { if (e.pointerType === 'touch' || wcEl.dataset.navMute) return; navPeekShow(90); });
+      tg.addEventListener('pointerleave', () => { delete wcEl.dataset.navMute; navPeekHide(240); });
+    }
+    nv.addEventListener('pointerenter', e => { if (e.pointerType === 'touch' || !canPeek()) return; clearTimeout(navPeekTimer); navPeekSet(true); });
     nv.addEventListener('pointerover', e => {
       if (e.pointerType === 'touch') return;
       const a = e.target.closest('a'), k = a && navFlyKey(a);
@@ -309,15 +339,20 @@
       if (navFlyId === k) { clearTimeout(navFlyTimer); return; }
       later(() => navFlyShow(a), f.hidden ? 320 : 90);
     });
-    nv.addEventListener('pointerleave', () => { navFlyMute = ''; leave(); });
-    f.addEventListener('pointerenter', () => clearTimeout(navFlyTimer));
-    f.addEventListener('pointerleave', leave);
+    nv.addEventListener('pointerleave', () => { navFlyMute = ''; leave(); navPeekHide(240); });
+    f.addEventListener('pointerenter', () => { clearTimeout(navFlyTimer); if (canPeek()) clearTimeout(navPeekTimer); });
+    f.addEventListener('pointerleave', () => { leave(); navPeekHide(240); });
     nv.addEventListener('focusin', e => { const a = e.target.closest('a'); if (a && navFlyMute !== navFlyKey(a)) navFlyMute = ''; if (a && a.matches(':focus-visible') && !navFlyMute) later(() => navFlyShow(a), 320); else if (!a) navFlyHide(); });
-    [nv, f].forEach(n => n.addEventListener('focusout', e => { const to = e.relatedTarget; if (!to || !(f.contains(to) || nv.contains(to))) leave(); }));
+    [nv, f].forEach(n => n.addEventListener('focusout', e => { const to = e.relatedTarget; if (!to || !(f.contains(to) || nv.contains(to))) { leave(); navPeekHide(120); } }));
     nv.addEventListener('scroll', navFlyHide);
-    // 누르면 화면이 바뀌므로 안내는 닫고, 마우스가 그 자리에 있는 동안 다시 띄우지 않는다.
-    nv.addEventListener('click', e => { const a = e.target.closest('a'); navFlyHide(); navFlyMute = a ? navFlyKey(a) : ''; });
-    f.addEventListener('click', e => { if (e.target.closest('button')) navFlyHide(); }); }
+    // 누르면 화면이 바뀌므로 안내는 닫고, 호버 드로어 상태였다면 본문을 가리지 않게 접는다.
+    nv.addEventListener('click', e => {
+      const a = e.target.closest('a');
+      navFlyHide();
+      navFlyMute = a ? navFlyKey(a) : '';
+      if (a && canPeek()) { clearTimeout(navPeekTimer); navPeekSet(false); }
+    });
+    f.addEventListener('click', e => { if (e.target.closest('button')) { navFlyHide(); if (canPeek()) { clearTimeout(navPeekTimer); navPeekSet(false); } } }); }
   // 휴대폰 폭에서는 메뉴가 아래 한 줄이라 뒤쪽 메뉴가 가려진다. 메뉴가 바뀌면 지금 메뉴를 가운데로, 아니면 밀어 둔 자리 그대로.
   function navRow(nav, left) {
     if (!(nav.scrollWidth > nav.clientWidth + 1)) { delete nav.dataset.at; return; }
@@ -363,7 +398,9 @@
     // 메뉴 묶음: 매일 보는 것 → 처리하는 업무 → 찾아보는 자료 → 사람. 어디에도 없는 화면은 마지막 묶음에 붙는다.
     const NAV_GROUPS = [['', ['home', 'monitor']], ['핵심', ['today', 'calendar', 'attendance', 'budget']], ['문서·소통', ['approval', 'policy']]];
     const grouped = new Set(NAV_GROUPS.flatMap(g => g[1]));
-    const navGroups = NAV_GROUPS.map(([label, ids], gi) => {
+    const curMode = ['open', 'mini', 'hide'].includes(S.settings.navMode) ? S.settings.navMode : (S.settings.navMini ? 'mini' : 'open');
+    const navModes = `<div class="nav-modes" role="group" aria-label="사이드바 보기 방식">${[['open', '펴기'], ['mini', '작게'], ['hide', '위로']].map(([k, lb]) => `<button type="button" data-act="navMini" data-v="${k}" class="${curMode === k ? 'on' : ''}" aria-pressed="${curMode === k}">${lb}</button>`).join('')}</div>`;
+    const navGroups = navModes + NAV_GROUPS.map(([label, ids], gi) => {
       const vs = topViews.filter(v => ids.includes(v.id) || (gi === NAV_GROUPS.length - 1 && !grouped.has(v.id)));
       return vs.length ? `<div class="nav-g" role="group"${label ? ` aria-label="${label}"` : ''}>${label ? `<div class="nav-label">${label}</div>` : ''}${vs.map(item).join('')}</div>` : '';
     }).join('');

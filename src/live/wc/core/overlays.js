@@ -66,7 +66,9 @@
     add('글자 크게', '보기', () => fontStep(1)); add('글자 작게', '보기', () => fontStep(-1));
     add(S.settings.theme === 'dark' ? '밝은 테마' : '어두운 테마', '보기', () => toggleTheme());
     if (typeof settingsAdv === 'function' && settingsAdv() && typeof extConnSection === 'function' && extConnSection()) add('외부 연결(API·MCP) 설정', '설정', () => HOME_ACTS.setOpen(null, 'set-conn'));
-    add(S.settings.navMini ? '왼쪽 메뉴 펴기' : '왼쪽 메뉴 접기', '보기', () => HOME_ACTS.navMini());
+    add('왼쪽 메뉴 고정으로 펴기', '보기', () => HOME_ACTS.navMini(null, 'open'));
+    add('왼쪽 메뉴 작게 접기 (아이콘 막대)', '보기', () => HOME_ACTS.navMini(null, 'mini'));
+    add('왼쪽 메뉴 위로 접기 (호버 펼침)', '보기', () => HOME_ACTS.navMini(null, 'hide'));
     for (const x of visibleActions().slice(0, 60)) { addShown(dispTitle(x), x.headline || x.kind, () => { if (go('today')) selectAction(x.key, {openDocument: true}); }, x.detail, {doc: 'doc', mail: 'mail', attendance: 'clock', notice: 'bell'}[x.type] || 'doc'); cmds[cmds.length - 1].work = isMine(x) ? 2 : 1; }
     if (/^[A-Za-z]\d{3}$/.test(qq)) add(`예산 ${qq.toUpperCase()} 조회`, '프로젝트 코드', () => { if (go('budget')) HOME_ACTS.bOpen({dataset: {p: qq.toUpperCase(), f: ''}}); });
     if (/[가-힣A-Za-z0-9]+-\d{2,}/.test(qq)) add(`문서번호 ${qq} 찾아 열기`, '결재문서', () => findAndOpenDocNo(qq, ''));
@@ -382,7 +384,7 @@
       setTimeout(() => { if (S.menuOpen === 'teamDept') ($('#overlay .dept-pop #deptPopQ, #overlay .dept-pop .dept-qbtn.on, #overlay .dept-pop .dept-qbtn'))?.focus({preventScroll: true}); }, 0);
     }
     // 단추 곁에 붙는 창은 모두 여기서 자리를 잡는다. 창 안에서 다시 그린 경우(글자 크기 등)는 처음 누른 단추를 쓴다.
-    const at = anchor || (which === 'bell' ? $('#bell') : which === 'acct' ? $('#acct') : lastOverlayFocus), navW = root.querySelector('nav')?.offsetWidth || 0;
+    const at = anchor || (which === 'bell' ? $('#bell') : which === 'acct' ? $('#acct') : lastOverlayFocus), navW = wcEl.classList.contains('navhide') && !wcEl.classList.contains('nav-peek') && window.innerWidth > 900 ? 0 : (root.querySelector('nav')?.offsetWidth || 0);
     if (which !== 'new' && !/^(mute|mine):/.test(which) && at && at.closest) uiPlace($('#overlay .menu'), at, which === 'fav' && at.closest('#nav') ? {side: true} : which.startsWith('row:') || which === 'mailMove' ? {align: 'left', minLeft: navW + 8} : {minLeft: which === 'teamDept' ? navW + 8 : 8});
     $('#overlay').querySelectorAll('.mi[data-act]').forEach(el => { if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // v1.106.7: 새로 만들기·더 보기도 알림처럼 열면 첫 항목으로 초점이 가고(방향키로 이동, timers-keys), 단추에 열림 상태를 알린다.

@@ -461,7 +461,7 @@
   const ic = (n, extra = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICONS[n] || ''}</svg>`;
   root.innerHTML = `<style>${WC_CSS}</style><div class="wc nopane" id="wc" role="region" aria-label="GW 비서"><header role="banner">
 <button class="skip-main" data-act="skipMain">본문으로 건너뛰기</button><button class="home" data-act="home" aria-label="GW 비서 처음 화면 (H)"><span class="logo">${brandImage}</span><span class="brand-name"><b id="orgName">BWYF</b><small><span class="bn-a">GW 비서</span><span class="bn-b">처음 화면으로 · H</span></small></span></button>
-<button class="hb icon navtg" data-act="navMini" id="navTg" data-tip="왼쪽 메뉴 접기 · [" aria-label="왼쪽 메뉴 접기·펴기" aria-expanded="true" aria-controls="nav">${ic('side')}</button>
+<button class="hb icon navtg" data-act="navMini" id="navTg" data-tip="왼쪽 메뉴 위로 접기 · [" aria-label="왼쪽 메뉴 접기·펴기" aria-expanded="true" aria-controls="nav">${ic('side')}</button>
 <label class="srch">${ic('search')}<input id="gsearch" placeholder="메일·문서·할 일·사람 검색 또는 명령" autocomplete="off" aria-label="통합검색 또는 명령" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="srchPop" aria-keyshortcuts="Control+K"><kbd>Ctrl K</kbd></label><div id="srchPop" class="srch-pop" role="listbox" aria-label="검색·명령 후보" hidden></div>
 <span class="sp"></span>${window.BWYFGW_DEMO ? '<span class="demo-pill" title="로그인 없이 살펴보는 화면입니다. 보이는 기관·사람·문서·금액은 모두 지어낸 것이며 그룹웨어에는 아무 요청도 보내지 않습니다.">둘러보기 · 지어낸 자료</span>' : ''}
 <span class="hg hg-do"><button class="hb" data-act="menuNew" data-tip="근태 등록·자원 예약·결재 기안·AI에게 말로 맡기기" aria-haspopup="menu" aria-expanded="false">${ic('bolt')}빠른 작업</button><button class="hb" id="helpBtn" data-act="help" data-tip="사용법·안내서 (Shift+/)" aria-label="도움말">?</button></span>
@@ -471,7 +471,7 @@
 </span>
 <span class="hg hg-me"><button class="hb acct" id="acct" data-act="menuAcct" aria-haspopup="dialog" aria-expanded="false" hidden></button>
 <button class="hb back" data-act="close" aria-label="그룹웨어로 돌아가기" data-tip="GW 비서를 접고 원래 그룹웨어 화면으로 (화면 가장자리의 'GW 비서' 버튼이나 Alt+&#96;로 다시 열기)">${ic('back')}그룹웨어</button></span></header>
-<div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><div id="navFly" class="nav-fly" role="group" aria-label="메뉴 안내" hidden></div><main id="main" tabindex="-1"></main><aside id="pane" role="dialog" aria-modal="true" aria-labelledby="paneName" hidden data-stop="1"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
+<div class="band" id="band" role="status" aria-live="polite"></div><div class="vh" id="srAnnounce" role="status" aria-live="polite"></div><div id="navEdge" class="nav-edge" aria-hidden="true"></div><nav id="nav" aria-label="GW 비서 메뉴"></nav><div id="navFly" class="nav-fly" role="group" aria-label="메뉴 안내" hidden></div><main id="main" tabindex="-1"></main><aside id="pane" role="dialog" aria-modal="true" aria-labelledby="paneName" hidden data-stop="1"></aside><div id="overlay"></div><div id="dpLayer"></div></div>`;
   const $ = sel => root.querySelector(sel);
   const wcEl = $('#wc');
   // v1.78.1: 같은 내용이면 다시 그리지 않는다. 자동 새로고침·탭 복귀·창 크기 변경 때 화면 전체가 깜빡이던 것을 막는다. 새로 그렸으면 true.
@@ -490,9 +490,15 @@
     if (wcEl.dataset.fs !== String(S.settings.fontSize)) { wcEl.dataset.fs = S.settings.fontSize; if (typeof uiReplace === 'function') uiReplace(); }
     fontUse(S.settings.font); fontNotePaint();
     wcEl.classList.toggle('dark', S.settings.theme === 'dark');
-    wcEl.classList.toggle('navmini', !!S.settings.navMini);
+    const navMode = ['open', 'mini', 'hide'].includes(S.settings.navMode) ? S.settings.navMode : (S.settings.navMini ? 'mini' : 'open');
+    const wasHide = wcEl.classList.contains('navhide'), isMini = navMode === 'mini', isHide = navMode === 'hide';
+    wcEl.classList.toggle('navmini', isMini);
+    wcEl.classList.toggle('navhide', isHide);
+    if (isHide && !wasHide) { wcEl.classList.remove('nav-peek'); wcEl.dataset.navMute = '1'; }
+    else if (!isHide) { wcEl.classList.remove('nav-peek'); delete wcEl.dataset.navMute; }
     { const dn = S.settings.density === 'compact' ? 'c' : ''; if (wcEl.dataset.dn !== dn) wcEl.dataset.dn = dn; }
-    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'data-tip', `왼쪽 메뉴 ${S.settings.navMini ? '펴기' : '접기'} · [`); attrSet(nt, 'aria-expanded', String(!S.settings.navMini && window.innerWidth > 900)); } } // 900px 이하는 늘 아이콘 막대다
+    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'data-tip', navMode === 'open' ? '왼쪽 메뉴 작게 접기 (펴기 → 작게 → 위로) · [' : navMode === 'mini' ? '왼쪽 메뉴 위로 접기 (호버 펼침) · [' : '왼쪽 메뉴 고정으로 펴기 · ['); attrSet(nt, 'aria-expanded', String(navMode === 'open' && window.innerWidth > 900)); } } // 900px 이하는 늘 아이콘 막대다
+    for (const b of wcEl.querySelectorAll('#nav .nav-modes button[data-v]')) { const on = b.dataset.v === navMode; b.classList.toggle('on', on); attrSet(b, 'aria-pressed', String(on)); }
     if (typeof srchPlace === 'function') srchPlace();
     { const gs = wcEl.querySelector('#gsearch'); if (gs) attrSet(gs, 'placeholder', window.innerWidth <= 640 ? '검색' : '메일·문서·할 일·사람 검색 또는 명령'); } // 휴대폰 폭에서는 안내가 잘려 짧게
     { const tb = wcEl.querySelector('#themeBtn'); if (tb) { htmlSet(tb, ic(S.settings.theme === 'dark' ? 'sun' : 'moon')); const tt = (S.settings.theme === 'dark' ? '라이트 모드로' : '다크 모드로') + ' 전환 (Shift+D)'; if (tb.title !== tt) tb.title = tt; } }
