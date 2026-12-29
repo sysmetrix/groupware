@@ -73,3 +73,13 @@ test('머리줄 안쪽 모양은 wc.css 의 머리줄 구역에만 적는다', (
   const out = [...rest.matchAll(/([^{}]+)\{/g)].flatMap(m => m[1].split(',')).map(s => s.trim()).filter(s => /^(?:[.#]wc[^\s>]*[\s>]+)?header[^\s>]*[\s>]+[.#\[:a-z]/.test(s));
   assert.deepEqual(out, [], '이 선택자는 머리줄 구역으로 옮겨 주세요');
 });
+
+test('휴대폰 폭의 검색은 돋보기 단추였다가 초점이 가면 머리줄 전체 폭으로 펼쳐진다(큰 글자는 640px까지)', () => {
+  const at = css.indexOf('/* 휴대폰 폭: 검색은 돋보기'), part = css.slice(at, css.indexOf('/* ===== 머리줄 끝 ===== */'));
+  assert.ok(at > 0);
+  assert.match(part, /@media\(max-width:480px\)\{\s*#wc header \.srch\{flex:0 0 36px;/);
+  assert.match(part, /@media\(max-width:640px\)\{\s*#wc:is\(\[data-fs="l"\],\[data-fs="xl"\]\) header \.srch\{flex:0 0 36px;/);
+  assert.equal((part.match(/\.srch:focus-within\{position:absolute;inset:0 8px;/g) || []).length, 2);
+  assert.equal((part.match(/:has\(\.srch:focus-within\)>:not\(\.srch,\.srch-pop\)\{opacity:0;pointer-events:none\}/g) || []).length, 2, '후보 목록은 숨기지 않고, 다른 단추는 Tab 순서에 남긴다');
+  assert.doesNotMatch(part, /\.srch input\{[^}]*(?:display:none|visibility:hidden)/, '숨기면 눌러도 초점이 가지 않는다');
+});
