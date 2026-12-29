@@ -35,7 +35,7 @@ export const ESCAPING_HELPERS = {
   'policy/dash.js': ['polPin'], // polPin 은 값을 모두 esc() 한다(v1.122 대시보드의 새 자료 줄)
   'policy/insight.js': ['polPin'], // polPin 은 값을 모두 esc() 한다(분석 모음의 목록 줄)
   'policy/board.js': ['polPin', 'polPre'], // polPin 은 값을 모두 esc(), polPre 는 이름·날짜·주소·설명을 모두 esc() 한다(주소는 파서가 https 호스트만 남긴 값) // modes.js 의 같은 도우미
-  'policy/policy.js': ['polPin', 'chip'], // chip(id, 이름, 건수)은 셋 다 esc() 한다(공모 대상·분야 단추). polPin 은 modes.js 의 같은 도우미
+  'policy/policy.js': ['polPin', 'chip', 'segBar'], // segBar(core/shell.js)는 이름·값·건수를 모두 esc() 한다. chip(id, 이름, 건수)은 셋 다 esc() 한다(공모 대상·분야 단추). polPin 은 modes.js 의 같은 도우미
 };
 /** expr 에서 안전한 함수 호출(괄호 짝까지)을 지운다. */
 export function stripSafeCalls(expr, names) {

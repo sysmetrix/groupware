@@ -1632,7 +1632,7 @@ export const policyGrantParse = res => polSrcRows(res, r => { const id = String(
 export function policyGrantScope(rows, words, today8, id = '', now = '') {
   const seen = new Set(), t8 = polDate8(today8), open = policyFeedSort('grant', rows || [], t8).filter(r => !(now && r.by !== 'post' && r.due === t8 && /^\d\d:\d\d$/.test(r.time || '') && r.time <= now)); // 끝난 것을 먼저 빼야 지난 공고가 새 공모를 지우지 않는다
   // 같은 공고: 이름(연도·'공고' 같은 말 빼고)이 같고, 적힌 연도가 다르지 않고, 기한이 같거나 한쪽 기한을 모를 때. 신청기간을 확인한 쪽을 남긴다.
-  const same = n => polFlat(n).replace(/\d{4}년도?|부천시|공고|모집|공모|계획/g, ''), year = n => (/(20\d\d)년/.exec(n) || [])[1] || '', twin = (c, r) => /부천/.test(r.org) && same(c.name) === same(r.name) && (!year(c.name) || !year(r.name) || year(c.name) === year(r.name)) && (c.by === 'post' || !r.due || c.due === r.due);
+  const same = n => polFlat(n).replace(/\d{4}년도?|부천시|공고|모집|공모|계획/g, ''), year = n => (/(20\d\d)년/.exec(n) || [])[1] || '', twin = (c, r) => /부천/.test(r.org) && same(c.name) === same(r.name) && (!year(c.name) || !year(r.name) || year(c.name) === year(r.name)) && (c.by === 'post' || !r.due || (c.due === r.due && (!c.time || !r.time || c.time === r.time)));
   const city = open.filter(r => r.src === 'city'), portal = open.filter(r => r.src !== 'city'), known = c => c.by !== 'post';
   const keep = [...city.filter(c => known(c) || !portal.some(r => r.due && twin(c, r))), ...portal.filter(r => !city.some(c => twin(c, r) && (known(c) || !r.due)))];
   return policyFeedSort('grant', keep.filter(r => { const k = [r.name, r.org, r.due].join('|'); return !seen.has(k) && seen.add(k); }).map(r => ({...r, tag: (id ? policyGrantTopics(r).includes(id) : policyHit(r.src === 'city' ? [r.name, r.org, r.who].join(' ') : r.name, words)) ? '주제' : '', state: policyGrantState(r, t8),
@@ -1653,7 +1653,7 @@ export const POLICY_CITY_ASK = 40;
 export const policyCityAsk = rows => (rows || []).filter(r => r.kind === 'call').sort((a, b) => b.date.localeCompare(a.date));
 // '2026. 12. 28.(월) ~ 2027. 1. 18.(월) 18:00', '12. 23. ~ 1. 13.'처럼 적힌 기간 → {from, due, time}. 하나로 정할 수 없으면(끝나는 날 없음, 1차·2차처럼 기간이 둘) null.
 // 연도가 없으면 공고일과 가장 가까운 해로 본다(1월 공고의 '12. 23. ~ 1. 13.'은 지난해 12월부터).
-const POL_HM = '(\\d{1,2})\\s*(?::\\s*(\\d\\d)|시(?:\\s*(\\d{1,2})\\s*분)?)', POL_HM_RE = new RegExp('(?<!\\d)' + POL_HM + '(?:\\s*[~∼～〜-]\\s*' + POL_HM + ')?');
+const POL_HM = '(?:(오전|오후|낮)\\s*)?(\\d{1,2})\\s*(?::\\s*(\\d\\d)|시(?:\\s*(\\d{1,2})\\s*분)?)', POL_HM_RE = new RegExp('(?<!\\d)' + POL_HM + '(?:\\s*[~∼～〜-]\\s*' + POL_HM + ')?');
 function polTermOf(text, base8) {
   const s = String(text || ''), ds = [...s.matchAll(/(?:(20\d\d)\s*[.년-]\s*)?(\d{1,2})\s*[.월-]\s*(\d{1,2})\s*(?:[.일]|(?=\s*\())/g)].filter(m => +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31);
   const cut = s.search(/[~∼～〜–]|부터/), pre = cut < 0 ? [] : ds.filter(m => m.index < cut), post = cut < 0 ? ds : ds.filter(m => m.index > cut), end = post[0], b = polDate8(base8);
@@ -1664,8 +1664,8 @@ function polTermOf(text, base8) {
   let due = end[1] ? at(end, end[1]) : from ? at(end, from.slice(0, 4)) : near(end);
   if (!end[1] && from && due < from) due = at(end, String(+from.slice(0, 4) + 1)); // 해를 넘기며 연도를 적지 않은 것
   if (!due || (from && due < from)) return null;
-  const tail = s.slice(end.index + end[0].length, post[1] ? post[1].index : undefined).split(/\s\/\s|발표|심사|선정/)[0], hm = POL_HM_RE.exec(tail), h = hm && (hm[4] ? hm.slice(4) : hm.slice(1)); // 시각은 끝나는 날에 붙은 것만(다음 날짜나 다른 일정의 시각은 아니다)
-  return {from, due, time: h && +h[0] <= 24 ? p2(h[0]) + ':' + p2(h[1] || h[2] || 0) : ''};
+  const tail = s.slice(end.index + end[0].length, post[1] ? post[1].index : undefined).split(/\s\/\s|발표|심사|선정/)[0], hm = POL_HM_RE.exec(tail), h = hm && (hm[6] ? hm.slice(5, 9) : hm.slice(1, 5)), pm = h && (h[0] || (hm[6] && hm[1])), hour = h ? +h[1] + (/오후|낮/.test(pm || '') && +h[1] < 12 && !(pm === '낮' && +h[1] > 6) ? 12 : 0) : 0; // 시각은 끝나는 날에 붙은 것만(다음 날짜나 다른 일정의 시각은 아니다)
+  return {from, due, time: h && hour <= 24 ? p2(hour) + ':' + p2(h[2] || h[3] || 0) : ''};
 }
 const POL_DOC_LABEL = /^\s*(?:[□○◦ㅇ❍●■▶※*\-·•]|\(?[0-9]{1,2}[.)]|\(?[가-하][.)]|[①-⑳])?\s*([가-힣][가-힣·\s및]{1,16}?)\s*[:：]\s*(.*)$/;
 /** 공고 본문 → {who(지원 대상), money(지원 금액), from, due, time}. 적혀 있지 않은 것은 빈 값(지어내지 않는다). */
@@ -1686,7 +1686,7 @@ export function policyCityDoc(text, base8) {
   return out;
 }
 /** 본문에서 읽은 것을 목록 줄에 붙인다. 신청기간이 게재 시작보다 앞서 끝나면 잘못 읽은 것으로 보고 쓰지 않는다. */
-export const policyCityMerge = (r, d) => { const ok = d && d.due && d.due >= r.from; return {...r, kind: d && /^(?:관심\s*있는\s*)?(?:시민|국민|주민|누구나)/.test(d.who) ? 'seat' : r.kind, who: (d && d.who) || '', money: (d && d.money) || '', by: ok ? 'doc' : 'post', ...(ok ? {from: d.from || r.from, due: d.due, time: d.time, post: r.due} : {})}; };
+export const policyCityMerge = (r, d) => { const ok = d && d.due && d.due >= r.from; return {...r, kind: d && /^(?:관심\s*있는\s*)?(?:시민|국민|주민|누구나)/.test(d.who) && !/단체|기관|법인|기업|자치회|협의회|조합/.test(d.who) ? 'seat' : r.kind, who: (d && d.who) || '', money: (d && d.money) || '', by: ok ? 'doc' : 'post', ...(ok ? {from: d.from || r.from, due: d.due, time: d.time, post: r.due} : {})}; };
 /** 모집·공모 공고를 공모사업 목록의 줄로. 기간을 모르는 것은 넣지 않는다. */
 export const policyCityGrants = rows => (rows || []).filter(r => r.kind === 'call' && r.due).map(r => ({id: 'bc' + r.id, name: r.name, org: r.org, from: r.from, due: r.due, time: r.time || '', date: r.date, url: policyCityUrl(r.id), src: 'city', no: r.no, by: r.by || 'post', who: r.who || '', money: r.money || ''}));
 /** 부천시 공고 탭: 제목이나 담당부서에 주제 낱말이 든 것, 최신순. 동마다 같은 제목으로 올린 공고는 가장 최근 것 하나만. */

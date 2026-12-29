@@ -281,7 +281,7 @@
   }
   // 피드 묶음 읽기: 주제와 상관없이 한 번 받는 종류(POL_WHOLE)는 그 묶음에서 주제로 거른다.
   const POL_WHOLE = {gov: 'govall', ythp: 'ythall', council: 'council', grant: 'grantall', city: 'cityall'};
-  const polHm = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const polHm = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16); // 한국 시각
   // 공모사업 = 보조금통합포털 + 부천시 공고의 모집·공모. 한쪽만 받았으면 그 사실을 notes 로 알린다(없는 것처럼 보이지 않게).
   function polGrantFeed(topic) {
     const p = policyState(), a = p.cache.grantall, b = p.cache.cityall, has = x => !!(x && Array.isArray(x.rows)), got = [a, b].filter(has);
