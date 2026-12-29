@@ -509,7 +509,7 @@ function psCityParse(html) {
     if (td.length !== 7) return PS_BAD;
     const id = td[2].match(/ancmt_mgt_no=(\d{1,12})/), name = psText(td[2], 200), date = psIso(td[4])[0], term = psIso(td[5]);
     if (!id || !name || !date) return PS_BAD;
-    if (PS_CITY_SKIP.test(name) || (term[1] ? term[1] < t8 : date < old)) continue;
+    if (PS_CITY_SKIP.test(name) || (date < old && !(term[1] >= t8))) continue; // 게재가 먼저 끝나도 신청은 받고 있을 수 있어 최근 것은 남긴다
     rows.push({id: id[1], no: psText(td[1], 60), name, org: psText(td[3], 40), date, from: term[0] || date, due: term[1] || ''});
   }
   return trs.length ? {ok: true, total: rows.length, rows} : PS_BAD;

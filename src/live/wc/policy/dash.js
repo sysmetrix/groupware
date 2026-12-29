@@ -75,7 +75,7 @@
     return `<li class="pol-li pol-it ${open ? 'open' : ''}"><button type="button" class="pol-row" data-act="polItem" data-v="${esc(key)}" aria-expanded="${open}"><span class="pol-d"><b class="${x.hot ? 'hot' : ''}">${esc(x.when)}</b>${tags ? '' : ' ' + esc(x.src === 'city' ? '부천시 공모' : x.kind)}</span><span class="pol-t">${tags || polNewTag(x)}${esc(x.name)}</span>${x.sub ? `<span class="pol-sub">${esc(x.sub)}</span>` : ''}<span class="pol-bc" aria-hidden="true">${open ? '▾' : '▸'}</span></button>${polNewPin(x)}${det}</li>`;
   }
   // 공모 목록의 줄(policyGrantFacets 결과)을 위 줄 모양으로.
-  const polGrantItem = (r, t8) => { const d = R.policyDday(r.due, t8); return {kind: '공모사업', name: r.name, date: r.date || '', when: R.policyDdayText(d) || '기한 확인', hot: d !== null && d <= 3, url: r.url, sub: r.sub, topics: r.topics, org: r.org, due: r.due, term: R.policyGrantTerm(r), who: r.who, money: r.money, src: r.src, state: R.policyGrantState(r, t8)}; };
+  const polGrantItem = (r, t8) => { const d = R.policyGrantDday(r, t8); return {kind: '공모사업', name: r.name, date: r.date || '', when: R.policyDdayText(d) || '기한 확인', hot: d !== null && d <= 3, url: r.url, sub: r.sub, topics: r.topics, org: r.org, due: r.due, term: R.policyGrantTerm(r), who: r.who, money: r.money, src: r.src, state: R.policyGrantState(r, t8)}; };
   // 첫 화면의 한 구역: 제목·건수, cap 줄까지 보이고 나머지는 그 자리에서 편다. 비면 none 을 적고, none 도 없으면 구역을 만들지 않는다.
   function polFfBlock(p, id, title, note, rows, cap, none, more) {
     if (!rows.length && !none) return '';
