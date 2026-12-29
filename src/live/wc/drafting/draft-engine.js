@@ -71,36 +71,63 @@
     return out;
   }
   // 아직 학습하지 않은 내 결재문서를 읽어 패턴을 보강한다 (onlyPlanReport=true면 일반기안문 계획·결과보고만 우선 대상)
-  async function learnPatterns({limit = 30, budgetMs = 100000, conc = 4, quiet = true, onlyPlanReport = false} = {}) {
+  async function learnPatterns({limit = 30, budgetMs = 100000, conc = 4, quiet = true, onlyPlanReport = false, includeEmptyBody = false, detail = false, onProgress = null} = {}) {
     syncPatternSession();
     const owner = currentKey, epoch = S.apEpoch, live = () => currentKey === owner && S.apEpoch === epoch && getUserKey() === owner;
-    const stopped = () => ({done: 0, errors: 1, errMsg: '계정 또는 세션이 변경되어 학습을 중단했습니다'});
+    const pack = (base, meta) => (detail ? {...base, ...meta} : base);
+    const stopped = () => pack({done: 0, errors: 1, errMsg: '계정 또는 세션이 변경되어 학습을 중단했습니다'}, {docNoFixed: 0, totalSubmitted: 0, storageFailed: false});
     if (!live() || owner === 'default') return stopped();
-    if (learning && learningOwner === owner && learningEpoch === epoch) return learning;
+    if (learning && learningOwner === owner && learningEpoch === epoch) {
+      if (typeof onProgress === 'function') learningListeners.add(onProgress);
+      let prev;
+      try { prev = await learning; } finally { if (typeof onProgress === 'function') learningListeners.delete(onProgress); }
+      if (!detail || !live()) return prev;
+      if (!includeEmptyBody) return {...prev, docNoFixed: prev.docNoFixed || 0, totalSubmitted: prev.totalSubmitted || 0, storageFailed: !!prev.storageFailed};
+      // 다른 호출이 먼저 실행 중이었으면 끝난 뒤 빈 본문 보강 패스를 한 번 이어 실행한다
+      return learnPatterns({limit, budgetMs, conc, quiet, onlyPlanReport, includeEmptyBody, detail, onProgress});
+    }
     learningOwner = owner; learningEpoch = epoch;
+    const notify = (p, extra) => { reportLearning(p); if (typeof onProgress === 'function') { try { onProgress(extra ? {...p, ...extra} : p); } catch {} } };
     const task = (async () => {
-      let done = 0;
+      let done = 0, docNoFixed = 0, totalSubmitted = 0, storageFailed = false;
       try {
-        reportLearning({phase: 'listing', done: 0, errors: 0, total: null});
+        notify({phase: 'listing', done: 0, errors: 0, total: null});
         const sub = await GW.submittedRange({days: 365, size: 1000}); // 400건이면 상반기 문서가 빠진다(1년 677건, 2026-12)
         if (!live()) return stopped();
-        const have = patLoad().docs;
-        const planReports = sub.docs.filter(d => /^일반기안문/.test(d.form || '') && /(계획|결과보고)/.test(d.title || ''));
+        const subDocs = Array.isArray(sub && sub.docs) ? sub.docs : [];
+        totalSubmitted = subDocs.length;
+        // 결재 완료로 문서번호가 새로 채번된 기존 학습 문서를 보정한다
+        const pat = patLoad(), have = pat.docs;
+        for (const d of subDocs) {
+          const nextNo = String((d && d.docNo) || '').trim();
+          const curNo = have[d.docId] ? String(have[d.docId].docNo || '').trim() : '';
+          if (nextNo && have[d.docId] && !curNo) {
+            have[d.docId] = {...have[d.docId], docNo: nextNo};
+            docNoFixed++;
+          }
+        }
+        if (docNoFixed) {
+          pat.at = Date.now();
+          if (!store.set(PAT_KEY, pat)) { S.storageError = true; storageFailed = true; docNoFixed = 0; }
+        }
+        const planReports = subDocs.filter(d => /^일반기안문/.test(d.form || '') && /(계획|결과\s*보고|중간\s*보고|완료\s*보고)/.test(d.title || ''));
         const subMap = {}; for (const d of planReports) subMap[d.docId] = {id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date, unlearned: true};
         if (typeof getPendingPlansList === 'function') getPendingPlansList.sub = subMap;
-        const base = onlyPlanReport ? [...planReports.filter(d => /결과보고/.test(d.title || '')), ...planReports.filter(d => !/결과보고/.test(d.title || ''))] : sub.docs.filter(d => !HR_FORMS.test(d.tiKeyCode));
-        const fresh = base.filter(d => !have[d.docId]);
+        const base = onlyPlanReport ? [...planReports.filter(d => /결과\s*보고/.test(d.title || '')), ...planReports.filter(d => !/결과\s*보고/.test(d.title || ''))] : subDocs.filter(d => !HR_FORMS.test(d.tiKeyCode));
+        const now = Date.now(), retryCut = now - 86400000;
+        const needRetryBody = d => includeEmptyBody && have[d.docId] && !have[d.docId].body && (!have[d.docId].bodyCheckedAt || have[d.docId].bodyCheckedAt < retryCut);
+        const fresh = base.filter(d => !have[d.docId] || needRetryBody(d));
         const todo = fresh.slice(0, limit).map(d => ({id: d.docId, ti: d.tiKeyCode, title: d.title, form: d.form, docNo: d.docNo, date: d.date}));
         const total = todo.length;
-        reportLearning({phase: 'reading', done: 0, errors: 0, total});
-        if (!todo.length) return {done: 0, errors: 0, left: 0};
+        notify({phase: 'reading', done: 0, errors: 0, total}, {docNoFixed});
+        if (!todo.length) return pack({done: 0, errors: 0, left: 0}, {docNoFixed, totalSubmitted, storageFailed});
         if (!quiet) toast(`내 기안 패턴을 학습하는 중입니다 (${todo.length}건)…`);
         const t0 = Date.now(); let errors = 0;
-        const worker = async () => { while (live() && todo.length && Date.now() - t0 < budgetMs) { const r = await readDocPattern(todo.shift()); if (!live()) return; if (!r.err) { patSaveDoc(r); done++; } else errors++; reportLearning({phase: 'reading', done, errors, total}); } };
+        const worker = async () => { while (live() && todo.length && Date.now() - t0 < budgetMs) { const r = await readDocPattern(todo.shift()); if (!live()) return; if (!r.err) { if (!r.body) r.bodyCheckedAt = Date.now(); patSaveDoc(r); done++; } else errors++; notify({phase: 'reading', done, errors, total}, {docNoFixed}); } };
         await Promise.all(Array.from({length: conc}, worker));
         if (!live()) return stopped();
-        return {done, errors, left: fresh.length - done - errors};
-      } catch (e) { if (!live()) return stopped(); logError('learnPatterns', e.message); return {done, errors: 1, errMsg: e.message}; }
+        return pack({done, errors, left: fresh.length - done - errors}, {docNoFixed, totalSubmitted, storageFailed});
+      } catch (e) { if (!live()) return stopped(); logError('learnPatterns', e.message); return pack({done, errors: 1, errMsg: e.message}, {docNoFixed, totalSubmitted, storageFailed}); }
     })();
     learning = task; task.finally(() => { if (learning === task) { learning = null; learningOwner = null; learningEpoch = null; } });
     return task;

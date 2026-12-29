@@ -3,6 +3,7 @@
 import {kstNow, dayNumber, fmtYmd, cleanTitle, fmtDays, approvalStatus, reportKind, REPORT_DOC_KINDS, reportDocKind, reportByProject, weeklyReport, weeklyDraftPeriod, STATE_LABEL, isPersonalDoc, stripPersonalDate} from './briefing.mjs';
 import {budgetRate, budgetRateText} from './budget-model.mjs';
 import {deptGraph, deptPrivate, deptKind, DEPT_KIND} from './route-model.mjs';
+import {tdPlanEnd, tdReportFits} from './todo-plan.mjs';
 
 const rpPad = n => String(n).padStart(2, '0');
 const rpIso = ms => new Date(ms).toISOString().slice(0, 10);
@@ -566,4 +567,266 @@ export function reportNativeBriefing(a = {}, {mine = [], budgetRows = [], today 
     inProgressSubmitted: s.inProgressSubmitted ?? 0,
     rejectedSubmitted: s.rejectedSubmitted ?? 0,
   };
+}
+
+// ---------- 계획서 대비 결과보고 점검 모델 (v1.273) ----------
+const RP_AUDIT_INTERIM = /중간|상반기|하반기|분기|반기/;
+const RP_AUDIT_CHANGE = /변경\s*(\(\d+차\))?\s*계획|계획\s*\((?:\d+차\s*)?변경(?:안)?\)|계획(?:\(안\))?\s*변경/;
+const RP_AUDIT_NON_PLAN = /추진\s*실적|시행계획\s*수립|제작비\s*지급|운영계획서\s*제작$|양식\s*표준화|자료\s*제출|계획서?\s*제출$/;
+const RP_AUDIT_GENERIC = new Set(['운영', '계획', '운영계획', '결과보고', '결과', '보고', '연간', '상반기', '하반기', '분기', '중간', '추진', '현황', '사업', '참가', '참가계획', '재단', '지역', '청소년', '청년', '여성', '교육', '활동', '위원회', '역량강화', '운영비', '지급', '변경', '수정', '제출', '요청', '안내', '시행', '알림']);
+const RP_AUDIT_ORDER = {'미상신(종료)': 0, '진행 중': 1, '확인 필요': 2, '결과보고 완료': 3};
+const rpAuditTokens = t => String(t || '').replace(/\d{4}\s*[년.]?/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).map(s => s.toLowerCase()).filter(s => s.length >= 2 && !RP_AUDIT_GENERIC.has(s));
+const rpAuditPeriodLine = body => {
+  for (const raw of String(body || '').split(/\r?\n/)) {
+    const m = raw.match(/^\s*(?:[가-하]|\d{1,2})[.)]\s*(?:운영|참가|행사|교육|회의|추진|조사)?\s*(?:일\s*시|일\s*정|기\s*간|날\s*짜)\s*[:：]\s*(.+)$/);
+    if (m) return m[1].replace(/\s+/g, ' ').trim().slice(0, 80);
+  }
+  return '';
+};
+const rpAuditEnd = (body = '', dateIso = '', title = '') => {
+  const e = tdPlanEnd(body, dateIso);
+  if (e) return e;
+  const line = rpAuditPeriodLine(body);
+  if (line) {
+    const fb = rpDash(dateIso);
+    let y = Number((fb || '').slice(0, 4)) || 0, lastM = 0;
+    const found = [];
+    for (const t of line.matchAll(/(?:(\d{4})\s*\.\s*)?(\d{1,2})\s*\.\s*(\d{1,2})\s*\./g)) {
+      if (t[1]) y = Number(t[1]);
+      const mo = Number(t[2]), d = Number(t[3]);
+      if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+      if (!t[1] && lastM && mo < lastM) y += 1;
+      lastM = mo;
+      const iso = `${y}-${rpPad(mo)}-${rpPad(d)}`;
+      if (new Date(iso).toISOString().startsWith(iso)) found.push(iso);
+    }
+    if (found.length) return found.sort().at(-1);
+  }
+  const src = `${line} ${title}`;
+  const isAnnual = /(20\d{2})\s*[년.]\s*(?:1\s*\.\s*~\s*12|연간|연중)/.test(src) || /(연중|연간\s*운영)/.test(src);
+  if (!isAnnual) return '';
+  const ym = line.match(/(20\d{2})/) || String(title || '').match(/(20\d{2})\s*[년.]/) || String(dateIso || '').match(/^(20\d{2})/);
+  return ym ? `${ym[1]}-12-31` : '';
+};
+const rpIsAnnualPlan = (plan = {}) => /연간|연중/.test(String(plan.title || '')) || /연중|1\s*\.\s*~\s*12\s*\./.test(rpAuditPeriodLine(plan.body || ''));
+const rpIsSubProjectReport = (plan = {}, report = {}) => {
+  if (!rpIsAnnualPlan(plan)) return false;
+  const pt = rpAuditTokens(plan.title), rt = rpAuditTokens(report.title);
+  if (pt.length < 1 || rt.length < 2) return false;
+  const pSet = new Set(pt), rSet = new Set(rt);
+  return !pt.some(k => rSet.has(k)) && pt.join('') !== rt.join('');
+};
+const rpAuditUrl = (origin, id) => origin && id ? `${String(origin).replace(/\/$/, '')}/#/popup?MicroModuleCode=ea&diKeyCode=${encodeURIComponent(id)}&callComp=UCAP001` : '';
+const rpDocNo = d => String((d && d.docNo) || '').trim();
+
+/**
+ * 내가 상신한 일반기안문(최근 N일)을 계획서·변경계획·결과보고·제외문서로 분류·대조한다.
+ * 연간 계획서를 참조하는 세부 사업 결과보고나 중간·분기 보고는 최종 완료로 치지 않고 참고·제외문서로 분리한다.
+ */
+export function reportPlanAudit({docs = [], today = '', origin = '', days = 365} = {}) {
+  const t0 = rpDash(today) || kstNow(new Date()).date;
+  const since = rpIso((dayNumber(t0) - Math.max(1, Number(days) || 365)) * 86400000);
+  // 동일 id 중복 제거(본문·기록물철이 있는 항목 우선)
+  const byId = new Map();
+  for (const d of docs || []) {
+    if (!d || !d.id || !/^일반기안문/.test(d.form || '')) continue;
+    const prev = byId.get(d.id);
+    if (!prev || (!prev.body && d.body) || (!prev.binder && d.binder)) byId.set(d.id, d);
+  }
+  const all = [...byId.values()].filter(d => !d.binder || !/(?:^|>\s*)접수문서/.test(d.binder));
+  const recent = all.filter(d => { const dt = rpDash(d.date); return !dt || dt >= since; });
+  const learnedCount = recent.filter(d => d.body || d.binder).length;
+  const plans = [], changes = [], reports = [], excluded = [];
+
+  for (const d of recent) {
+    const title = String(d.title || '').trim();
+    const isRpt = /결과\s*보고|중간\s*보고|완료\s*보고/.test(title);
+    const isChg = !isRpt && RP_AUDIT_CHANGE.test(title);
+    const isNonPlan = RP_AUDIT_NON_PLAN.test(title);
+    const isPlan = !isRpt && !isChg && !isNonPlan && /계획(\(안\))?$/.test(title);
+    if (isPlan) plans.push(d);
+    else if (isChg) changes.push(d);
+    else if (isRpt) reports.push(d);
+    else if (/계획|보고/.test(title) && isNonPlan) {
+      excluded.push({id: d.id, docNo: rpDocNo(d) || '(결재중)', date: rpDash(d.date), title, url: rpAuditUrl(origin, d.id), reason: '외부 제출·실적 또는 계획서 외 문서'});
+    }
+  }
+
+  // 변경·재기안 계획서를 원 계획서에 연결(제목 fallback은 연도·기안일 순서와 충분한 토큰 일치 검증)
+  const changeByPlan = new Map();
+  for (const ch of changes) {
+    const chTok = rpAuditTokens(ch.title);
+    const host = plans.find(p => tdReportFits(p, ch, 'ref', plans))
+      || plans.find(p => {
+        if (!tdReportFits(p, ch, 'name')) return false;
+        const a = rpAuditTokens(p.title);
+        return (a.length >= 2 && a.every(k => chTok.includes(k))) || (a.length === 1 && chTok.length === 1 && a[0] === chTok[0]);
+      });
+    if (host) {
+      const arr = changeByPlan.get(host.id) || [];
+      arr.push(ch);
+      changeByPlan.set(host.id, arr);
+    } else {
+      excluded.push({id: ch.id, docNo: rpDocNo(ch) || '(결재중)', date: rpDash(ch.date), title: String(ch.title || '').trim(), url: rpAuditUrl(origin, ch.id), reason: '변경 계획서(원 계획서 미연결)'});
+    }
+  }
+
+  // 결과보고 중 중간·분기·세부사업·출장(근무상황부) 분리
+  const finalReports = [];
+  const notesByPlan = new Map();
+  const addNote = (pid, msg) => { const arr = notesByPlan.get(pid) || []; arr.push(msg); notesByPlan.set(pid, arr); };
+  for (const r of reports) {
+    const title = String(r.title || '').trim(), rNo = rpDocNo(r) || '(결재중)', rDate = rpDash(r.date);
+    const matchedPlan = plans.find(p => tdReportFits(p, r, 'ref', plans) || (changeByPlan.get(p.id) || []).some(c => tdReportFits(c, r, 'ref', plans)));
+    if (RP_AUDIT_INTERIM.test(title) || /중간\s*보고/.test(title)) {
+      if (matchedPlan) addNote(matchedPlan.id, `중간·분기 보고(${rNo}, ${rDate.slice(5)})`);
+      excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: matchedPlan ? `중간·분기 보고(${rpDocNo(matchedPlan) || '계획서'} 참고)` : '중간·분기·반기 보고'});
+      continue;
+    }
+    if (/근무상황부/.test(r.binder || '') || /출장\s*(?:결과)?\s*보고/.test(title)) {
+      excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: '근무상황부·출장 결과보고'});
+      continue;
+    }
+    if (matchedPlan && rpIsSubProjectReport(matchedPlan, r)) {
+      addNote(matchedPlan.id, `세부 사업 결과보고(${rNo}, ${rDate.slice(5)})`);
+      excluded.push({id: r.id, docNo: rNo, date: rDate, title, url: rpAuditUrl(origin, r.id), reason: `연간 계획(${rpDocNo(matchedPlan) || '계획서'}) 세부 사업 결과보고`});
+      continue;
+    }
+    finalReports.push({doc: r, matchedPlan});
+  }
+
+  // 복수 최종 결과보고가 있을 때는 문서번호 채번 완료 → 최신 기안일 순으로 선택
+  finalReports.sort((a, b) => (!!rpDocNo(b.doc) - !!rpDocNo(a.doc)) || rpDash(b.doc.date).localeCompare(rpDash(a.doc.date)));
+
+  const usedFinal = new Set();
+  const rows = plans.map(p => {
+    const pTitle = String(p.title || '').trim(), pDate = rpDash(p.date), pNo = rpDocNo(p);
+    const chs = (changeByPlan.get(p.id) || []).slice().sort((a, b) => rpDash(b.date).localeCompare(rpDash(a.date)));
+    const hit = finalReports.find(x => x.matchedPlan && x.matchedPlan.id === p.id);
+    const rpt = hit ? hit.doc : null;
+    if (rpt) usedFinal.add(rpt.id);
+    const pTok = rpAuditTokens(pTitle).join(' ');
+    const sim = !rpt && pTok ? finalReports.find(x => !x.matchedPlan && rpAuditTokens(x.doc.title).join(' ') === pTok && tdReportFits(p, x.doc, 'name')) : null;
+    const chEnd = chs.map(c => rpAuditEnd(c.body, rpDash(c.date), c.title)).find(Boolean) || '';
+    const chPeriod = chs.map(c => rpAuditPeriodLine(c.body)).find(Boolean) || '';
+    const end = chEnd || rpAuditEnd(p.body, pDate, pTitle);
+    const period = chPeriod || rpAuditPeriodLine(p.body);
+    const kind = /참가\s*계획|교육|아카데미|연수|포럼|캠프|워크숍/.test(pTitle) && /참가/.test(pTitle) ? '교육참가' : '사업운영';
+    const rDate = rpt ? rpDash(rpt.date) : '', rNo = rpt ? (rpDocNo(rpt) || '(결재중)') : '';
+    const overdueDays = !rpt && end ? dayNumber(t0) - dayNumber(end) : null;
+    const leadDays = rpt && end && rDate ? dayNumber(rDate) - dayNumber(end) : null;
+    const status = rpt ? '결과보고 완료' : !end ? '확인 필요' : end < t0 ? '미상신(종료)' : '진행 중';
+    const notes = [...(notesByPlan.get(p.id) || [])];
+    if (rpt && !rpDocNo(rpt)) notes.push('결재중(문서번호 미채번)');
+    if (sim) notes.push(`유사 결과보고 확인 필요(${rpDocNo(sim.doc) || '결재중'})`);
+    if (!p.body) notes.push('본문 미확인');
+    return {
+      id: p.id, status, kind, title: pTitle, docNo: pNo || '(결재중)', date: pDate, url: rpAuditUrl(origin, p.id),
+      changes: chs.slice().reverse().map(c => `${rpDocNo(c) || '(결재중)'} (${rpDash(c.date)}) ${String(c.title || '').trim()}`),
+      end, period, overdueDays,
+      reportId: rpt ? rpt.id : '', reportTitle: rpt ? String(rpt.title || '').trim() : '', reportDocNo: rNo, reportDate: rDate,
+      reportUrl: rpt ? rpAuditUrl(origin, rpt.id) : '', leadDays,
+      note: notes.join(' · '), similarReport: !!sim,
+    };
+  });
+
+  // 원 계획서가 최근 범위에 없는 전년도 결과보고 등은 제외문서로 기록
+  for (const {doc: r, matchedPlan} of finalReports) {
+    if (matchedPlan || usedFinal.has(r.id)) continue;
+    excluded.push({id: r.id, docNo: rpDocNo(r) || '(결재중)', date: rpDash(r.date), title: String(r.title || '').trim(), url: rpAuditUrl(origin, r.id), reason: '대응 계획서 미확인(이전 기간 계획 등)'});
+  }
+
+  rows.sort((a, b) => (RP_AUDIT_ORDER[a.status] ?? 9) - (RP_AUDIT_ORDER[b.status] ?? 9) || (a.end || '9999-12-31').localeCompare(b.end || '9999-12-31') || a.date.localeCompare(b.date));
+  excluded.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+  const cnt = st => rows.filter(x => x.status === st).length;
+  return {
+    today: t0, since, learnedCount, totalDocs: recent.length,
+    counts: {overdue: cnt('미상신(종료)'), ongoing: cnt('진행 중'), check: cnt('확인 필요'), done: cnt('결과보고 완료'), total: rows.length},
+    rows, excluded,
+  };
+}
+
+/** 계획서 대비 결과보고 점검 3시트(요약·점검표·제외문서) 엑셀 구조 생성(링크 포함). */
+export function reportPlanAuditXlsxSheets(audit = {}, {totalSubmitted = 0} = {}) {
+  const t0 = audit.today || kstNow(new Date()).date;
+  const c = audit.counts || {overdue: 0, ongoing: 0, check: 0, done: 0, total: 0};
+  const rows = Array.isArray(audit.rows) ? audit.rows : [];
+  const excluded = Array.isArray(audit.excluded) ? audit.excluded : [];
+  const overdue = rows.filter(r => r.status === '미상신(종료)');
+  const capped = totalSubmitted >= 1000 ? ' (상신문서 1,000건 상한 도달 · 일부 누락 가능)' : '';
+  const scopeNote = `대상: 전자결재 > 상신문서(본인 기안), ${audit.since || ''} ~ ${t0}${totalSubmitted ? `, 상신문서 ${totalSubmitted}건${capped}` : ''} · 읽은 문서 ${audit.learnedCount || 0}건 · 계획서 ${c.total}건`;
+
+  // 1) 요약 시트
+  const sumRows = [
+    ['미상신(종료)', c.overdue, '사업·교육 기간이 끝났는데 결과보고 상신 기록이 없음'],
+    ['진행 중', c.ongoing, '아직 기간 중이라 결과보고 시기가 아님 (종료 후 상신 필요)'],
+    ['확인 필요', c.check, '일정 미확인 또는 결과보고 대상 여부 판단 필요'],
+    ['결과보고 완료', c.done, '결과보고의 관련 문서번호로 계획서와 매칭됨'],
+    ['합계', c.total, ''],
+  ];
+  const sumLinks = [];
+  if (overdue.length) {
+    sumRows.push(['', '', ''], ['[조치 필요] 미상신(종료) 목록', `${overdue.length}건`, '제목 클릭 시 그룹웨어 문서 열기']);
+    overdue.forEach((r, i) => {
+      const idx = sumRows.length;
+      sumRows.push([`${i + 1}. ${r.title}`, `${r.docNo} (${r.end})`, `${r.overdueDays}일 경과${r.note ? ' · ' + r.note : ''}`]);
+      if (r.url) sumLinks.push({row: idx, col: 0, url: r.url});
+    });
+  }
+  const summarySheet = {
+    name: '요약',
+    title: `${t0.slice(0, 4)}년 계획서 대비 결과보고 상신 점검`,
+    sub: [scopeNote, `점검 기준일: ${t0} · 동료·공동운영 기관이 상신한 결과보고는 포함되지 않습니다.`],
+    head: ['구분 · 항목', '건수 · 문서', '설명 · 경과'],
+    rows: sumRows,
+    widths: [46, 22, 52],
+    center: [1],
+    bold: [4, ...(overdue.length ? [6] : [])],
+    links: sumLinks,
+  };
+
+  // 2) 점검표 시트
+  const planLinks = [];
+  const planRows = rows.map((r, i) => {
+    if (r.url) planLinks.push({row: i, col: 3, url: r.url});
+    if (r.reportUrl) planLinks.push({row: i, col: 9, url: r.reportUrl});
+    const elapsed = r.overdueDays == null ? '' : r.overdueDays > 0 ? `${r.overdueDays}일 경과` : r.overdueDays === 0 ? '종료 당일' : `종료 ${Math.abs(r.overdueDays)}일 전`;
+    const lead = r.leadDays == null ? '' : `${r.leadDays}일`;
+    return [
+      i + 1, r.status, r.kind, r.title, r.docNo, r.date, r.changes.join('\n'),
+      r.end || '', r.period || '', r.reportTitle, r.reportDocNo, r.reportDate,
+      elapsed || lead, r.note,
+    ];
+  });
+  const planSheet = {
+    name: '점검표',
+    title: `${t0.slice(0, 4)}년 계획서 대비 결과보고 점검표`,
+    sub: [`점검 기준일: ${t0} · 총 ${rows.length}건 (미상신 ${c.overdue} · 진행 중 ${c.ongoing} · 확인 필요 ${c.check} · 완료 ${c.done})`],
+    head: ['No', '점검결과', '구분', '계획 제목', '계획 문서번호', '계획 기안일', '변경·재기안 문서', '종료일', '일정(계획서 원문)', '결과보고 제목', '결과보고 문서번호', '결과보고 기안일', '경과·소요', '비고·확인사항'],
+    rows: planRows,
+    widths: [6, 14, 10, 38, 16, 12, 26, 12, 26, 38, 16, 12, 13, 32],
+    center: [0, 1, 2, 5, 7, 11, 12],
+    landscape: true,
+    links: planLinks,
+  };
+
+  // 3) 제외문서 시트
+  const exLinks = [];
+  const exRows = excluded.map((e, i) => {
+    if (e.url) exLinks.push({row: i, col: 2, url: e.url});
+    return [e.docNo, e.date, e.title, e.reason];
+  });
+  const exSheet = {
+    name: '제외문서',
+    title: `${t0.slice(0, 4)}년 결과보고 점검 제외문서`,
+    sub: [`총 ${excluded.length}건 · 중간·분기·세부 사업 보고, 출장 보고, 외부 실적 제출 등`],
+    head: ['문서번호', '기안일', '제목', '제외 사유'],
+    rows: exRows.length ? exRows : [['-', '', '해당 없음', '']],
+    widths: [16, 12, 46, 36],
+    center: [0, 1],
+    links: exLinks,
+  };
+
+  return [summarySheet, planSheet, exSheet];
 }

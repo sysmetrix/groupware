@@ -212,6 +212,8 @@
   HOME_ACTS.rpBriefItem = el => { const k = String(el.dataset.k || ''); if (k && typeof selectAction === 'function') selectAction(k, {openDocument: true}); };
   HOME_ACTS.homeBriefOpen = () => { openHomeBriefModal(); };
   HOME_ACTS.rpGoBrief = () => { closeOverlay(); go('briefing'); };
+  HOME_ACTS.rpAuditRefresh = () => { reportAuditRefresh(); };
+  HOME_ACTS.rpAuditXlsx = () => { reportAuditExportXlsx(); };
 
   // 뒤로·앞으로 자리 등록(NAV_AT)
   if (typeof NAV_AT === 'object') {
