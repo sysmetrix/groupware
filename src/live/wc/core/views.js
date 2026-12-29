@@ -399,7 +399,12 @@
     const NAV_GROUPS = [['', ['home', 'monitor']], ['핵심', ['today', 'calendar', 'attendance', 'budget']], ['문서·소통', ['approval', 'policy']]];
     const grouped = new Set(NAV_GROUPS.flatMap(g => g[1]));
     const curMode = ['open', 'mini', 'hide'].includes(S.settings.navMode) ? S.settings.navMode : (S.settings.navMini ? 'mini' : 'open');
-    const navModes = `<div class="nav-modes" role="group" aria-label="사이드바 보기 방식">${[['open', '펴기'], ['mini', '작게'], ['hide', '위로']].map(([k, lb]) => `<button type="button" data-act="navMini" data-v="${k}" class="${curMode === k ? 'on' : ''}" aria-pressed="${curMode === k}">${lb}</button>`).join('')}</div>`;
+    const NAV_MODE_IC = {
+      open: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M7 2.5v11"/><rect x="2.8" y="3.3" width="3.8" height="9.4" rx="1" fill="currentColor" fill-opacity=".35" stroke="none"/></svg>',
+      mini: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M5 2.5v11"/></svg>',
+      hide: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M5 10.5l3-3 3 3"/></svg>',
+    };
+    const navModes = `<div class="nav-modes" role="group" aria-label="사이드바 보기 방식">${[['open', '고정 펴기'], ['mini', '작게 접기'], ['hide', '위로 접기(호버)']].map(([k, lb]) => `<button type="button" data-act="navMini" data-v="${k}" class="${curMode === k ? 'on' : ''}" aria-pressed="${curMode === k}" aria-label="${lb}" data-tip="${lb}">${NAV_MODE_IC[k]}</button>`).join('')}</div>`;
     const navGroups = navModes + NAV_GROUPS.map(([label, ids], gi) => {
       const vs = topViews.filter(v => ids.includes(v.id) || (gi === NAV_GROUPS.length - 1 && !grouped.has(v.id)));
       return vs.length ? `<div class="nav-g" role="group"${label ? ` aria-label="${label}"` : ''}>${label ? `<div class="nav-label">${label}</div>` : ''}${vs.map(item).join('')}</div>` : '';

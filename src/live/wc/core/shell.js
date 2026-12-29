@@ -497,7 +497,7 @@
     if (isHide && !wasHide) { wcEl.classList.remove('nav-peek'); wcEl.dataset.navMute = '1'; }
     else if (!isHide) { wcEl.classList.remove('nav-peek'); delete wcEl.dataset.navMute; }
     { const dn = S.settings.density === 'compact' ? 'c' : ''; if (wcEl.dataset.dn !== dn) wcEl.dataset.dn = dn; }
-    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'data-tip', navMode === 'open' ? '왼쪽 메뉴 작게 접기 (펴기 → 작게 → 위로) · [' : navMode === 'mini' ? '왼쪽 메뉴 위로 접기 (호버 펼침) · [' : '왼쪽 메뉴 고정으로 펴기 · ['); attrSet(nt, 'aria-expanded', String(navMode === 'open' && window.innerWidth > 900)); } } // 900px 이하는 늘 아이콘 막대다
+    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'data-tip', navMode === 'open' ? '왼쪽 메뉴 작게 접기 ([ 키: 작게↔위로)' : navMode === 'mini' ? '왼쪽 메뉴 위로 접기 ([ 키: 작게↔위로)' : '왼쪽 메뉴 고정으로 펴기 ([ 키: 작게↔위로)'); attrSet(nt, 'aria-expanded', String(navMode === 'open' && window.innerWidth > 900)); } } // 900px 이하는 늘 아이콘 막대다
     for (const b of wcEl.querySelectorAll('#nav .nav-modes button[data-v]')) { const on = b.dataset.v === navMode; b.classList.toggle('on', on); attrSet(b, 'aria-pressed', String(on)); }
     if (typeof srchPlace === 'function') srchPlace();
     { const gs = wcEl.querySelector('#gsearch'); if (gs) attrSet(gs, 'placeholder', window.innerWidth <= 640 ? '검색' : '메일·문서·할 일·사람 검색 또는 명령'); } // 휴대폰 폭에서는 안내가 잘려 짧게

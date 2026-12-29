@@ -213,7 +213,7 @@
     if (c === 'Slash') { e.preventDefault(); const ci = S.view === 'home' && $('#chInput'); (ci || $('#gsearch')).focus(); return; }
     if (c === 'KeyH') { goHome(); return; }
     if (c === 'KeyR') { refresh(); return; }
-    if (c === 'BracketLeft' && window.innerWidth > 900) { HOME_ACTS.navMini(); return; }
+    if (c === 'BracketLeft' && window.innerWidth > 900) { HOME_ACTS.navMini(null, 'key'); return; }
     if (c === 'KeyF') { startFocus(); return; }
     if (/^Digit[1-9]$/.test(c)) { const v = VIEWS[Number(c.slice(5)) - 1]; if (v) go(v.id); return; }
     if (S.focus) { if (c === 'KeyN') focusNext(true); else if (c === 'KeyB') focusPrev(); return; }
