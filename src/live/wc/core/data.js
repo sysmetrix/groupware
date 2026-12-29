@@ -10,6 +10,8 @@
     ingest(raw, {silent, shared, deferBudgetInvalidation: deferRender || (!!S.open && S.view === 'budget' && S.budget?.mode === 'detail')}); S.error = '';
     if (deferRender) { S.pendingRefresh = true; renderHead(); renderBand(); renderNav(); } else { render(); renderHead(); }
   }
+  // 새 탭은 대개 1~2초 안에 준비되므로 처음 4초는 0.5초마다 본다(전에는 처음부터 2.5초를 쉬어 첫 자료가 그만큼 늦었다). 이 확인은 서버에 요청을 보내지 않는다.
+  const notReadyWait = n => (n <= 8 ? 500 : Math.min(2500 * (n - 8), 8000));
   async function refresh({silent = false, announce = false} = {}) {
     if (S.loading) { if (announce) toast('이미 읽는 중입니다…'); return; }
     S.loading = true; S.error = ''; refreshQuiet = !!silent;
@@ -47,12 +49,12 @@
       const live = getUserKey();
       if (live !== refreshOwner || (S.userKey && live !== S.userKey)) { discardOldAccount(); discarded = true; }
       // 그룹웨어 화면이 아직 다 뜨지 않았거나(APP_NOT_LOADED) 로그인 정보를 아직 적지 않았을 때(NOT_LOGGED_IN, 새 탭 직후)는
-      // 오류로 남기지 않고 잠시 뒤 조용히 다시 읽는다(최대 12번, 약 1분 반; 로그인 직후 화면이 늦게 뜨는 PC가 있다). 처음에 로그인 정보가 없었으면('default') 그 사이 생긴 사용자로 다시 읽는다.
+      // 오류로 남기지 않고 잠시 뒤 조용히 다시 읽는다(최대 20번, 약 1분 반; 로그인 직후 화면이 늦게 뜨는 PC가 있다). 처음에 로그인 정보가 없었으면('default') 그 사이 생긴 사용자로 다시 읽는다.
       const waiting = !!(e && (e.code === 'APP_NOT_LOADED' || e.code === 'NOT_LOGGED_IN'));
-      if (waiting && (S.notLoadedTries || 0) < 12) {
+      if (waiting && (S.notLoadedTries || 0) < 20) {
         S.notLoadedTries = (S.notLoadedTries || 0) + 1;
         S.error = '그룹웨어 화면이 열리기를 기다리는 중입니다. 잠시 뒤 다시 조회합니다.';
-        setTimeout(() => { const k = getUserKey(); if (k === refreshOwner || refreshOwner === 'default') refresh({silent: true}); }, Math.min(2500 * S.notLoadedTries, 8000));
+        setTimeout(() => { const k = getUserKey(); if (k === refreshOwner || refreshOwner === 'default') refresh({silent: true}); }, notReadyWait(S.notLoadedTries));
       } else if (!(waiting && S.notLoadedLogged)) {
         // 로그인이 풀려 화면이 안 뜨는 동안 자동 새로고침마다 같은 오류가 쌓이지 않게, 다시 읽기에 성공할 때까지 한 번만 남긴다.
         if (waiting) S.notLoadedLogged = true;

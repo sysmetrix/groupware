@@ -67,7 +67,10 @@ test('자료 읽기가 성공하면 개인 할 일도 읽는다(저장해 둔 �
   const data = await read('src/live/wc/core/data.js');
   const handlers = await read('src/live/wc/todo/todo-handlers.js');
   assert.match(data, /if \(!discarded && typeof todoAfterRefresh === 'function'\) todoAfterRefresh\(\);/);
-  assert.match(data, /\(S\.notLoadedTries \|\| 0\) < 12/);
+  assert.match(data, /\(S\.notLoadedTries \|\| 0\) < 20/);
+  const wait = vm.runInNewContext(data.match(/const notReadyWait = [^\n]*\n/)[0] + 'notReadyWait'), all = Array.from({length: 20}, (_, i) => wait(i + 1));
+  assert.deepEqual(all.slice(0, 10), [...Array(8).fill(500), 2500, 5000]); const sum = all.reduce((a, b) => a + b);
+  assert.ok(sum >= 87000 && sum < 100000, '로그인 직후 늦게 뜨는 PC를 위해 전체로는 전처럼 약 1분 반을 기다린다');
   const fn = handlers.match(/function todoAfterRefresh\(\) \{[^\n]*\}/)[0];
   const calls = [];
   const run = (TD, ok = true) => { calls.length = 0; vm.runInNewContext(fn + '; todoAfterRefresh();', {TD, todoGwOk: () => ok, todoLoad: o => { calls.push(o); return Promise.resolve(); }}); return calls.length; };
