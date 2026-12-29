@@ -41,7 +41,7 @@ test('업데이트 내역에서 옛 버전 재매김 안내 문구를 완전히 
     {v: '1.276.0', date: '2026-12-29', old: '', title: '업데이트 내역 확장 버전 안내', items: ['첫 번째 항목|두 번째 항목']},
     {v: '1.275.0', date: '2026-12-29', old: '', title: '이전 상세 버전', items: ['세부 내용']},
     {v: '1.270.0', date: '2026-12-28', old: '', title: '제목만 있는 이전 버전', items: []},
-  ], {extVer: '1.275.0'});
+  ], {extVer: '1.279.0'});
 
   assert.doesNotMatch(html, /0\.1\.0부터 다시 매겼습니다/);
   assert.doesNotMatch(html, /옛 표기/);
@@ -56,8 +56,8 @@ test('업데이트 내역에서 옛 버전 재매김 안내 문구를 완전히 
   // 다운로드 버튼: 전체판 허용 시 배포판·전체판 모두 제공, 직원용 배포판(aiAllowed=false)에서는 배포판만 제공
   assert.match(html, /gw-bisu-extension-lite\.zip[^>]*>배포판 내려받기<\/a>/);
   assert.match(html, /gw-bisu-extension\.zip[^>]*>전체판 내려받기<\/a>/);
-  assert.match(html, /확장 v1\.275\.0/, '설치된 확장 버전을 헤더 메타에 함께 표시한다');
-  assert.doesNotMatch(html, /확장 교체 권장/, '기준 버전(1.270.3) 이상이면 교체 권장을 띄우지 않는다');
+  assert.match(html, /확장 v1\.279\.0/, '설치된 확장 버전을 헤더 메타에 함께 표시한다');
+  assert.doesNotMatch(html, /확장 교체 권장/, '기준 버전(1.279.0) 이상이면 교체 권장을 띄우지 않는다');
 
   const liteHtml = renderChangelog([{v: '1.276.0', date: '2026-12-29', old: '', title: 't', items: ['a']}], {aiAllowed: false, extVer: '1.221.0'});
   assert.match(liteHtml, /gw-bisu-extension-lite\.zip[^>]*>배포판 내려받기<\/a>/);

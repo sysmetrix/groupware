@@ -67,6 +67,6 @@ test('공모사업: 주제 낱말이 든 것이 없으면 그렇다고 먼저 �
   const env = {R, S: {policy: p, view: ''}, HOME_ACTS: {}, store: {get: () => null, set: () => true}, today: () => '2026-12-22', root: {}, $: () => null, window: {}, esc, ic: () => '', renderMain: () => {}, polFilterRows: r => r, polFiltered: () => false, polNoMatch: () => '', polNewBadge: () => '', polPin: () => ''};
   const api = new Function('env', `with (env) { ${code}\n return {polFeedList}; }`)(env), draw = names => { p.cache.grantall = {at: Date.now(), rows: names.map((name, i) => ({id: 'g' + i, name, org: '예시원', from: '20261201', due: '20261230', url: ''}))}; return api.polFeedList('grant', R.policyTopic('youth')); };
   const none = draw(['예시 유통 공모']), some = draw(['예시 유통 공모', '청소년 예시 공모']);
-  assert.match(none, /이름에 '청소년'이\(가\) 든 공모는 지금 없습니다\.<\/b> 접수 중인 다른 공모를 보여 드립니다/); assert.match(none, /예시 유통 공모/);
-  assert.doesNotMatch(some, /지금 없습니다/);
+  assert.match(none, /'청소년'에 해당하는 공모가 지금 없습니다/); assert.doesNotMatch(none, /예시 유통 공모/, '무관한 공모로 빈자리를 채우지 않는다');
+  assert.doesNotMatch(some, /지금 없습니다/); assert.match(some, /청소년 예시 공모/);
 });

@@ -132,6 +132,7 @@
     "policy/public-management.js",
     "policy/modes.js",
     "policy/board.js",
+    "policy/local-stat.js",
     "policy/dash.js",
     "policy/insight.js",
     "policy/pop.js",

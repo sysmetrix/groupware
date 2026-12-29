@@ -35,7 +35,7 @@
   }
   function polConnButton() {
     const k = polKeys(), st = k.dataGo && k.assembly ? 'ok' : k.dataGo ? 'part' : 'off';
-    return `<button class="btn sm pol-connbtn" data-act="polConnOpen" data-st="${st}" aria-haspopup="dialog" title="${esc(policyConnSummary())}"><span class="pol-dot" aria-hidden="true"></span>데이터 연결<span class="muted">${(k.dataGo ? 1 : 0) + (k.assembly ? 1 : 0) + (k.youth ? 1 : 0)}/3</span></button>`;
+    return `<button class="btn sm pol-connbtn" data-act="polConnOpen" data-st="${st}" aria-haspopup="dialog" title="${esc(policyConnSummary())}"><span class="pol-dot" aria-hidden="true"></span>데이터 연결<span class="muted">인증키 ${(k.dataGo ? 1 : 0) + (k.assembly ? 1 : 0) + (k.youth ? 1 : 0)}/3</span></button>`;
   }
   function polSourceHtml(src) {
     const k = polKeys(), c = polConn(), key = k[src.id], editing = c.edit === src.id, busy = c.busy === src.id, msg = c.msg[src.id] || '';

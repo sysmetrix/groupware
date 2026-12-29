@@ -37,4 +37,4 @@
 
 ## 한계
 - 정책 CSS도 본 번들(`wc.css`)에 있다(CSS는 압축 묶음 한 덩어리라 나누지 않았다).
-- 묶음 상한 `MAX_POLICY_CHUNK_BYTES`(460KB, v1.267 약 409KB)는 본 번들 상한과 따로 지킨다.
+- 묶음 상한 `MAX_POLICY_CHUNK_BYTES`(480KB, v1.279 약 468KB)는 본 번들 상한과 따로 지킨다.

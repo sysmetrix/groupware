@@ -14,7 +14,7 @@ function screen(names, {t8 = '2026-12-26', cache = {}, over = '', more = {}} = {
 
 test('공모는 사업 연도 앞뒤 한 해까지 묻고, 옛 저장본은 다시 받는다', () => {
   const job = screen('polSrcJobs', {t8: '2027-01-01'}).polSrcJobs(R.policyTopic('youth')).find(x => x[0] === 'grantall');
-  assert.deepEqual([job[1], job[3].map(x => x.year)], ['g2|2027', [2026, 2027, 2028]]);
+  assert.deepEqual([job[1], job[3].map(x => x.year)], ['g3|2027', [2026, 2027, 2028]]);
 });
 
 test('신청 마감: 해를 넘기는 기간은 다음 해, 시작일만 있으면 마감이 아니다', () => {
@@ -124,24 +124,24 @@ test('경영 비교: 비슷할 때의 조사가 맞는다', () => {
 });
 
 const nt = (id, due) => ({id, name: '예시 예고 ' + id, date: due, due, url: ''}), gr = (id, due, o = {}) => ({id, name: '청소년 예시 공모 ' + id, date: '20261215', from: '20261215', due, tag: '주제', sub: '접수 ~' + due, url: '', ...o});
-const ALL = {t8: T, prevVisit: '20261224', notices: [], mnotices: [], council: [], grants: [], noticePrev: [], bills: [], petitions: [], reports: [], gov: [], laws: [], ordins: [], rules: [], expcs: []};
+const ALL = {t8: T, prevVisit: '20261224', notices: [], mnotices: [], council: [], city: [], grants: [], noticePrev: [], bills: [], petitions: [], reports: [], gov: [], laws: [], ordins: [], rules: [], expcs: []};
 const lead = o => { const f = R.policyFieldFeed({...ALL, ...o}); return [R.policyFieldLead(f).text, f]; };
 
 test('오늘 챙길 것: 7일 안에 끝나는 주제 공모를 마감 순으로 함께 넣고 사실대로 센다', () => {
   const [text, f] = lead({notices: [nt('a', '20261228'), nt('b', '20270101')], noticePrev: ['a', 'b'], grants: [gr('1', '20261227'), gr('2', '20261228'), gr('3', '20270103'), gr('4', '20261227', {tag: ''}), gr('5', ''), gr('6', '20261225')]});
-  assert.equal(text, '내일 마감되는 공모 1건이 있고, 새 자료는 없습니다');
+  assert.equal(text, '7일 안에 마감되는 입법예고 2건, 공모 2건(가장 빠른 것은 내일)이 있고, 새 자료는 없습니다');
   assert.deepEqual(f.items.map(x => [x.when, x.kind, x.hot]), [['D-1', '공모사업', true], ['D-2', '국회 입법예고', true], ['D-2', '공모사업', true], ['D-6', '국회 입법예고', false]]);
   assert.deepEqual([f.due, f.nearN, f.dueSay, f.more], [4, 1, '입법예고 2건, 공모 2건', []]);
   assert.deepEqual([f.items[0].date, f.items[0].sub], ['20261215', '접수 ~20261227']); // 근거에 담을 날짜는 마감일이 아니다
-  assert.equal(lead({notices: [nt('a', '20261228')], noticePrev: ['a'], grants: [gr('2', '20261228')], rules: [{name: '예시 고시', date: '20261225', url: ''}]})[0], '2일 뒤 마감되는 입법예고 1건, 공모 1건, 새 자료 1건이 있습니다');
+  assert.equal(lead({notices: [nt('a', '20261228')], noticePrev: ['a'], grants: [gr('2', '20261228')], rules: [{name: '예시 고시', date: '20261225', url: ''}]})[0], '7일 안에 마감되는 입법예고 1건, 공모 1건(가장 빠른 것은 2일 뒤), 새 자료 1건이 있습니다');
   // 새로 나온 공모가 마감 줄에 있으면 새 자료에서 뺀다
   const [t2, g] = lead({grants: [gr('n', '20261230', {from: '20261225', date: '20261225'})]});
-  assert.deepEqual([t2, g.items.length, g.news], ['4일 뒤 마감되는 공모 1건이 있고, 그 밖의 새 자료는 없습니다', 1, 0]);
+  assert.deepEqual([t2, g.items.length, g.news], ['7일 안에 마감되는 공모 1건(가장 빠른 것은 4일 뒤)이 있고, 그 밖의 새 자료는 없습니다', 1, 0]);
 });
 
 test('오늘 챙길 것: 입법예고를 못 받아도 가까운 공모는 말하고, 다 싣지 못하면 공모 전체 단추를 둔다', () => {
   const f = R.policyFieldFeed({t8: T, prevVisit: '20261224', grants: [gr('1', '20261226')]}), l = R.policyFieldLead(f, '조회 못 함', {m: '조회 못 함'});
-  assert.equal(l.text, '오늘 마감되는 공모 1건이 있습니다'); assert.match(l.notes.join(' '), /국회 입법예고는 조회하지 못해 세지 않았습니다/);
+  assert.equal(l.text, '7일 안에 마감되는 공모 1건(가장 빠른 것은 오늘)이 있습니다'); assert.match(l.notes.join(' '), /국회 입법예고는 조회하지 못해 세지 않았습니다/);
   assert.equal(R.policyFieldFeed({t8: T, grants: [gr('9', '20270120')]}).due, null, '가까운 공모가 없으면 입법예고를 모른다는 사실이 남는다');
   const many = Array.from({length: 8}, (_, i) => gr('m' + i, '20261230'));
   assert.deepEqual(lead({grants: [...many, gr('x', '', {tag: ''})]})[1].more, [['grant', '공모사업', 9]]);

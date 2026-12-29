@@ -119,11 +119,11 @@
   }
   // 화면을 그릴 때마다 부르지만, 받은 자료(받은 시각)나 날짜가 바뀌었을 때만 더한다. 저장 공간이 모자라면 이 화면에서만 쓴다.
   function polPastTick(c) {
-    const p = c.p, k = polCk(c.topic), sig = [k, c.t8, ...['notice:' + k, 'mnotice:' + k, 'grantall', 'govall', 'press:' + k].map(n => (p.cache[n] || {}).at || 0)].join('|');
+    const p = c.p, k = polCk(c.topic), sig = [k, c.t8, ...['notice:' + k, 'mnotice:' + k, 'grantall', 'cityall', 'govall', 'press:' + k].map(n => (p.cache[n] || {}).at || 0)].join('|');
     if (p.pastSig === sig) return;
     p.pastSig = sig;
     // 다른 탭이 더한 것을 지우지 않게 저장된 것에 이어 붙인다.
-    const prev = (!p.pastBad && store.get('policyPast', null)) || p.past, next = R.policyPastMerge(prev, k, {notice: c.rows('notice'), mnotice: c.rows('mnotice'), grant: (c.rows('grant') || []).filter(r => r.tag), gov: c.rows('gov')}, c.t8);
+    const prev = (!p.pastBad && store.get('policyPast', null)) || p.past, next = R.policyPastMerge(prev, k, {notice: c.rows('notice'), mnotice: c.rows('mnotice'), grant: (c.rows('grant') || []).filter(r => r.tag && r.by !== 'post'), gov: c.rows('gov')}, c.t8);
     p.past = next;
     if (next !== prev) p.pastBad = !store.set('policyPast', next); // 저장하지 못한 동안에는 화면이 가진 것에 이어 붙인다
   }
