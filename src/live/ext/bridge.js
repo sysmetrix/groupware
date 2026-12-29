@@ -18,11 +18,13 @@
   root.setAttribute('data-bwyfgw-press', '1');
   root.setAttribute('data-bwyfgw-extconn', '1');
   root.setAttribute('data-bwyfgw-favtab', '1');
+  root.setAttribute('data-bwyfgw-favicon', '1');
   const monthClose = chrome.runtime.getManifest?.()?.content_scripts?.some(entry => entry.js?.includes('kpi.js'));
   if (monthClose) root.setAttribute('data-bwyfgw-kpi-review', '1');
   else root.removeAttribute?.('data-bwyfgw-kpi-review');
   // GW 비서 화면이 확장 판을 보고 "확장을 최신으로 바꿔 달라"고 알릴 수 있게 버전을 적어 둔다.
   try { var extVer = chrome.runtime.getManifest().version; if (typeof extVer === 'string' && /^\d+(\.\d+){0,3}$/.test(extVer)) root.setAttribute('data-bwyfgw-ext', extVer); } catch (e) { /* ignore */ }
+  var icoBusy = false, icoAt = 0; // 즐겨찾기 아이콘 읽기: 한 번에 하나, 1초에 한 번
   function isOwner() { try { return typeof root.getAttribute !== 'function' || root.getAttribute('data-bwyfgw-bridge') === token; } catch (e) { return true; } }
   async function openMonthClose(planNumber) {
     const id = 'bwyfgw-kpi-review-dialog';
@@ -164,6 +166,24 @@
       });
       fPort.onDisconnect.addListener(function () { fReply({type: 'result', ok: false, error: 'disconnected'}); });
       fPort.postMessage({url: m.url});
+      return;
+    }
+    // v1.278 즐겨찾기 아이콘: 사용자가 방금 누른 때만 주소 목록을 확장에 전한다(다른 스크립트가 주소를 잔뜩 넣어 방문 여부를 캐기 어렵게).
+    if (m.bwyfgw === 'fav-icons') {
+      if (!Array.isArray(m.urls)) return;
+      var iUrls = m.urls.filter(function (u) { return typeof u === 'string' && u.length <= 2000 && /^https?:\/\//i.test(u); }).slice(0, 30), iDone = false;
+      function iReply(obj) { if (iDone) return; iDone = true; if (obj.error !== 'busy' && obj.error !== 'no-gesture') icoBusy = false; window.postMessage(Object.assign({bwyfgw: 'fav-icons-reply', id: m.id}, obj), location.origin); }
+      if (!(typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.isActive)) { iReply({ok: false, error: 'no-gesture'}); return; }
+      if (icoBusy || Date.now() - icoAt < 1000) { iReply({ok: false, error: 'busy'}); return; }
+      icoBusy = true; icoAt = Date.now();
+      var iPort;
+      try { iPort = chrome.runtime.connect({name: 'fav-icons'}); } catch (e) { iReply({ok: false, error: 'no-extension'}); return; }
+      iPort.onMessage.addListener(function (r) {
+        if (!r || typeof r !== 'object' || r.type !== 'result') return;
+        iReply(r); try { iPort.disconnect(); } catch (e) { /* ignore */ }
+      });
+      iPort.onDisconnect.addListener(function () { iReply({ok: false, error: 'disconnected'}); });
+      iPort.postMessage({urls: iUrls});
       return;
     }
     // 홈 관련 뉴스: 검색어만 확장에 전하고 RSS 원문을 받아 돌려준다(읽기 전용).

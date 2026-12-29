@@ -240,6 +240,7 @@ export function unescapedAst(parts) {
 // esc() 는 javascript: 같은 주소를 막지 못한다. 그래서 주소 속성에 값을 넣는 곳은 출처를 확인한 식만 허용하고, 새로 생기면 하네스가 멈춘다.
 // 늘릴 때는 그 값이 어디서 확인되는지(같은 출처·https 그룹웨어 하위 도메인 등) 이유를 함께 적는다.
 export const URL_ATTR_OK = {
+  'core/fav-icon.js': [/^esc\(src\)$/], // src 는 favIcoSrc() 값만: 넣어 둔 data:image/svg+xml, 재단 로고, R.favIconOk 를 통과한 PNG 자료, R.favIconSite 가 만든 https://…/favicon.ico
   'core/fav.js': [/^esc\(f\.url\)$/], // 사용자가 넣은 즐겨찾기 주소: favList() 의 R.favClean 이 http·https 만 남긴다(새 탭으로 여는 링크)
   'core/views.js': [/^esc\(viewUrl\(/], // 업무센터 화면 주소(같은 출처 ?gw-view=)
   'work/detail-pane.js': [/^esc\(paneHref\)$/, /^esc\(paneUrlSafe\(/], // paneUrlSafe: 같은 출처·https 그룹웨어 하위 도메인·내부 Synap 만 통과(띄우는 자리에서 확인)

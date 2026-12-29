@@ -897,6 +897,31 @@ function handleFavPort(port) {
   });
 }
 
+// v1.278 즐겨찾기 아이콘: 브라우저가 이미 가진 사이트 아이콘(Favicon API, 'favicon' 권한)만 읽는다. 사이트나 바깥 서버에 묻지 않는다.
+// 가 본 적 없는 사이트에는 크롬이 지구본 그림을 준다. 있을 수 없는 주소의 답과 같으면 없는 것으로 본다.
+async function favIconRead(url) {
+  const r = await fetch(chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(url) + '&size=48'));
+  const b = r.ok ? new Uint8Array(await r.arrayBuffer()) : [];
+  if (b.length < 60 || b.length > 20000 || b[0] !== 0x89 || b[1] !== 0x50) return '';
+  let s = '';
+  for (const x of b) s += String.fromCharCode(x);
+  return 'data:image/png;base64,' + btoa(s);
+}
+async function favIcons(urls) {
+  const none = await favIconRead('https://none.invalid/'), icons = {};
+  await Promise.all(urls.map(async u => { const d = await favIconRead(u).catch(() => ''); if (d && d !== none) icons[u] = d; }));
+  return icons;
+}
+function handleFavIconPort(port) {
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  port.onMessage.addListener(async msg => {
+    let r = {ok: false, error: 'failed'};
+    try { r = {ok: true, icons: await favIcons((msg && Array.isArray(msg.urls) ? msg.urls : []).slice(0, 30).filter(favTabUrl))}; } catch (e) { /* 권한이 없는 옛 설치 등 */ }
+    if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, r)); } catch (e) { /* ignore */ } }
+  });
+}
+
 // v1.162: 자동 교체가 설치 폴더의 확장 파일을 새 판으로 바꿨는데 크롬이 아직 옛 판을 돌리고 있으면 스스로 새로고침한다(사람이 chrome://extensions 에서 [새로고침]을 누르지 않아도 된다).
 // 디스크의 manifest.json 버전이 실행 중인 버전보다 높을 때만 하고, 작업 중(구글 일정 읽기·AI 연결)이면 미루며, 같은 판으로는 한 시간에 한 번만 시도해 되풀이를 막는다. 그룹웨어 화면의 다리(bridge.js)가 열릴 때와 10분마다 부른다.
 const extNewer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
@@ -931,6 +956,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name === 'ai-proxy') { aiOpen++; port.onDisconnect.addListener(() => { aiOpen = Math.max(0, aiOpen - 1); }); handleAiPort(port); return; }
   if (port.name === 'gcal-list') { handleCalListPort(port); return; }
   if (port.name === 'gcal-month') { handleCalMonthPort(port); return; }
+  if (port.name === 'fav-icons') { handleFavIconPort(port); return; }
   if (port.name === 'news-read') { handleNewsPort(port); return; }
   if (port.name === 'youth-read') { handleYouthPort(port); return; }
   if (port.name === 'polsrc-read') { handlePolSrcPort(port); return; }

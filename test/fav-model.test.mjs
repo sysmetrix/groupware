@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {favUrl, favClean, favAdd, favEdit, favMove, favDrop, favPut, favMerge, favMark, favHost, FAV_MAX, FAV_NAME} from '../src/live/fav-model.mjs';
+import {favUrl, favClean, favAdd, favEdit, favMove, favDrop, favPut, favMerge, favMark, favHost, favShown, favMissing, favIconOk, favIconSite, FAV_DEFAULTS, FAV_MAX, FAV_NAME} from '../src/live/fav-model.mjs';
 import {setxBuild, setxParse} from '../src/live/settings-transfer.mjs';
 
 // v1.268 왼쪽 메뉴 즐겨찾기. 주소는 지어낸 것이다.
@@ -61,14 +61,58 @@ test('설정 가져오기는 지금 즐겨찾기를 지우지 않고 없는 주�
   assert.equal(setxParse(JSON.stringify({kind: 'bwyf-gw-bisu-settings', format: 1, settings: {theme: 'dark', favLinks: 'x'}}), {}).skipped[0], '즐겨찾기');
 });
 
-test('화면: 새 탭 링크로 두고 바깥에 아이콘을 물어보지 않으며, 저장소에 실제 주소를 넣지 않는다', () => {
+test('화면: 새 탭 링크로 두고, 저장소에는 기본 즐겨찾기 3개 말고 실제 주소를 넣지 않는다', () => {
   const src = readFileSync(new URL('../src/live/wc/core/fav.js', import.meta.url), 'utf8'), model = readFileSync(new URL('../src/live/fav-model.mjs', import.meta.url), 'utf8');
   assert.match(src, /target="_blank" rel="noopener noreferrer" data-act="favOpen"/);
   assert.match(src, /'_blank', 'noopener,noreferrer'/);
-  assert.doesNotMatch(src + model, /favicon|fetch\(|https?:\/\/(?!example\.com)[a-z]/);
+  assert.doesNotMatch(src + model, /fetch\(|https?:\/\/(?!example\.com|bwyf-kpi\.vercel\.app\/'|youth-survey-tool\.vercel\.app\/'|to-hwpx\.vercel\.app\/#\/start')[a-z]/);
   const css = readFileSync(new URL('../src/live/wc.css', import.meta.url), 'utf8');
   assert.match(css, /#wc\.fav-head header \.fav-hb\{display:inline-flex\}/);
 });
+test('기본 즐겨찾기: 손대지 않은 사람에게만 보이고, 지운 것은 되살아나지 않으며, 다시 넣을 수 있다', () => {
+  assert.deepEqual(FAV_DEFAULTS.map(f => f.name), ['KPI 실적관리', '설문 분석기', '한글 변환기']);
+  assert.deepEqual(favShown([], undefined), FAV_DEFAULTS); assert.deepEqual(favShown(undefined, undefined), FAV_DEFAULTS);
+  favShown([], undefined)[0].name = '바꿈'; assert.equal(FAV_DEFAULTS[0].name, 'KPI 실적관리', '기본 목록은 화면에서 바뀌지 않는다');
+  assert.deepEqual(favShown([], 1), [], '모두 지웠으면 빈 채로 둔다'); assert.deepEqual(favShown(mk('a.example.com'), undefined).map(f => f.name), ['a'], '전부터 쓰던 목록에 끼워 넣지 않는다');
+  const two = favDrop(FAV_DEFAULTS, FAV_DEFAULTS[1].id); assert.deepEqual(favMissing(two).map(f => f.name), ['설문 분석기']);
+  assert.deepEqual(favMissing(favMerge(two, favMissing(two))), []);
+});
+
+test('아이콘 값: 확장이 준 PNG 자료만, 사이트 주소는 https 공개 이름만', () => {
+  assert.equal(favIconOk('data:image/png;base64,iVBORw0KGgo='), true);
+  for (const bad of ['', null, {}, 'https://a.example.com/x.png', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,AA"onerror=1', 'data:image/png;base64,' + 'A'.repeat(30000)]) assert.equal(favIconOk(bad), false);
+  assert.equal(favIconSite('https://a.example.com/deep/page?x=1#y'), 'https://a.example.com/favicon.ico');
+  for (const no of ['http://a.example.com/', 'https://10.0.0.5/', 'https://[::1]/', 'https://localhost:3000/', 'https://nas.local/', 'x']) assert.equal(favIconSite(no), '', no);
+});
+
+function iconFrag({icons = null, site = () => false, list = [], saved = {}} = {}) {
+  const mem = {favIco: saved}, asked = [], probed = [], on = [], win = {addEventListener: (t, f) => on.push(f), removeEventListener() {}, postMessage: m => { asked.push([...m.urls]); on.splice(0).forEach(f => f({source: win, origin: 'o', data: {bwyfgw: 'fav-icons-reply', id: m.id, ok: true, icons}})); }};
+  class Image { set src(v) { probed.push(v); this.naturalWidth = 16; queueMicrotask(() => site(v) ? this.onload() : this.onerror()); } }
+  const ctx = vm.createContext({R: {favHost, favMark, favIconOk, favIconSite}, esc: s => String(s).replace(/"/g, '&quot;'), currentKey: 'u1', BRAND_ICON: 'data:image/png;base64,LOGO', favList: () => list, root: {querySelectorAll: () => []}, store: {get: (k, d) => mem[k] || d, set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); }},
+    document: {documentElement: {getAttribute: () => icons ? '1' : null}}, window: win, location: {origin: 'o'}, Image, setTimeout: () => 0, clearTimeout() {}, encodeURIComponent, Date, Math, Object, Array, Promise, Set, JSON});
+  vm.runInContext(readFileSync(new URL('../src/live/wc/core/fav-icon.js', import.meta.url), 'utf8') + ';this.api = {favIcoSrc, favGlyph, favIcoLoad};', ctx);
+  return {...ctx.api, mem, asked, probed};
+}
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+
+test('아이콘: 기본 3개는 넣어 둔 그림을 쓰고 아무 데도 묻지 않는다. 표시 글자를 정하면 글자', async () => {
+  const t = iconFrag({icons: {}, list: favClean(FAV_DEFAULTS)}); await t.favIcoLoad();
+  assert.deepEqual([t.asked, t.probed], [[], []]);
+  for (const f of FAV_DEFAULTS) assert.match(t.favGlyph(f), /class="fav-g pic".*<img src="data:image\//);
+  assert.match(t.favGlyph({...FAV_DEFAULTS[0], mark: 'K'}), />K<\/span>$/);
+});
+
+test('아이콘: 확장 → 사이트 favicon.ico → 글자 순서로 찾고, 사이트에는 하루 한 번만 묻는다', async () => {
+  const [a, b, c] = mk('a.example.com', 'b.example.com', 'c.example.com');
+  const t = iconFrag({icons: {[a.url]: PNG, [c.url]: 'javascript:x'}, site: u => u.includes('b.example'), list: [a, b, c]}); await t.favIcoLoad();
+  assert.equal(t.favIcoSrc(a), PNG); assert.equal(t.favIcoSrc(b), 'https://b.example.com/favicon.ico'); assert.equal(t.favIcoSrc(c), ''); assert.match(t.favGlyph(c), />C<\/span>$/);
+  assert.deepEqual(t.probed, ['https://b.example.com/favicon.ico', 'https://c.example.com/favicon.ico']);
+  const again = iconFrag({icons: {[c.url]: PNG}, list: [a, b, c], saved: t.mem.favIco}); await again.favIcoLoad();
+  assert.deepEqual(again.asked, [[b.url, c.url]]); assert.deepEqual(again.probed, []); assert.equal(again.favIcoSrc(c), PNG, '한 번 열고 나면 확장이 준 아이콘으로 바뀐다');
+  const old = iconFrag({site: () => true, list: [a]}); await old.favIcoLoad(); assert.equal(old.favIcoSrc(a), 'https://a.example.com/favicon.ico', '옛 확장이나 확장이 없을 때');
+  const gone = iconFrag({icons: {}, list: [a], saved: {...t.mem.favIco, 'https://gone.example.com/': {t: 1}}}); await gone.favIcoLoad(); assert.equal(gone.asked.length, 0);
+});
+
 const ext = f => readFileSync(new URL('../src/live/ext/' + f, import.meta.url), 'utf8');
 const hub = () => { const a = []; return {add: fn => a.push(fn), fire: (...x) => a.forEach(f => f(...x))}; };
 function port(name, origin = 'https://gw.bwyf.or.kr') {
@@ -117,6 +161,27 @@ test('다리: 방금 누른 때만 주소 하나를 전하고 한 번만 답한�
   const idle = run(false); assert.equal(idle.as, ''); assert.equal(idle.posted[0].error, 'no-gesture');
   const r = run(true); assert.equal(r.at['data-bwyfgw-favtab'], '1'); assert.equal(r.as, 'fav-open'); assert.equal(JSON.stringify(r.p.sent), '[{"url":"https://a.example.com/"}]');
   r.p._msg({type: 'result', ok: true}); r.p.disconnect(); assert.deepEqual(r.posted.map(x => [x.bwyfgw, x.id, x.ok]), [['fav-reply', 'a', true]]);
+});
+
+test('확장 아이콘: 브라우저가 가진 것만 주고, 모르는 사이트(지구본 그림)는 뺀다', async () => {
+  const src = ext('background.js'), i = src.indexOf('async function favIconRead'), j = src.indexOf('function handleFavIconPort'), seen = [];
+  const png = n => Uint8Array.from([0x89, 0x50, ...Array(80).fill(n)]), body = u => u.includes('a.example') ? png(7) : u.includes('html.example') ? Uint8Array.from(Array(90).fill(60)) : png(1);
+  const ctx = vm.createContext({chrome: {runtime: {getURL: p => 'chrome-extension://x' + p}}, fetch: async u => { seen.push(u); if (u.includes('bad.example')) throw new Error('x'); return {ok: true, arrayBuffer: async () => body(decodeURIComponent(u)).buffer}; }, Uint8Array, btoa, encodeURIComponent, Promise, String});
+  const got = await vm.runInContext(src.slice(i, j) + ';favIcons', ctx)(['https://a.example.com/', 'https://never.example.com/', 'https://html.example.com/', 'https://bad.example.com/']);
+  assert.deepEqual(Object.keys(got), ['https://a.example.com/']); assert.equal(favIconOk(got['https://a.example.com/']), true);
+  assert.ok(seen.every(u => u.startsWith('chrome-extension://x/_favicon/?pageUrl=')), '바깥에 묻지 않는다');
+});
+
+test('다리 아이콘: 방금 누른 때만, 웹 주소만 전한다', () => {
+  const run = active => {
+    const posted = [], hs = [], p = port('x'), win = {addEventListener: (t, f) => { if (t === 'message') hs.push(f); }, postMessage: m => posted.push(m)}; win.top = win; let as = '';
+    const ctx = vm.createContext({window: win, navigator: {userActivation: {isActive: active}}, document: {documentElement: {setAttribute() {}, getAttribute: () => null}}, location: {origin: 'https://gw.bwyf.or.kr'}, chrome: {runtime: {connect: o => { as = o.name; return p; }, getManifest: () => ({version: '1.278.0'})}}, Object, Array, Math, Date, String});
+    vm.runInContext(ext('bridge.js').replace(/getAttribute\('data-bwyfgw-bridge'\) === token/, "getAttribute('data-bwyfgw-bridge') === null"), ctx, {filename: 'bridge.js'});
+    for (const id of ['a', 'b']) hs[0]({source: win, origin: 'https://gw.bwyf.or.kr', data: {bwyfgw: 'fav-icons', id, urls: ['https://a.example.com/', 'javascript:x', 3, ...Array(40).fill('https://b.example.com/')]}});
+    return {as, p, posted};
+  };
+  const idle = run(false); assert.equal(idle.as, ''); assert.equal(idle.posted[0].error, 'no-gesture');
+  const r = run(true); assert.equal(r.as, 'fav-icons'); assert.equal(r.p.sent.length, 1); assert.deepEqual(r.posted.map(x => [x.id, x.error]), [['b', 'busy']], '연달아 묻지 못한다'); assert.equal(r.p.sent[0].urls.length, 30); assert.ok(r.p.sent[0].urls.every(u => /^https:/.test(u)));
 });
 
 test('30개를 채운 뒤 되돌려도 다른 항목을 밀어내지 않는다', () => {

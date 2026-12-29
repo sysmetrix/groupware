@@ -58,7 +58,7 @@
     if (allowed('aiConsole')) add('AI 업무 지시', '입력한 말로 질문·일 시키기', () => openCommandConsole(qq), 'ai 도우미 비서 명령 콘솔 지시 빠른 업무 실행');
     if (allowed('aiAssistant')) add('AI 연결 설정', 'Gemini · ChatGPT · Claude 키 관리', () => openAi(true), 'ai 설정 gemini chatgpt claude 인공지능 키');
     if (typeof recCommands === 'function') for (const c of recCommands()) add(c.label, '반복 작업', c.run, c.words, 'play');
-    if (typeof favList === 'function') { for (const f of favList()) add(`${f.name} 열기`, '즐겨찾기 웹서비스 바로가기', () => favGo(f.id), R.favHost(f.url), 'star'); add('즐겨찾기 관리', '왼쪽 메뉴', () => favManage(), '추가 웹서비스 링크 바로가기 북마크'); }
+    if (typeof favList === 'function') { for (const f of favList()) { add(`${f.name} 열기`, '즐겨찾기 웹서비스 바로가기', () => favGo(f.id), R.favHost(f.url), 'star'); cmds[cmds.length - 1].fav = f; } add('즐겨찾기 관리', '왼쪽 메뉴', () => favManage(), '추가 웹서비스 링크 바로가기 북마크'); }
     add('업데이트 내역', '버전', () => openChangelog(), '버전 변경');
     add('데이터 관리', '저장한 자료', () => openDataCenter(), '삭제 개인정보');
     add('진단', '오류·상태', () => openDiag(), '오류 문제');
@@ -102,7 +102,7 @@
   function palRender(q) {
     palItems = palMatch(q);
     palIndex = 0;
-    $('#pallist').innerHTML = palItems.map((c, i) => `<div class="it ${i === palIndex ? 'on' : ''}" data-act="palRun" data-i="${i}">${ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span></div>`).join('') || '<div class="muted">해당하는 명령이 없습니다.</div>';
+    $('#pallist').innerHTML = palItems.map((c, i) => `<div class="it ${i === palIndex ? 'on' : ''}" data-act="palRun" data-i="${i}">${c.fav && typeof favGlyph === 'function' ? favGlyph(c.fav) : ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span></div>`).join('') || '<div class="muted">해당하는 명령이 없습니다.</div>';
   }
   function palExec(c) { closeOverlay(); if (!c) return; S.settings.palRecent = [c.label, ...(S.settings.palRecent || []).filter(l => l !== c.label)].slice(0, 6); saveLocal(); c.run(); }
   function paletteKey(e) {
@@ -141,7 +141,7 @@
     srchItems = groups.flatMap(g => g[1]);
     srchIndex = 0;
     let i = -1;
-    const row = c => { i++; return `<div class="it" id="srchIt${i}" role="option" aria-selected="false" data-act="srchRun" data-i="${i}">${ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span>${c.recent ? `<span class="srch-x" data-act="srchForget" data-i="${i}" title="이 검색어 지우기 (Delete)" aria-hidden="true">${ic('x')}</span>` : ''}</div>`; };
+    const row = c => { i++; return `<div class="it" id="srchIt${i}" role="option" aria-selected="false" data-act="srchRun" data-i="${i}">${c.fav && typeof favGlyph === 'function' ? favGlyph(c.fav) : ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span>${c.recent ? `<span class="srch-x" data-act="srchForget" data-i="${i}" title="이 검색어 지우기 (Delete)" aria-hidden="true">${ic('x')}</span>` : ''}</div>`; };
     pop.innerHTML = groups.map(([name, list]) => `<div role="group"${name ? ` aria-label="${name}"` : ''}>${name ? `<div class="srch-cap" role="presentation">${name}${list[0].recent ? '<button type="button" class="srch-clear" tabindex="-1" data-act="srchForget" data-i="" title="모두 지우기 (Shift+Delete)">모두 지우기</button>' : ''}</div>` : ''}${list.map(row).join('')}</div>`).join('');
     pop.hidden = false; inp.setAttribute('aria-expanded', 'true');
     srchPlace(); srchPaint();

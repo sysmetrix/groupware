@@ -15,19 +15,20 @@
     syncLocal(); // 다른 탭이 방금 저장한 것까지 본다
     const saved = store.get('settings', null), seen = saved && Array.isArray(saved.favLinks) ? store.get('favBase', null) : null; // 설정이 지워진 PC는 '모두 삭제함'이 아니라 처음 맞추는 PC다
     if (seen && seen.t > t0 && seen.t < Date.now() + 60e3) return {stale: true}; // 이미 더 새로 읽은 목록과 맞췄다(늦게 도착한 옛 답)
-    const local = favList(), remote = R.favSyncRead(live);
+    const had = R.favClean(S.settings.favLinks), remote = R.favSyncRead(live), known = !!(remote && remote.ok); // had: 저장된 목록만 견준다(보이기만 하는 기본 즐겨찾기는 이 사람이 넣은 것이 아니다)
+    const own = known ? 2 : S.settings.favOwn;
     if (wrote && remote && !remote.ok) { s.halt = '1'; s.err = '그룹웨어에 저장한 내용이 이 PC와 달라 멈췄습니다'; return null; }
     const sent = seen || (saved && Array.isArray(saved.favLinks)) ? store.get('favSent', null) : null;
-    const m = R.favSyncMerge(remote && remote.ok && (seen || sent) ? R.favSyncKnown(seen ? seen.list : [], sent ? sent.list : null, remote.list) : null, local, remote ? remote.list : []);
+    const m = R.favSyncMerge(known && (seen || sent) ? R.favSyncKnown(seen ? seen.list : [], sent ? sent.list : null, remote.list) : known && S.settings.favOwn === 1 ? R.FAV_DEFAULTS : null, had, remote ? remote.list : []); // 기본 목록에서 바꾼 것을 처음 맞출 때는 기본 목록이 기준이다(어느 PC에서 지운 기본 항목이든 되살아나지 않게)
     if (sent && t0 > sent.t + 30e3) store.del('favSent'); // 쓰기 제한 시간(20초)이 지난 뒤 읽었으면 결과가 이미 보인다
     if (m.over) { s.err = `두 PC의 즐겨찾기를 합치면 ${m.over}개로 ${R.FAV_MAX}개를 넘습니다. 일부를 삭제하면 다시 맞춥니다`; return null; }
-    if (!R.favSame(m.list, local)) {
-      S.settings.favLinks = m.list;
+    if (!R.favSame(m.list, had) || own !== S.settings.favOwn) {
+      S.settings.favLinks = m.list; if (own) S.settings.favOwn = own;
       if (!saveLocal()) { s.err = '이 브라우저에 저장하지 못했습니다'; return null; }
       renderNav(); if (typeof favRowsKeep === 'function') favRowsKeep();
     }
     if (remote) store.set('favBase', {t: t0, list: remote.list}); else store.del('favBase');
-    return {live, list: m.list, push: remote ? !remote.ok || live.length > 1 || !live[0].done || !R.favSame(m.list, remote.list) : m.list.length > 0};
+    return {live, list: m.list, push: remote ? !remote.ok || live.length > 1 || !live[0].done || !R.favSame(m.list, remote.list) : m.list.length > 0 || !!own};
   }
   // 할 일 목록을 읽을 때마다 부른다(todo/todo.js todoLoad).
   function favSyncIngest(rows, complete, t0) {
