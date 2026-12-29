@@ -4043,7 +4043,7 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc .fav-menu .mi>.i{flex:none;width:16px;height:16px;color:var(--muted)}
 #wc .fav-menu>div.mi{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
 #wc .fav-menu>div.mi>.i{width:20px;height:20px;margin:0 4px}
-#wc .dlg.fav-dlg{width:min(600px,94vw)}
+#wc .dlg.fav-dlg{width:min(700px,94vw)}
 #wc .fav-dlg p.muted{margin:0 0 12px;font-size:13px;color:var(--muted)}
 #wc .fav-add{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:10px;align-items:end}
 #wc .fav-f{display:grid;gap:4px;min-width:0;font-size:13px;color:var(--fg-secondary)}
@@ -4054,6 +4054,7 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc .fav-rows{list-style:none;margin:0 0 14px;padding:0;border-top:1px solid var(--line)}
 #wc .fav-rows li{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--line)}
 #wc .fav-rows li.fav-more{justify-content:space-between;border-bottom:0;font-size:13px}
+#wc .fav-rows .seg{flex:none}#wc .fav-rows .seg button{padding:0 10px;font-size:12px}#wc .fav-rows .seg button.off{opacity:.4;cursor:not-allowed}
 #wc .fav-t{flex:1;min-width:0;display:grid;line-height:1.4}
 #wc .fav-t :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wc .fav-t b{font-size:14px;font-weight:600}#wc .fav-t small{font-size:12px}
@@ -4064,9 +4065,24 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc .fav-sync{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;min-height:32px;font-size:13px}
 #wc .fav-sw{display:inline-flex;align-items:center;gap:8px;min-height:24px;font-weight:600;cursor:pointer}
 #wc .fav-sync-t{flex:1 1 240px;color:var(--muted);line-height:1.5}#wc .fav-sync-t.err{color:var(--hi)}
-@media(max-width:560px){#wc .fav-add,#wc .fav-rows li.fav-edit{grid-template-columns:minmax(0,1fr)}#wc .fav-rows li:not(.fav-edit,.fav-empty){flex-wrap:wrap}#wc .fav-t{flex-basis:calc(100% - 56px)}#wc .fav-b{margin-left:auto}#wc .fav-b .btn{min-height:40px}}
+@media(max-width:560px){#wc .fav-add,#wc .fav-rows li.fav-edit{grid-template-columns:minmax(0,1fr)}#wc .fav-rows li:not(.fav-edit,.fav-empty){flex-wrap:wrap}#wc .fav-t{flex-basis:calc(100% - 56px)}#wc .fav-b{margin-left:auto}#wc .fav-b .btn{min-height:40px}#wc .fav-rows .seg button{min-height:36px}}
+/* v1.286 비서 안에서 연 즐겨찾기: 본문과 처리 창 자리만 덮는다(머리줄·메뉴는 그대로 쓴다). 격자 칸을 기준으로 띄워 원래 배치를 건드리지 않는다. */
+#wc>#favBox{position:absolute;inset:0;grid-area:3/2/-1/-1;z-index:3;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--card);outline:none}
+#wc>#favBox[hidden]{display:none}
+#wc .fav-box-h{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px 6px 16px;border-bottom:1px solid var(--line)}
+#wc .fav-box-h h1{flex:0 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700}
+#wc .fav-box-h small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#wc .fav-box-a{display:flex;flex:none;gap:2px;margin-left:auto}
+#wc .fav-box-n{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--soft);font-size:13px}
+#wc .fav-box-n span{flex:1 1 300px}
+#wc .fav-box-b{position:relative;min-height:0;background:var(--white)}
+#wc .fav-box-b iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+#wc.fav-in .fav-box-b iframe.on{visibility:visible}
+#wc:is(:has(#overlay>*),:has(#srchPop:not([hidden]))) .fav-box-b iframe{pointer-events:none}
+@media(max-width:640px){#wc .fav-box-h small{display:none}#wc .fav-box-a .btn{min-width:40px;min-height:40px}#wc .fav-box-a .btn span{display:none}}
 /* 휴대폰(폭 480px 이하): 왼쪽 메뉴를 아래 탭으로 내리고, 줄·달력·원래 화면을 손가락으로 쓸 수 있게 한다(core/lifecycle.js의 phoneFit이 폭을 맞춘다). */
 @media(max-width:480px){
+#wc>#favBox{grid-area:3/1/4/-1}
 #wc.nopane{--navW:0px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
 #wc.nopane>#main{grid-column:1/-1;margin-right:0;padding:16px 14px 28px;--mpt:16px}
 #wc.nopane>#nav{grid-row:4/5;grid-column:1/-1;display:flex;flex-direction:row;align-items:stretch;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid var(--line);background:var(--card)}

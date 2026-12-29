@@ -110,6 +110,7 @@
     const changed = prevView !== v;
     if (changed && typeof TD === 'object' && TD && (S.view === 'mytodo' || TD.over) && (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || TD.dirty)) { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) { toast('할 일을 저장 중입니다. 잠시 기다려 주세요.'); return false; } if ((typeof todoHasChanges !== 'function' || todoHasChanges()) && !confirm('할 일에 저장하지 않은 내용이 있습니다. 버리고 이동할까요?')) return false; if (typeof todoTaskQuit === 'function' && typeof todoHasChanges === 'function' && todoHasChanges()) todoTaskQuit(); TD.dirty = false; TD.sel = ''; TD.edFiles = null; TD.edAdd = null; TD.edDrop = null; if (TD.over && typeof todoCleanupWorkspace === 'function') todoCleanupWorkspace(); }
     if (changed && !S.focus) { if (!leavePane()) return false; S.sel = null; S.pane.url = ''; }
+    if (typeof favBoxHide === 'function') favBoxHide();
     const active = root.activeElement;
     const fromNav = active?.closest('#nav a');
     const fromViewTabs = active?.closest('.vtabs');
@@ -388,7 +389,7 @@
     const subLink = (label, act, v, n) => `<button type="button" data-act="${act}" data-v="${v}"${n === undefined ? '' : ` aria-label="${esc(label + ', ' + (n === null ? '확인 불가' : n + '건'))}"`}>${esc(label)}${n === undefined ? '' : `<b${n ? ' class="has"' : ''}>${n === null ? '?' : n}</b>`}</button>`;
     const item = v => {
       const i = VIEWS.indexOf(v), c = counts[v.id], shown = c && c.n !== '' && c.n !== 0;
-      const active = navView() === v.id;
+      const active = navView() === v.id && !(typeof favBoxOn === 'function' && favBoxOn()); // 즐겨찾기를 비서 안에서 연 동안에는 즐겨찾기 단추가 켜진다
       const tip = shown ? c.tip || (c.n === '?' ? '확인 불가' : c.n + '건') : '';
       const badge = shown ? `<span class="n ${c.cls || ''}" aria-hidden="true">${esc(c.n)}</span>` : '';
       const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" data-name="${esc(v.label)}" data-note="${esc(tip)}"${i < 9 ? ` data-key="${i + 1}" aria-keyshortcuts="Alt+${i + 1}"` : ''}>${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${badge}</a>`;

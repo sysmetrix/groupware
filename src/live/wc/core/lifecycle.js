@@ -138,6 +138,7 @@
     const stay = () => { if (!step) return; navStay = true; setTimeout(() => { navStay = false; }, 1000); history.go(-step); };
     if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpClose(); stay(); return; } // 날짜 달력이 위에 있으면 달력부터 닫는다
     if (S.helpOpen || S.paletteOpen || S.menuOpen) { if (!(typeof overlayDiscardAsk === 'function' && overlayDiscardAsk())) closeOverlay(); stay(); return; } // 뒤로 가기(휴대폰)도 적던 내용이 있으면 묻는다
+    if (typeof favBoxHide === 'function' && favBoxHide(true)) { stay(); return; } // 비서 안에서 연 즐겨찾기를 먼저 닫는다
     if (typeof TD === 'object' && TD && TD.sel && (TD.over || S.view === 'mytodo') && HOME_ACTS.tdClose) { HOME_ACTS.tdClose(); stay(); return; } // 할 일 편집창도 창이다(적던 내용이 있으면 묻는다)
     const doc = !!(navCur.place.b?.r || (navCur.place.o && (!S.pane.url || navReopen(S.pane.url)))); // 오른쪽에 연 상세·원본은 제 칸이 있다(입력 화면은 창처럼 닫는다)
     if (S.pane.previewBack || (!S.focus && S.pane.url && !doc)) { returnFromOriginalScreen(); stay(); return; }
@@ -225,7 +226,7 @@
   function navPlain() { if (navHere()) { const {bwyfgwNav, ...rest} = history.state; history.replaceState(rest, ''); } }
   // 사람이 닫을 때: 창에 적던 내용이 있으면 먼저 묻는다(닫으면 창이 비워진다).
   function closeAsk() { if (S.paletteOpen && typeof overlayDiscardAsk === 'function' && overlayDiscardAsk()) return; if (leavePane()) close(); }
-  function close(opts) { if (typeof startStop === 'function') startStop(); navEnd(opts?.popped); S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
+  function close(opts) { if (typeof startStop === 'function') startStop(); if (typeof favBoxHide === 'function') favBoxHide(); navEnd(opts?.popped); S.open = false; host.style.display = 'none'; fab.hidden = false; phoneFit(false);
     const field = gwReturnField;
     gwReturnField = null;
     if (field?.isConnected && field.getClientRects().length) field.focus({preventScroll: true});

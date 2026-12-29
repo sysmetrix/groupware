@@ -146,6 +146,7 @@
       if (AUTO.running && $('#recplay')) { e.preventDefault(); recAbort(); toast('재생 중지를 요청했습니다.'); return; }
       if (S.paletteOpen || S.helpOpen || S.menuOpen) { if (typeof overlayEscAsk === 'function' && overlayEscAsk()) { e.preventDefault(); return; } closeOverlay(); return; } // 적던 내용이 있으면 바깥을 눌렀을 때처럼 먼저 묻는다
       if (typing) { t.blur(); return; }
+      if (typeof favBoxHide === 'function' && favBoxHide(true)) { e.preventDefault(); return; } // 비서 안에서 연 즐겨찾기
       if (S.pane.previewBack) { e.preventDefault(); returnFromOriginalScreen(); return; }
       if (S.focus) { stopFocus(); return; }
       if (S.pane.url) { e.preventDefault(); returnFromOriginalScreen(); return; }
@@ -201,6 +202,7 @@
     }
     if (S.paletteOpen || S.helpOpen || (!S.focus && (S.sel || S.pane.url))) return; // 대화상자와 상세 창 위에서는 전역 단축키를 쓰지 않는다
     const c = e.code;
+    if (typeof favBoxOn === 'function' && favBoxOn() && !/^(KeyH|KeyD|Slash|BracketLeft|Digit[1-9])$/.test(c)) return; // 덮인 화면의 목록을 보지 못한 채 처리하지 않게
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (c === 'KeyH') { e.preventDefault(); goHome(); return; }
       if (/^Digit[1-9]$/.test(c)) { const v = VIEWS[Number(c.slice(5)) - 1]; if (v) { e.preventDefault(); go(v.id); } return; }
@@ -210,7 +212,7 @@
     if (c === 'KeyD' && e.shiftKey) { e.preventDefault(); toggleTheme(); toast(S.settings.theme === 'dark' ? '다크 모드' : '라이트 모드'); return; }
     if (c === 'Slash' && e.shiftKey) { toggleHelp(); return; }
     if (S.settings.singleKeyShortcuts === false) return;
-    if (c === 'Slash') { e.preventDefault(); const ci = S.view === 'home' && $('#chInput'); (ci || $('#gsearch')).focus(); return; }
+    if (c === 'Slash') { e.preventDefault(); const ci = S.view === 'home' && !(typeof favBoxOn === 'function' && favBoxOn()) && $('#chInput'); (ci || $('#gsearch')).focus(); return; }
     if (c === 'KeyH') { goHome(); return; }
     if (c === 'KeyR') { refresh(); return; }
     if (c === 'BracketLeft' && window.innerWidth > 900) { HOME_ACTS.navMini(null, 'key'); return; }

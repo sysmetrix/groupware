@@ -21,6 +21,7 @@
   root.setAttribute('data-bwyfgw-city', '1');
   root.setAttribute('data-bwyfgw-extconn', '1');
   root.setAttribute('data-bwyfgw-favtab', '1');
+  root.setAttribute('data-bwyfgw-favwin', '1'); // v1.286 새 창으로 열기도 안다
   root.setAttribute('data-bwyfgw-favicon', '1');
   const monthClose = chrome.runtime.getManifest?.()?.content_scripts?.some(entry => entry.js?.includes('kpi.js'));
   if (monthClose) root.setAttribute('data-bwyfgw-kpi-review', '1');
@@ -192,7 +193,7 @@
         fReply(r); try { fPort.disconnect(); } catch (e) { /* ignore */ }
       });
       fPort.onDisconnect.addListener(function () { fReply({type: 'result', ok: false, error: 'disconnected'}); });
-      fPort.postMessage({url: m.url});
+      fPort.postMessage(m.win === true ? {url: m.url, win: true, w: Number(m.w) || 0, h: Number(m.h) || 0} : {url: m.url});
       return;
     }
     // v1.280 즐겨찾기 아이콘: 사용자가 방금 누른 때만 주소 목록을 확장에 전한다(다른 스크립트가 주소를 잔뜩 넣어 방문 여부를 캐기 어렵게).
