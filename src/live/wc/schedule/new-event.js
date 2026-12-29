@@ -1,9 +1,46 @@
 // GW 비서 · 일정 등록 창 하나 (그룹웨어·구글 캘린더 공용, v1.218)
 // 날짜는 날짜 고르기, 시각은 목록에서 고른다. 고르는 동안 그 시간에 이미 있는 일정을 알려 준다.
-// 저장은 사용자가 한다: 그룹웨어는 등록 창을 채워 열고 [등록]을, 구글은 작성 화면을 채워 열고 [저장]을 직접 누른다.
+// 그룹웨어는 등록 창을 채워 열고 [등록]을 사용자가 누른다. 구글은 이 창의 [저장]을 누르면 확장이 보이지 않는 탭에서 저장하고 결과를 알린다(v1.281).
+// 확장이 예전 판이거나 저장하지 못했으면 구글 작성 화면을 채워 여는 예전 방식을 쓴다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const EVF = {to: 'gw', cal: ''};
+  const EVF = {to: 'gw', cal: '', doubt: false, kept: null};
+  const gcalCanAdd = () => gvUsable() && document.documentElement.getAttribute('data-bwyfgw-gcal-add') === '1';
+  const GADD_STEP = {open: '구글 캘린더에 연결하고 있습니다…', check: '적은 내용이 맞는지 확인하고 있습니다…', save: '저장하고 있습니다…'};
+  const GADD_ERR = {
+    login: '이 브라우저가 구글에 로그인되어 있지 않습니다. 구글에 로그인한 뒤 다시 저장해 주세요.',
+    'account-unknown': '로그인된 구글 계정을 확인하지 못해 저장하지 않았습니다. 다시 저장해 주세요.',
+    calendar: '이 캘린더에 일정을 넣을 권한이 없어 저장하지 않았습니다. 다른 캘린더를 골라 주세요.',
+    refused: '구글이 저장하지 않았습니다. 고른 캘린더에 일정을 넣을 권한이 있는지 확인하거나 다른 캘린더를 골라 주세요.',
+    form: '구글 화면에 내용이 다르게 들어가 저장하지 않았습니다. 구글 화면에서 확인하고 저장해 주세요.',
+    timeout: '구글이 늦게 답해 저장하지 않았습니다. 다시 저장해 주세요.',
+    busy: '구글 일정을 읽거나 저장하는 중입니다. 잠시 뒤 다시 저장해 주세요.',
+    'no-extension': '확장 프로그램이 응답하지 않아 저장하지 않았습니다. 구글 화면에서 저장하거나, 그룹웨어를 새로고침(F5)해 주세요.',
+    missing: '저장이 끝났는지 답을 받지 못했고, 구글 달력에도 이 일정이 없습니다. 다시 저장해 주세요.',
+    unsure: '저장됐는지 확인하지 못했습니다. 두 번 저장되지 않게 구글 캘린더에서 먼저 확인해 주세요.',
+    failed: '저장하지 못했습니다. 다시 저장하거나 구글 화면에서 저장해 주세요.',
+  };
+  const gaddText = r => (r.error === 'account' ? `구글에 로그인된 계정(${r.account || '확인 못 함'})이 설정한 계정(${r.want || gcalCfg().email})과 달라 저장하지 않았습니다. 설정한 계정으로 로그인한 뒤 다시 저장해 주세요.` : GADD_ERR[r.error] || GADD_ERR.failed);
+  const gaddFail = (title, r) => `“${title}” 일정${r.error === 'unsure' ? '이' : '을 저장하지 못했습니다.'} ${gaddText(r)}`; // 알림이 실패 모양으로 나오는 문구(R.toastKind)
+  // 구글에 일정 한 건 저장. ev = {title, dates, details, location}. 누르기 전의 실패는 이유를, 누른 뒤 답이 없으면 'unsure'를 돌려준다.
+  function gcalAdd(ev, cal, onStep = () => {}) {
+    return new Promise(resolve => {
+      const id = 'ga' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      let timer, over = false, tentative = null, step = '';
+      const done = r => { if (over) return; over = true; clearTimeout(timer); window.removeEventListener('message', on); resolve(step === 'save' && ['disconnected', 'no-extension', 'failed'].includes(r.error) ? {ok: false, error: 'unsure'} : r); }; // 누른 뒤에 끊긴 것은 실패라고 말하지 않는다
+      const on = e => {
+        const m = e.data;
+        if (e.source !== window || !m || m.bwyfgw !== 'gcal-reply' || m.id !== id) return;
+        if (m.type === 'progress') { step = m.step; onStep(step); return; }
+        if (m.type !== 'result') return;
+        if (m.error === 'no-extension' && !tentative) { tentative = m; setTimeout(() => done(tentative), 600); return; } // 연결이 끊긴 옛 다리의 답은 잠시 미룬다
+        done(m);
+      };
+      window.addEventListener('message', on);
+      timer = setTimeout(() => done({ok: false, error: step ? 'unsure' : 'no-extension'}), 150000);
+      window.postMessage({bwyfgw: 'gcal-add', id, title: ev.title, dates: ev.dates, details: ev.details || '', location: ev.location || '', cal, want: String(gcalCfg().email || '').trim()}, location.origin);
+    });
+  }
   const evTimes = cur => { const o = R.timeOptions({from: '06:00', to: '23:30'}); return cur && !o.includes(cur) ? [...o, cur].sort() : o; };
   const evAdd = (hm, min) => { const m = Math.min(23 * 60 + 30, +hm.slice(0, 2) * 60 + +hm.slice(3) + min); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
   const evGoogle = () => allowed('googleCalendar') && !!String(gcalCfg().email || '').trim();
@@ -12,7 +49,7 @@
   function evDefault(iso) { const h = new Date().getHours() + 1, a = iso === today() && h > 9 && h < 22 ? String(h).padStart(2, '0') + ':00' : '10:00'; return [a, evAdd(a, 60)]; }
   function evOpen(seed = {}) {
     const iso = /^\d{8}$/.test(seed.date || '') ? ymd8(seed.date) : seed.date || today(), g = evGoogle(), cals = g ? evCals() : [];
-    EVF.to = seed.to === 'google' && g ? 'google' : 'gw';
+    EVF.to = seed.to === 'google' && g ? 'google' : 'gw'; EVF.doubt = false;
     EVF.cal = (cals.find(c => c.id === (seed.cal || gcalCfg().newCal)) || cals[0] || {}).id || '';
     const [da, db] = evDefault(iso), from = seed.from || da, to = seed.end && seed.end !== iso ? seed.till || '18:00' : seed.till || (seed.from ? evAdd(seed.from, 60) : db);
     const sel = (id, cur, label) => `<label class="vh" for="${id}">${label}</label><select class="inp" id="${id}">${evTimes(cur).map(o => `<option value="${o}"${o === cur ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
@@ -27,7 +64,7 @@
       <label class="evf-f"><span>장소 <small>(선택)</small></span><input class="inp" id="evPlace" value="${esc(seed.place || '')}" autocomplete="off" maxlength="120"></label>
       <label class="evf-f"><span>메모 <small>(선택)</small></span><textarea class="inp" id="evMemo" rows="2" maxlength="600">${esc(seed.memo || '')}</textarea></label>
       <p id="evErr" class="err evf-err" role="alert"></p>
-      <div class="acts u-jc-flex-end"><p class="muted" id="evNote"></p><button type="button" class="btn" data-act="closeOverlay">취소</button><button type="button" class="btn primary" id="askOk" data-act="evSave"></button></div></div></div>`;
+      <div class="acts u-jc-flex-end"><p class="muted" id="evNote"></p><button type="button" class="btn" id="evTab" data-act="evTab" hidden>${ic('ext')}구글 화면에서 저장</button><button type="button" class="btn" id="evNo" data-act="closeOverlay">취소</button><button type="button" class="btn primary" id="askOk" data-act="evSave"></button></div></div></div>`;
     const dlg = $('#overlay .evf');
     let len = evLen();
     dlg.addEventListener('change', e => {
@@ -58,22 +95,79 @@
   const hm12 = v => (/^\d{12}/.test(v || '') ? `${v.slice(8, 10)}:${v.slice(10, 12)}` : '');
   function evSync() {
     const dlg = $('#overlay .evf');
-    if (!dlg) return;
+    if (!dlg || dlg.classList.contains('saving')) return;
     const g = EVF.to === 'google', f = evRead(), many = f.end > f.start, busy = evBusy(f);
     dlg.classList.toggle('to-gw', !g); dlg.classList.toggle('all-day', f.allDay); dlg.classList.toggle('many', many);
     dlg.querySelectorAll('[data-act="evTo"]').forEach(b => { const on = b.dataset.v === EVF.to; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     dlg.querySelectorAll('[data-act="evCal"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === EVF.cal)));
     $('#evBusy').textContent = busy.length ? `그 시간에 이미 있는 일정: ${busy.slice(0, 3).join(', ')}${busy.length > 3 ? ` 외 ${busy.length - 3}건` : ''}` : '';
-    $('#evNote').textContent = g ? '구글 작성 화면을 채워 엽니다. 마지막 [저장]은 직접 누르세요.' : '그룹웨어 등록 창을 채워 엽니다. 참여자와 마지막 [등록]은 직접 하세요.';
-    $('#askOk').textContent = g ? '구글에서 저장하기' : '그룹웨어 등록 창 열기';
+    $('#evNote').textContent = !g ? '그룹웨어 등록 창을 채워 엽니다. 참여자와 마지막 [등록]은 직접 하세요.' : gcalCanAdd() ? '' : '구글 작성 화면을 채워 엽니다. 마지막 [저장]은 직접 누르세요.';
+    $('#askOk').textContent = !g ? '그룹웨어 등록 창 열기' : gcalCanAdd() ? EVF.doubt ? '그래도 다시 저장' : '저장' : '구글에서 저장하기';
+    if (g && EVF.doubt) return; // 저장됐는지 모르는 동안에는 안내를 지우지 않는다
+    $('#evTab').hidden = true;
     $('#evErr').textContent = '';
   }
-  async function evSave() {
+  const evKeepCal = cal => { const c = gcalCfg(); if (c.newCal !== cal) { c.newCal = cal; saveLocal(); } }; // 다음에도 이 캘린더가 먼저 골라진다
+  // 저장하는 동안: 적은 칸은 잠그고 진행을 보인다. 창을 닫아도 저장은 이어지고 결과는 알림으로 나온다.
+  function evSaving(on, note = '') {
+    const dlg = $('#overlay .evf'); if (!dlg) return;
+    dlg.classList.toggle('saving', on);
+    for (const el of dlg.children) if (!el.matches('.acts, .x')) el.inert = on;
+    $('#askOk').disabled = on; $('#evNo').textContent = on ? '닫고 계속하기' : '취소';
+    if (on) { delete dlg.parentElement.dataset.touched; dlg.querySelector('.ov-discard')?.remove(); $('#evTab').hidden = true; $('#evErr').textContent = ''; $('#askOk').innerHTML = '<span class="spin"></span> 저장 중'; $('#evNote').textContent = note; }
+    else { evSync(); evTouched(); }
+  }
+  async function evStore(f, chk) {
+    const cal = EVF.cal, name = (evCals().find(c => c.id === cal) || {}).name || '구글 캘린더', mine = $('#overlay').firstElementChild, here = () => mine.isConnected, owner = gvOwner(), old = gvTwinIds(f, cal);
+    const say = t => { if (here()) $('#evNote').textContent = t; };
+    EVF.doubt = false;
+    evSaving(true, GADD_STEP.open);
+    let r = await gcalAdd({title: f.title, dates: chk.dates, details: f.memo, location: f.place}, cal, s => say(GADD_STEP[s] || ''));
+    const same = () => gvOwner() === owner; // 저장하는 사이 사용자나 계정 설정이 바뀌면 달력은 건드리지 않는다
+    if (r.error === 'unsure' && same()) { say('저장됐는지 구글 달력을 다시 읽어 확인하고 있습니다…'); const had = await gvCheckSaved(f, cal, old); r = had ? {ok: true} : {ok: false, error: had === false ? 'missing' : 'unsure'}; }
+    if (r.ok) {
+      const show = here(); // 창을 닫고 다른 달을 보고 있으면 화면을 옮기지 않는다
+      if (show) closeOverlay();
+      if (same()) { evKeepCal(cal); gvAddSaved(f, cal, show, old); }
+      toast(`“${f.title}” 일정을 ${name}에 저장했습니다.${gvOff().includes(cal) ? ' 지금 숨겨 둔 캘린더라 달력에는 보이지 않습니다.' : ''}`);
+      return;
+    }
+    logError('gcal.add', r.error + (Array.isArray(r.bad) && r.bad.length ? ':' + r.bad.join(',').slice(0, 60) : ''));
+    const why = gaddText(r), seed = {to: 'google', cal, title: f.title, date: f.start, end: f.end, from: f.from, till: f.to, allDay: f.allDay, place: f.place, memo: f.memo};
+    if (!here()) { // 창을 닫아 두었으면 적은 내용 그대로 다시 연다. 다른 창을 쓰고 있으면 덮지 않는다.
+      if ($('#overlay').firstElementChild || !same()) {
+        EVF.kept = same() ? {seed, r, why, owner} : null;
+        toast(gaddFail(f.title, r));
+        if (EVF.kept) { root.querySelector('.toast')?.insertAdjacentHTML('beforeend', '<button data-act="evBack" data-keep="1">적은 내용 다시 열기</button>'); toastHold(); }
+        return;
+      }
+      evOpen(seed);
+    }
+    evFailed(r, why);
+  }
+  function evFailed(r, why) {
+    EVF.doubt = r.error === 'unsure';
+    evSaving(false);
+    const tab = $('#evTab');
+    $('#evErr').textContent = why; tab.hidden = ['calendar', 'refused'].includes(r.error); // 권한이 없으면 구글 화면에서도 저장되지 않는다
+    tab.dataset.act = EVF.doubt ? 'gcalOpen' : 'evTab'; tab.innerHTML = `${ic('ext')}${EVF.doubt ? '구글 캘린더에서 확인' : '구글 화면에서 저장'}`;
+    (EVF.doubt ? tab : tab.hidden ? $('#overlay .evf-cals button') : $('#askOk'))?.focus();
+  }
+  // 저장에 실패한 때 다른 창을 쓰고 있었으면, 알림의 단추로 적은 내용을 다시 연다.
+  function evBack() {
+    const k = EVF.kept; if (!k || ($('#overlay').firstElementChild && overlayDiscardAsk())) return;
+    EVF.kept = null; root.querySelector('.toast')?.remove();
+    if (k.owner !== gvOwner()) return;
+    evOpen(k.seed); evFailed(k.r, k.why);
+  }
+  async function evSave(tab = false) {
     const f = evRead(), chk = R.gviewNewCheck(f), g = EVF.to === 'google';
+    if ($('#overlay .evf.saving')) return;
     if (!chk.ok) { $('#evErr').textContent = chk.error; $({title: '#evTitle', from: '#evFrom', to: '#evTill'}[chk.field] || '[data-act="dpOpen"][data-id="evStart"]')?.focus(); return; }
+    if (g && !tab && gcalCanAdd()) return evStore(f, chk);
     if (g) {
       if (!gvOpenTab(R.gsyncUrl({title: f.title, dates: chk.dates, details: f.memo, location: f.place}, EVF.cal))) return; // 새 탭이 막히면 적은 내용을 그대로 둔다
-      const c = gcalCfg(); if (c.newCal !== EVF.cal) { c.newCal = EVF.cal; saveLocal(); }
+      evKeepCal(EVF.cal);
       closeOverlay(); toast('구글 작성 화면을 열었습니다. 내용을 확인하고 [저장]을 누르면, 돌아왔을 때 달력에 나타납니다.');
       return;
     }

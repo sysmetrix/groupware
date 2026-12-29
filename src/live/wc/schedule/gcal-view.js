@@ -1,16 +1,16 @@
 // GW 비서 · 구글 캘린더를 비서 화면으로 그리기 (v1.218)
 // 예전에는 구글 퍼가기 화면(iframe)을 그대로 끼워 넣어, 누를 수도 거를 수도 찾을 수도 없었다. 이제 확장이 그 화면에서 읽은 일정으로 월·주·목록을 직접 그린다.
 // - 읽기: 보이지 않는 구글 창 하나로 한 달을 한 번에 읽는다(새 탭 없음). 칸의 '일정 N개'와 읽은 수가 다르면 그 날을 알린다.
-// - 읽은 일정은 저장하지 않는다. 이 탭이 열려 있는 동안만 쓴다. 고치기·지우기는 구글 화면에서 사용자가 한다.
+// - 읽은 일정은 저장하지 않는다. 이 탭이 열려 있는 동안만 쓴다. 새 일정은 이 화면에서 바로 저장하고(new-event.js), 고치기·지우기는 구글 화면에서 사용자가 한다.
 // - 확장이 예전 판이거나 읽지 못하면 예전처럼 구글 원본 화면(schedule/gcal.js)을 보인다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const GV = {owner: '', m: {}, wait: [], run: null, until: 0, bound: false}, GV_TTL = 10 * 60000;
+  const GV = {owner: '', m: {}, wait: [], run: null, until: 0, bound: false, fresh: []}, GV_TTL = 10 * 60000;
   const gvHasBridge = () => document.documentElement.getAttribute('data-bwyfgw-gcal-month') === '1';
   const gvUsable = () => allowed('googleCalendar') && gvHasBridge() && !!String(gcalCfg().email || '').trim();
   const gvOwner = () => currentKey + '|' + gsyncScope(gcalCfg());
   // 그룹웨어 사용자나 구글 계정·캘린더 설정이 바뀌면 앞 자료를 버린다(다른 계정의 일정이 남지 않게).
-  function gvCache() { const o = gvUsable() ? gvOwner() : ''; if (GV.owner !== o) Object.assign(GV, {owner: o, m: {}, wait: [], run: null}); return GV.m; }
+  function gvCache() { const o = gvUsable() ? gvOwner() : ''; if (GV.owner !== o) Object.assign(GV, {owner: o, m: {}, wait: [], run: null, fresh: []}); return GV.m; }
   const gvSlot = mk => gvCache()[mk] || null;
   const gvToday = () => today().replace(/-/g, '');
   function gvState() { const s = S.gcalv = S.gcalv || {date: '', day: '', ev: '', q: '', early: false}; if (!/^\d{8}$/.test(s.date)) { s.date = gvToday(); s.day = s.date; } return s; }
@@ -69,12 +69,51 @@
       else {
         for (const e of d.events) { const c = R.gviewCalOf(e, cals); e.cid = c ? c.id : ''; e.color = c && gcalColorOk(c.color) ? c.color : '#9aa0a6'; if (c && c.name) e.cal = c.name; e.due = /^\[마감\]\s*\S/.test(e.title); e.ro = !e.eid || /holiday/.test(e.calKey); }
         s.data = {events: d.events, missing: d.missing, denied: !!r.denied, settled: r.settled !== false};
+        gvFreshMix(mk);
       }
     }
     gvPaint();
     gvPump();
     // 앞뒤 달을 미리 읽어 두면 달을 넘길 때 기다리지 않는다(이 화면을 보고 있고 할 일이 없을 때만).
     if (S.view === 'gcal' && !s.err && mk === gvMk()) setTimeout(() => { if (S.view === 'gcal' && mk === gvMk()) for (const n of [1, -1]) gvLoad(R.gviewShiftMonth(mk + '01', n).slice(0, 6)); }, 800);
+  }
+  // 방금 저장한 일정은 구글에서 다시 읽힐 때까지 저장한 내용으로 먼저 보인다(3분까지). 읽은 자료에 같은 일정이 나오면 그것으로 바꾼다.
+  function gvFreshMix(mk) {
+    const s = GV.m[mk], days = R.gviewGridDays(mk); if (!s || !s.data) return;
+    GV.fresh = GV.fresh.filter(x => Date.now() - x.at < 180000);
+    s.data.events = s.data.events.filter(e => !e.fresh);
+    for (const x of GV.fresh) {
+      if (x.ev.start > days[days.length - 1] || R.gviewLastDay(x.ev) < days[0]) continue;
+      const real = R.gviewTwins(s.data.events, x.ev).find(e => !(x.old || []).includes(e.eid)), st = gvState();
+      if (real) { if (st.ev === x.ev.key) st.ev = real.key; continue; }
+      s.data.events = R.gviewSort([...s.data.events, x.ev]);
+      if (x.again++ < 3) setTimeout(() => { if (GV.m[mk] === s && GV.fresh.includes(x)) { gvLoad(mk, true); gvPaint(); } }, 6000); // 구글이 퍼가기 화면에 늦게 올리는 때가 있다
+    }
+  }
+  const gvMonthsOf = e => { const out = [], z = e.end.slice(0, 6); for (let d = e.start.slice(0, 6) + '01'; d.slice(0, 6) <= z && out.length < 12; d = R.gviewShiftMonth(d, 1)) out.push(d.slice(0, 6)); return out; };
+  // 저장하기 전에 이미 있던 같은 일정의 주소표. 그 달을 읽어 두지 않았으면 null(모름).
+  const gvTwinIds = (f, cid) => { const ev = R.gviewSaved(f, {id: cid}), s = gvSlot(ev.start.slice(0, 6)); return s && s.data && !s.data.missing.includes(ev.start) ? R.gviewTwins(s.data.events, ev).map(e => e.eid) : null; };
+  function gvAddSaved(f, cid, show = true, old = null) {
+    const c = gcalList(gcalCfg()).find(x => x.id === cid) || {id: cid}, ev = {...R.gviewSaved(f, c), color: gcalColorOk(c.color) ? c.color : '#9aa0a6', fresh: true};
+    GV.fresh.push({ev, old, at: Date.now(), again: 0});
+    for (const mk of new Set([...gvMonthsOf(ev), gvMk()])) if (gvSlot(mk)) { gvFreshMix(mk); gvLoad(mk, true); }
+    if (show && S.view === 'gcal' && !gvState().q.trim()) { gvGo(ev.start); gvPick(ev.start, ev.key); } else gvPaint();
+    return ev;
+  }
+  // 저장 답을 받지 못했을 때 구글을 다시 읽어 새로 생긴 그 일정이 있는지 본다. true 있음, false 없음, null 모름. 구글이 늦게 올리는 때가 있어 25초쯤 되풀이해 본다.
+  async function gvCheckSaved(f, cid, old = null) {
+    const ev = R.gviewSaved(f, {id: cid}), mk = ev.start.slice(0, 6);
+    for (const pause of [0, 4000, 8000, 12000]) {
+      if (pause) await new Promise(r => setTimeout(r, pause));
+      gvLoad(mk, true);
+      for (let i = 0; i < 160 && (gvSlot(mk) || {}).busy; i++) await new Promise(r => setTimeout(r, 250));
+      const s = gvSlot(mk);
+      if (!s || s.busy || s.err || !s.data) return null;
+      const now = R.gviewTwins(s.data.events.filter(e => !e.fresh), ev).map(e => e.eid);
+      if (now.some(x => !(old || []).includes(x))) return old ? true : null; // 저장 전 상태를 모르면 전부터 있던 일정일 수 있다
+      if (s.data.denied || !s.data.settled || s.data.missing.includes(ev.start)) return null;
+    }
+    return false;
   }
   // 구글 화면에서 고치고 돌아오면 다시 읽는다(열고 나서 10분 동안, 돌아올 때마다).
   function gvBack() {
@@ -197,7 +236,7 @@
         <label class="gv-q"><span class="vh">일정 찾기</span>${ic('search')}<input id="gcalQ" type="search" value="${esc(st.q)}" placeholder="제목·장소로 찾기" autocomplete="off"></label></div>
       <div class="gv-sub"><span id="gvStat" class="muted" role="status">${gvStatHtml(mk)}</span>${mode === 'MONTH' && !st.q.trim() ? `<label class="chk"><input type="checkbox" data-act="gvWrap" ${c.wrap ? 'checked' : ''}> 긴 제목 모두 보기</label>` : ''}</div>
       <div id="gvBody">${gvBody()}</div>
-      <p class="muted gv-foot">읽은 일정은 저장하지 않습니다. 고치거나 지우는 일은 구글 화면에서 하고, 돌아오면 자동으로 다시 읽습니다. <button type="button" class="btn sm ghost" data-act="gvEmbed" data-v="1">구글 원본 화면으로 보기</button></p>`;
+      <p class="muted gv-foot">${gcalCanAdd() ? '새 일정은 이 화면에서 바로 저장됩니다. ' : ''}고치거나 지우는 일은 구글 화면에서 하고, 돌아오면 자동으로 다시 읽습니다. <button type="button" class="btn sm ghost" data-act="gvEmbed" data-v="1">구글 원본 화면으로 보기</button></p>`;
   }
   // 글자를 넣는 동안에는 목록만 바꾼다(입력칸을 다시 그리면 한글 조합이 끊긴다).
   function gcalFindInput(t, composing) { gvState().q = t.value; if (composing) return; const b = $('#gvBody'); if (b) b.innerHTML = gvBody(); }
