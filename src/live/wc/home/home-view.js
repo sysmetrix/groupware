@@ -5,10 +5,10 @@
 
   // 홈·채팅 화면의 data-act 처리기 등록소. core/events.js의 default 분기가 HOME_ACTS[act](el, v, e)를 부른다.
   const HOME_ACTS = {};
-  // 왼쪽 메뉴 보기 전환: 펴기(open) · 작게 접기(mini) · 위로 접기/호버(hide). v 지정 시 바로 전환, 없으면 3단 순환.
+  // 왼쪽 메뉴 보기 전환: 펴기(open) · 작게 접기(mini) · 위로 접기/호버(hide). v 지정 시 바로 전환, 'key'([ 단축키)는 작게↔위로 2단 전환, 없으면 3단 순환.
   HOME_ACTS.navMini = (_el, v) => {
     const cur = ['open', 'mini', 'hide'].includes(S.settings.navMode) ? S.settings.navMode : (S.settings.navMini ? 'mini' : 'open');
-    const next = ['open', 'mini', 'hide'].includes(v) ? v : (cur === 'open' ? 'mini' : cur === 'mini' ? 'hide' : 'open');
+    const next = ['open', 'mini', 'hide'].includes(v) ? v : v === 'key' ? (cur === 'mini' ? 'hide' : 'mini') : (cur === 'open' ? 'mini' : cur === 'mini' ? 'hide' : 'open');
     S.settings.navMode = next;
     S.settings.navMini = next !== 'open';
     saveLocal();

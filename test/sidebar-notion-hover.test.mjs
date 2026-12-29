@@ -9,14 +9,19 @@ const home = rd('wc/home/home-view.js');
 const shell = rd('wc/core/shell.js');
 const views = rd('wc/core/views.js');
 const overlays = rd('wc/core/overlays.js');
+const keys = rd('wc/core/timers-keys.js');
 const css = rd('wc.css');
 
-test('사이드바 기본값은 펴져 있으며(navMode: open, navMini: false) 3모드 전환·순환을 지원한다', () => {
+test('사이드바 기본값은 펴져 있으며(navMode: open, navMini: false) 3모드 전환과 [ 키 2단 전환(작게↔위로)을 지원한다', () => {
   assert.match(storage, /const DEFAULT_SETTINGS = \{[^\n]*navMini:\s*false,\s*navMode:\s*'open'/);
   assert.match(storage, /if \(!raw\.navOpenDefV1\)/);
   assert.match(home, /HOME_ACTS\.navMini = \(_el, v\) =>/);
+  assert.match(home, /v === 'key' \? \(cur === 'mini' \? 'hide' : 'mini'\)/);
   assert.match(home, /cur === 'open' \? 'mini' : cur === 'mini' \? 'hide' : 'open'/);
+  assert.match(keys, /BracketLeft' && window\.innerWidth > 900\) \{ HOME_ACTS\.navMini\(null, 'key'\);/);
   assert.match(views, /class="nav-modes"/);
+  assert.match(views, /const NAV_MODE_IC = \{/);
+  assert.match(css, /#wc \.nav-modes button\{[^}]*width:24px;height:24px/);
   assert.match(overlays, /왼쪽 메뉴 고정으로 펴기/);
   assert.match(overlays, /왼쪽 메뉴 작게 접기/);
   assert.match(overlays, /왼쪽 메뉴 위로 접기/);

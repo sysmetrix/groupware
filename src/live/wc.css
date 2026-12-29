@@ -4335,12 +4335,15 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 @media (max-width:600px){.wc .cl-head,.wc .cl-body{padding-inline:16px}.wc .cl-old-row{grid-template-columns:auto 1fr}.wc .cl-old-t{grid-column:1/-1}}
 /* v1.277 사이드바 3모드: 펴기(기본 228px) · 작게 접기(#wc.navmini 72px) · 위로 접기(#wc.navhide 0px + 노션 호버 드로어) */
 #wc .nav-edge{display:none}
-#wc .nav-modes{display:flex;gap:3px;padding:3px;margin:0 0 10px;border-radius:8px;background:var(--soft)}
-#wc .nav-modes button{flex:1;min-height:24px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
-#wc .nav-modes button:hover{color:var(--fg)}
-#wc .nav-modes button.on{background:var(--card);color:var(--fg);font-weight:700;box-shadow:var(--sh-sm),0 0 0 1px var(--line)}
-#wc.navmini .nav-modes{flex-direction:column;gap:2px;padding:2px;margin:0 0 8px}
+#wc .nav-modes{display:flex;justify-content:flex-end;gap:2px;margin:-6px 0 2px;padding:0 2px}
+#wc .nav-modes button{position:relative;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--muted);cursor:pointer}
+#wc .nav-modes button svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#wc .nav-modes button:hover{background:var(--bg-subtle);color:var(--fg)}
+#wc .nav-modes button.on{background:var(--bg-subtle);color:var(--fg)}
+#wc .nav-modes button[data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;top:calc(100% + 4px);right:0;z-index:30;width:max-content;padding:4px 8px;border-radius:4px;background:var(--fg);color:var(--card);font-size:12px;font-weight:500;line-height:1.3;white-space:nowrap;pointer-events:none;box-shadow:var(--sh-sm)}
+#wc.navmini .nav-modes{justify-content:center;gap:4px;margin:-4px 0 4px;padding:0}
 #wc.navmini .nav-modes button.on{display:none}
+#wc.navmini .nav-modes button[data-tip]:is(:hover,:focus-visible)::after{left:0;right:auto}
 @media(max-width:900px){#wc .nav-modes{display:none}}
 @media (min-width:901px){
 #wc.navhide{--navW:0px}
