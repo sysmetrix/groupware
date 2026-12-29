@@ -521,6 +521,8 @@
   }
 
   // 사용 기록의 결과: 결재창까지 다시 읽어 확인했을 때만 done. 신청완료를 시도했지만 확인하지 못했으면 unsure(결재는 사용자가 하므로 세지 않는다).
+  // 신청 준비를 그만뒀을 때 어디까지 했는지 센다(칸 이름만, core/usage.js).
+  const ATT_STEP_AT = [['#askOk', 'attSubmit'], ['[name="att_type"],[name="att_kind"],[name="att_pay"]', 'attType'], ['[name="att_binder"],[data-att-act^="binder"]', 'attBinder'], ['#att_title', 'attTitle'], ['#att_visit,#att_purpose,#att_content,#att_reason,[name="att_tr"],[data-att-act="recentTrip"]', 'attDetail'], ['#att_s_d,#att_e_d,[data-att-act^="quick"],[data-att-act^="time"],[data-att-act^="tp"],[data-att-act^="tl"]', 'attDate']];
   function attOutcome(out) { return !out ? 'unsure' : out.status === 'success' ? 'done' : out.status === 'cancelled' ? 'quit' : out.submitAttempted === false ? 'fail' : 'unsure'; }
 
   // 적은 값으로 다시 열기: 자동 입력이 [신청완료]를 누르기 전에 멈췄을 때만, 준비 창에 적은 값(st)을 그대로 되살린다.

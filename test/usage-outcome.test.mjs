@@ -120,7 +120,7 @@ test('옛 기록을 그대로 읽고 표는 0으로 보인다', () => {
   const s = U.usageSummary(old, {now: T0});
   assert.deepEqual(s.views, [['home', 3]]); assert.ok(s.tasks.every(t => t.start === 0 && t.open === 0));
   assert.deepEqual(U.usageTaskStart(old, 'todo', T0).days[DAY], {...old.days[DAY], task: {todo: 1}});
-  for (const bad of [null, 'x', {}, {days: {[DAY]: {task: 'x'}}}]) assert.equal(U.usageSummary(bad, {now: T0}).tasks.length, 4);
+  for (const bad of [null, 'x', {}, {days: {[DAY]: {task: 'x'}}}]) assert.equal(U.usageSummary(bad, {now: T0}).tasks.length, U.USAGE_TASKS.length);
 });
 
 test('사용 기록 창과 내보내기에 업무별 결과가 표로 나온다', () => {
@@ -238,5 +238,5 @@ test('근태: 결재창까지 확인했을 때만 완료, 시도 뒤 불확실�
   assert.equal(f({status: 'cancelled', submitAttempted: false}), 'quit');
   assert.equal(f(undefined), 'unsure'); assert.equal(f({status: 'failed'}), 'unsure');
   const req = readFileSync(new URL('../src/live/wc/attendance/request.js', import.meta.url), 'utf8');
-  assert.match(req, /usageTask\('attendance'\)[^\n]*if \(!spec\) \{ end\('quit'\); return; \}/);
+  assert.match(req, /usageTask\('attendance'\)[^\n]*if \(!spec\) \{ end\('quit'\);[^\n}]* return; \}/);
 });

@@ -234,13 +234,14 @@ ${!searching && b.budgetTab === 'ledger' ? (ledger ? `<h3>결의 내역 · ${esc
     const valid = () => S.budget === b && (typeof currentKey === 'undefined' || owner === currentKey) && (typeof getUserKey !== 'function' || getUserKey() === owner);
     if (!valid()) return;
     const row = b.table && b.table.rows.find(r => r.code === code);
-    const seq = ++b.seq;
+    const seq = ++b.seq, end = typeof usageTask === 'function' ? usageTask('budget') : () => {};
     b.ledger = {bgtCd: code, name: row ? row.name : code, rows: null}; b.month = ''; b.ledgerQuery = ''; b.ledgerPage = 1; b.budgetTab = 'ledger';
     if (b.keep) budgetKeepApply(code);
     renderMain();
     let res;
     try { res = await GW.budgetLedger({project: b.project, bgtCd: code, year: b.table && b.table.year, gisu: b.table && b.table.gisu}); } catch (e) { res = {error: e.message}; }
-    if (!valid() || seq !== b.seq || !b.ledger || b.ledger.bgtCd !== code) return;
+    if (!valid() || seq !== b.seq || !b.ledger || b.ledger.bgtCd !== code) { end('quit'); return; }
+    end(res.error ? 'fail' : row && res.checkSum !== row.executed ? 'unsure' : 'done'); // 집행액과 합계가 다르면 완료로 세지 않는다
     if (res.error) b.ledger.error = res.error;
     else { if (typeof contractNote === 'function') contractNote('budgetLedger', res); const ok = row ? res.checkSum === row.executed : null; Object.assign(b.ledger, {rows: res.rows, checkSum: res.checkSum, check: ok === null ? '합계' : ok ? `합계 ✓ 집행액 ${won(row.executed)}원과 일치` : `합계 ⚠ 집행액 ${won(row.executed)}원과 ${won(row.executed - res.checkSum)}원 차이`}); }
     if (S.view === 'budget') renderMain();

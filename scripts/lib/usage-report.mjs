@@ -1,6 +1,6 @@
 // 사용 기록 보고서(순수 로직): 내보낸 사용 기록을 읽어 메뉴별 사용, 수정 후보, 동결 후보를 뽑는다.
 // DOM·파일 접근 없음. 입력 파일의 글자는 믿지 않는다: 이름 규칙에 맞는 키와 횟수만 읽고, 버린 것은 개수만 센다.
-import {usageDay, usageNormalize, usageTaskRows, usageTaskCells, USAGE_KINDS, USAGE_KEEP_DAYS, USAGE_RESULTS, USAGE_TASKS, USAGE_TASK_HEAD, USAGE_TASK_NOTE, USAGE_STARTS, USAGE_START_HEAD, USAGE_START_NOTE, usageStartRows, usageStartCells} from '../../src/live/usage.mjs';
+import {USAGE_STEPS, usageDay, usageNormalize, usageTaskRows, usageTaskCells, USAGE_KINDS, USAGE_KEEP_DAYS, USAGE_RESULTS, USAGE_TASKS, USAGE_TASK_HEAD, USAGE_TASK_NOTE, USAGE_STARTS, USAGE_START_HEAD, USAGE_START_NOTE, usageStartRows, usageStartCells} from '../../src/live/usage.mjs';
 
 export const CORE_MENUS = ['today', 'calendar', 'attendance', 'budget'];
 const MENU_ORDER = [...CORE_MENUS, 'approval', 'search', 'report', 'settings', 'home'];
@@ -129,7 +129,7 @@ function overlapPairs(logs) {
 export function buildUsageReport(sources, names, {now = Date.now(), days = 28} = {}) {
   const span = Math.max(1, Math.floor(days) || 28);
   const to = usageDay(now), from = usageDay(Number(now) - (span - 1) * 86400000);
-  const sum = {view: new Map(), act: new Map(), tool: new Map(), toolAi: new Map(), task: new Map(), mixed: new Map()};
+  const sum = {view: new Map(), act: new Map(), tool: new Map(), toolAi: new Map(), task: new Map(), step: new Map(), mixed: new Map()};
   const parentOf = id => names.viewParent[id] || id;
   const label = id => names.views.find(v => v.id === id)?.label || id;
   const menuIds = [...MENU_ORDER, ...names.views.map(v => v.id).filter(id => !names.viewParent[id] && !MENU_ORDER.includes(id))];
@@ -218,6 +218,7 @@ export function buildUsageReport(sources, names, {now = Date.now(), days = 28} =
     activeDays: Math.max(dates.size, ...summaries.map(s => Math.min(s.activeDays, span))),
     menus, viewTotal: total, errors, freeze,
     tasks: usageTaskRows(Object.fromEntries(sum.task)),
+    steps: USAGE_STEPS.filter(([k]) => sum.step.has(k)).map(([k, label]) => [label, sum.step.get(k)]),
     starts: usageStartRows(start, from, to),
     totals: {views: names.views.length, acts: names.acts.length, tools: allTools.length},
     uncountedActs: names.uncountedActs || [],
@@ -260,7 +261,7 @@ export function formatUsageReport(r, {top = 10, version = ''} = {}) {
     `핵심 4 합계: ${core}회${r.viewTotal ? ` (${pct(core / r.viewTotal)})` : ''}`);
 
   out.push('', '## 업무별 결과', '');
-  if (r.tasks.some(t => t.start)) out.push(table(USAGE_TASK_HEAD, r.tasks.map(usageTaskCells)), '', USAGE_TASK_NOTE);
+  if (r.tasks.some(t => t.start)) out.push(table(USAGE_TASK_HEAD, r.tasks.map(usageTaskCells)), '', USAGE_TASK_NOTE, ...(r.steps.length ? ['', `근태 신청을 그만두기 직전에 만진 칸: ${r.steps.map(([k, n]) => `${k} ${n}회`).join(', ')}`] : []));
   else out.push('- 기록이 없습니다. 예전 버전에서 내보낸 파일에는 이 기록이 들어 있지 않습니다.');
 
   out.push('', '## 시작 시간', '');
