@@ -23,7 +23,7 @@
   };
   const getPrefix = () => 'bwyfgw:wc:' + currentKey + ':';
 
-  // 큰 자료는 IndexedDB에 둔다. 정책 동향 목록·시군 인구(약 2MB)는 localStorage 한도(약 5MB)의 절반 가까이를 차지해 옮겼다(v1.282).
+  // 큰 자료는 IndexedDB에 둔다. 정책 동향 목록·시군 인구(약 2MB)는 localStorage 한도(약 5MB)의 절반 가까이를 차지해 옮겼다(v1.283).
   const IDB_KEYS = new Set(['patterns', 'routing', 'policyCache', 'policyPopG']);
   const idbMem = new Map(), idbGone = new Set();
   let idbDb = null, idbStarted = false, idbReady = Promise.resolve();

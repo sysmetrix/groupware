@@ -1,4 +1,4 @@
-// 큰 자료(정책 동향)를 IndexedDB로 옮기기: 옮기는 중·실패·계정 전환에서 자료가 남는지(v1.282)
+// 큰 자료(정책 동향)를 IndexedDB로 옮기기: 옮기는 중·실패·계정 전환에서 자료가 남는지(v1.283)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

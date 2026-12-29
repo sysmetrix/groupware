@@ -1,4 +1,4 @@
-// 업데이트 내역 창은 하루 한 번(v1.282)
+// 업데이트 내역 창은 하루 한 번(v1.283)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
