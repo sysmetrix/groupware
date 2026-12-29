@@ -8,7 +8,7 @@ const read = p => fs.readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 test('P2-6 실효 완결: manifest.json에 storage 권한 포함 및 비차량 예약 딥링크 연결', async () => {
   const build = await read('scripts/live-build.mjs');
   const readTools = await read('src/live/wc/chat/tools-read.js');
-  assert.match(build, /permissions: \['scripting', 'storage'\]/);
+  assert.match(build, /permissions: \['scripting', 'storage', 'favicon'\]/);
   assert.match(readTools, /view: 'resource', \.\.\.\(dIso \? \{v: `,\$\{dIso\.replace\(\/-\/g, ''\)\}`\} : \{\}\)/);
 });
 

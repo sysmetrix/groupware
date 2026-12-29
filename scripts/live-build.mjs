@@ -785,7 +785,8 @@ export async function build({outDir = DEFAULT_OUT_DIR, copyTo = null, root = ROO
     icons: {16: 'icon16.png', 48: 'icon48.png', 128: 'icon128.png'},
     // 구글 캘린더 대조(calendar.google.com 읽기 전용) 및 AI 도우미(generativelanguage.googleapis.com, api.openai.com, api.anthropic.com 중 연결한 곳, API 키를 서비스 워커에 격리).
     // gw.bwyf.or.kr: 확장 새로고침·업데이트 때 이미 열린 그룹웨어 탭에 새 다리(bridge.js)를 다시 넣기 위한 것(콘텐츠 스크립트와 같은 범위).
-    permissions: ['scripting', 'storage'],
+    // favicon: 즐겨찾기에 그 사이트의 아이콘을 보이려고 브라우저가 이미 가진 아이콘을 읽는다(v1.280). 방문 기록이나 페이지 내용은 읽지 않는다.
+    permissions: ['scripting', 'storage', 'favicon'],
     // MCP 연결 점검은 확장 전용 화면에서 사용자가 지정한 HTTPS 호스트만 선택적으로 승인한다.
     optional_host_permissions: ['https://*/*'],
     options_page: 'agent-hub.html',

@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **core** | · | 11 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 7 | 8 |  | 5 |
 | **home** | 48 | · | 17 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  |  | 2 | 3 |  |
-| **todo** | 57 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
+| **todo** | 58 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
 | **schedule** | 39 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |  |
 | **attendance** | 44 | 4 |  | 11 | · |  | 5 | 4 | 1 | 2 |  |  |  |  |  |
 | **budget** | 44 | 2 | 8 | 1 |  | · | 4 | 16 | 1 | 2 |  |  |  |  |  |
@@ -16,9 +16,9 @@
 | **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |  |
 | **chat** | 50 | 5 | 12 | 10 | 8 | 4 | 21 | 11 | 3 | · | 4 |  |  |  | 2 |
-| **settings** | 45 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  |  | 1 |  |
-| **report** | 36 | 1 | 4 |  |  | 2 | 2 | 1 | 2 | 5 |  | · |  |  |  |
-| **policy** | 23 | 2 | 1 |  |  |  |  |  |  |  | 2 |  | · | 1 |  |
+| **settings** | 46 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  |  | 1 |  |
+| **report** | 36 | 1 | 4 |  |  | 2 | 2 | 3 | 2 | 5 |  | · |  |  |  |
+| **policy** | 25 | 2 | 1 |  |  |  |  |  |  |  | 2 |  | · | 1 |  |
 | **outlook** | 11 | 2 |  |  |  |  |  |  |  |  |  |  | 3 | · |  |
 | **monitor** | 29 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  |  | · |
 
@@ -26,23 +26,23 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1124: 다른 영역 596, 같은 영역 다른 파일 418, 같은 파일 68, 조각 밖 42.
+전체 1153: 다른 영역 604, 같은 영역 다른 파일 435, 같은 파일 69, 조각 밖 45.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 184 | 122 | 49 | 1 | 12 |
+| core | 195 | 122 | 59 | 2 | 12 |
 | home | 70 | 57 | 9 | 1 | 3 |
-| todo | 147 | 48 | 85 | 11 | 3 |
+| todo | 148 | 49 | 85 | 11 | 3 |
 | schedule | 34 | 31 | 2 | 1 | 0 |
 | attendance | 88 | 36 | 51 | 0 | 1 |
 | budget | 98 | 52 | 33 | 13 | 0 |
 | work | 78 | 40 | 24 | 7 | 7 |
-| drafting | 36 | 21 | 11 | 3 | 1 |
+| drafting | 39 | 21 | 11 | 3 | 4 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 189 | 87 | 85 | 15 | 2 |
 | settings | 45 | 36 | 5 | 1 | 3 |
-| report | 30 | 27 | 3 | 0 | 0 |
-| policy | 82 | 15 | 61 | 0 | 6 |
+| report | 37 | 34 | 3 | 0 | 0 |
+| policy | 89 | 15 | 68 | 0 | 6 |
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 12 | 10 | 0 | 0 | 2 |
 
@@ -91,7 +91,7 @@
 | `openResultPlanPicker` | drafting/draft-engine.js | core/overlays.js |
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
-| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/fav.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
+| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/fav-sync.js, core/fav.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
 | `homeInfoKick` | home/home-view.js | core/views.js |
 | `homeKey` | home/home-rail.js | core/timers-keys.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
@@ -199,7 +199,7 @@
 | `todoDraftPut` | todo/todo.js | core/views.js |
 | `todoEnter` | todo/todo-handlers.js | core/timers-keys.js |
 | `todoFind` | todo/todo.js | core/shell.js, core/views.js |
-| `todoGwOk` | todo/todo.js | core/lifecycle.js |
+| `todoGwOk` | todo/todo.js | core/fav-sync.js, core/lifecycle.js |
 | `todoHasChanges` | todo/todo-handlers.js | core/views.js |
 | `todoInput` | todo/todo-handlers.js | core/events.js |
 | `todoKanbanDrop` | todo/todo-views.js | core/events.js |
@@ -561,11 +561,11 @@
 | `getPendingPlansList` | drafting/draft-engine.js | chat, home, report, todo |
 | `installGuard` | drafting/draft-engine.js | attendance, budget, chat, safety |
 | `learning` | drafting/draft-engine.js | safety |
-| `learnPatterns` | drafting/draft-engine.js | budget, chat, todo |
+| `learnPatterns` | drafting/draft-engine.js | budget, chat, report, todo |
 | `openDraftFrame` | drafting/draft-engine.js | work |
 | `openPaymentHub` | drafting/payment-goods.js | budget, core |
 | `openResultPlanPicker` | drafting/draft-engine.js | chat, core |
-| `patLoad` | drafting/draft-engine.js | budget |
+| `patLoad` | drafting/draft-engine.js | budget, report |
 | `patModel` | drafting/draft-engine.js | work |
 | `payPlanChanged` | drafting/payment-goods.js | core |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core |
@@ -759,7 +759,7 @@
 | `S.apFD` | work |  |  | 2 |
 | `S.apFOpen` | work |  |  | 2 |
 | `S.apSrch` | work |  |  | 2 |
-| `S.apEpoch` | core |  |  | 3 |
+| `S.apEpoch` | core |  |  | 4 |
 | `S.apMore` | work |  |  | 3 |
 | `S.apPages` | work |  |  | 2 |
 | `S.apTab` | work |  |  | 3 |

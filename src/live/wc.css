@@ -4030,12 +4030,18 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 @media(max-width:380px){#wc header .hg{gap:0}#wc header .home{margin-left:2px;padding:0 2px}#wc>header{gap:2px;padding-left:4px;padding-right:4px}}
 /* ===== 머리줄 끝 ===== */
 
-#wc .fav-g{display:grid;place-items:center;flex:none;box-sizing:border-box;width:20px;height:20px;overflow:hidden;border:1.5px solid var(--muted);border-radius:4px;color:var(--fg);font-size:12px;font-weight:700;line-height:1}
+/* v1.280 사이트 아이콘: 아이콘은 흰 바탕(어두운 화면에서도 제 색으로 보이게), 없으면 글자 */
+#wc .fav-g{display:grid;place-items:center;flex:none;box-sizing:border-box;width:28px;height:28px;overflow:hidden;border:1px solid var(--line2);border-radius:8px;background:var(--soft);color:var(--fg);font-size:13px;font-weight:700;line-height:1}
+#wc .fav-g.pic{background:var(--white)}
+#wc .fav-g img{display:block;width:20px;height:20px;object-fit:contain}
+#wc .it .fav-g{width:20px;height:20px;border-radius:4px;font-size:12px}#wc .it .fav-g img{width:16px;height:16px}
+#wc .fav-rows .fav-g{width:36px;height:36px;font-size:14px}#wc .fav-rows .fav-g img{width:24px;height:24px}
+#wc .fav-menu .mi{min-height:44px;font-weight:500}
 #wc .fav-menu a.mi{color:var(--fg);text-decoration:none}
 #wc .fav-menu .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wc .fav-menu .mi>.i{flex:none;width:16px;height:16px;color:var(--muted)}
 #wc .fav-menu>div.mi{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
-#wc .fav-menu>div.mi>.i{width:20px;height:20px}
+#wc .fav-menu>div.mi>.i{width:20px;height:20px;margin:0 4px}
 #wc .dlg.fav-dlg{width:min(600px,94vw)}
 #wc .fav-dlg p.muted{margin:0 0 12px;font-size:13px;color:var(--muted)}
 #wc .fav-add{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:10px;align-items:end}
@@ -4046,17 +4052,18 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc .fav-dlg .fav-say.err{color:var(--hi)}
 #wc .fav-rows{list-style:none;margin:0 0 14px;padding:0;border-top:1px solid var(--line)}
 #wc .fav-rows li{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--line)}
+#wc .fav-rows li.fav-more{justify-content:space-between;border-bottom:0;font-size:13px}
 #wc .fav-t{flex:1;min-width:0;display:grid;line-height:1.4}
 #wc .fav-t :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wc .fav-t b{font-size:14px;font-weight:600}#wc .fav-t small{font-size:12px}
 #wc .fav-b{display:flex;flex:none;gap:2px}
 #wc .fav-b .btn{padding:0 9px;color:var(--fg-secondary)}#wc .fav-b .fav-mv{min-width:30px;padding:0}#wc .fav-b [aria-disabled="true"]{opacity:.35;cursor:default}
-#wc .fav-rows li.fav-edit{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 84px;align-items:end;padding:12px 0}
+#wc .fav-rows li.fav-edit{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 120px;align-items:end;padding:12px 0}
 #wc .fav-edit .acts{grid-column:1/-1;display:flex;justify-content:flex-end}
 #wc .fav-sync{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;min-height:32px;font-size:13px}
 #wc .fav-sw{display:inline-flex;align-items:center;gap:8px;min-height:24px;font-weight:600;cursor:pointer}
 #wc .fav-sync-t{flex:1 1 240px;color:var(--muted);line-height:1.5}#wc .fav-sync-t.err{color:var(--hi)}
-@media(max-width:560px){#wc .fav-add,#wc .fav-rows li.fav-edit{grid-template-columns:minmax(0,1fr)}#wc .fav-rows li:not(.fav-edit,.fav-empty){flex-wrap:wrap}#wc .fav-t{flex-basis:calc(100% - 40px)}#wc .fav-b{margin-left:auto}#wc .fav-b .btn{min-height:40px}}
+@media(max-width:560px){#wc .fav-add,#wc .fav-rows li.fav-edit{grid-template-columns:minmax(0,1fr)}#wc .fav-rows li:not(.fav-edit,.fav-empty){flex-wrap:wrap}#wc .fav-t{flex-basis:calc(100% - 56px)}#wc .fav-b{margin-left:auto}#wc .fav-b .btn{min-height:40px}}
 /* 휴대폰(폭 480px 이하): 왼쪽 메뉴를 아래 탭으로 내리고, 줄·달력·원래 화면을 손가락으로 쓸 수 있게 한다(core/lifecycle.js의 phoneFit이 폭을 맞춘다). */
 @media(max-width:480px){
 #wc.nopane{--navW:0px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}

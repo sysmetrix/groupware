@@ -2,9 +2,9 @@
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
   // ---------- 즐겨찾기 (v1.268) ----------
   // 주소는 R.favClean 이 http·https 만 남긴다. renderNav 가 먼저 부를 수 있어 상태는 함수 안에서 만든다.
-  function favList() { return R.favClean(S.settings.favLinks); }
+  // favOwn: 목록을 바꾼 적이 있음(1 기본 목록에서 시작, 2 내 목록). 없으면 기본 즐겨찾기를 보이고 아무것도 저장하지 않는다(v1.280).
+  function favList() { return R.favShown(S.settings.favLinks, S.settings.favOwn); }
   function favState() { return favState.st ||= {edit: ''}; } // edit: 고치는 중인 항목 id
-  function favGlyph(f) { return `<span class="fav-g" aria-hidden="true">${esc(R.favMark(f))}</span>`; }
   function favLink(f, cls, body, extra = '') { return `<a class="${cls}" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" data-act="favOpen" data-v="${esc(f.id)}" ${extra}>${favGlyph(f)}<span class="lb">${esc(f.name)}</span>${body}</a>`; }
   // 메뉴 맨 아래(설정 밑)에 단추 하나만 둔다(2026-12-29 사용자 결정: 링크를 늘어놓지 않는다). 목록은 누르면 옆에 뜬다.
   function favNavHtml() {
@@ -41,29 +41,31 @@
     window.postMessage({bwyfgw: 'fav-open', id: ask, url: f.url}, location.origin);
   }
   function favMenuHtml() {
-    return `<div class="menu fav-menu" role="menu" data-stop="1" aria-label="즐겨찾기"><div class="mh">즐겨찾기</div>${favList().map(f => favLink(f, 'mi', ic('ext'), 'role="menuitem"')).join('')}<div class="mi" role="menuitem" data-act="favManage">${ic('gear')}추가·관리</div></div>`;
+    return `<div class="menu fav-menu" role="menu" data-stop="1" aria-label="즐겨찾기"><div class="mh">즐겨찾기</div>${favList().map(f => favLink(f, 'mi', ic('ext'), `role="menuitem" title="${esc(R.favHost(f.url))}"`)).join('')}<div class="mi" role="menuitem" data-act="favManage">${ic('gear')}추가·관리</div></div>`;
   }
   // ---- 관리 창 ----
   const favField = (id, label, value, holder, max) => `<label class="fav-f">${esc(label)}<input class="inp" id="${esc(id)}" value="${esc(value)}" placeholder="${esc(holder)}" ${max ? `maxlength="${Number(max)}"` : 'inputmode="url"'} autocomplete="off" spellcheck="false"></label>`;
   function favRowsHtml() {
-    const list = favList(), st = favState();
-    if (!list.length) return '<li class="fav-empty muted">아직 담은 즐겨찾기가 없습니다. 위에 주소를 적고 추가하세요.</li>';
+    const list = favList(), st = favState(), gone = R.favMissing(list);
+    const more = gone.length && list.length < R.FAV_MAX ? `<li class="fav-more"><span class="muted">기본 즐겨찾기 중 빠진 것: ${esc(gone.map(f => f.name).join(', '))}</span><button type="button" class="btn sm" data-act="favDefault">다시 넣기</button></li>` : '';
+    if (!list.length) return '<li class="fav-empty muted">아직 담은 즐겨찾기가 없습니다. 위에 주소를 적고 추가하세요.</li>' + more;
     return list.map((f, i) => {
-      if (st.edit === f.id) return `<li class="fav-edit">${favField('favEUrl', '주소', f.url, 'https://')}${favField('favEName', '이름', f.name, '비우면 주소에서 가져옵니다', R.FAV_NAME)}${favField('favEMark', '표시 글자', f.mark || '', R.favMark({name: f.name}), 1)}<div class="acts"><button type="button" class="btn sm" data-act="favCancel">취소</button><button type="button" class="btn sm primary" data-act="favSave">저장</button></div></li>`;
+      if (st.edit === f.id) return `<li class="fav-edit">${favField('favEUrl', '주소', f.url, 'https://')}${favField('favEName', '이름', f.name, '비우면 주소에서 가져옵니다', R.FAV_NAME)}${favField('favEMark', '표시 글자', f.mark || '', '비우면 아이콘', 1)}<div class="acts"><button type="button" class="btn sm" data-act="favCancel">취소</button><button type="button" class="btn sm primary" data-act="favSave">저장</button></div></li>`;
       const b = (act, label, text, more = '', cls = '') => `<button type="button" class="btn sm ghost ${cls}" data-act="${act}" data-v="${esc(f.id)}" ${more} aria-label="${esc(f.name + ' ' + label)}">${text}</button>`;
       return `<li>${favGlyph(f)}<span class="fav-t"><b>${esc(f.name)}</b><small class="muted">${esc(R.favHost(f.url))}</small></span><span class="fav-b">${b('favMove', '위로', '↑', `data-d="-1" ${i ? '' : 'aria-disabled="true"'}`, 'fav-mv')}${b('favMove', '아래로', '↓', `data-d="1" ${i < list.length - 1 ? '' : 'aria-disabled="true"'}`, 'fav-mv')}${b('favEdit', '수정', '수정')}${b('favDel', '삭제', '삭제')}</span></li>`;
-    }).join('');
+    }).join('') + more;
   }
   function favManage() {
     if (!lastOverlayFocus) lastOverlayFocus = root.activeElement;
     favState().edit = '';
     S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg fav-dlg" data-stop="1" role="dialog" aria-label="즐겨찾기 관리"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2>즐겨찾기 관리</h2>
-<p class="muted">왼쪽 메뉴의 즐겨찾기를 누르면 아래 순서로 표시됩니다.</p>
+<p class="muted">왼쪽 메뉴의 즐겨찾기를 누르면 아래 순서로 표시됩니다. 처음 보는 사이트는 아이콘을 가져오려고 뒤에서 잠깐 열었다 닫습니다.</p>
 <div class="fav-add">${favField('favUrl', '주소', '', 'https://')}${favField('favName', '이름', '', '비우면 주소에서 가져옵니다', R.FAV_NAME)}<button type="button" class="btn primary" data-act="favAdd">추가</button></div>
 <p id="favSay" class="fav-say" role="status"></p><ul id="favRows" class="fav-rows">${favRowsHtml()}</ul>
 <div id="favSync" class="fav-sync"></div></div></div>`;
     if (typeof favSyncPaint === 'function') favSyncPaint();
+    favIcoLoad();
     setTimeout(() => $('#favUrl')?.focus(), 30);
   }
   // 창 전체를 다시 그리지 않고 목록만 바꾼다(적던 칸과 스크롤이 남고 창이 깜빡이지 않는다).
@@ -92,35 +94,36 @@
     lastOverlayFocus = [...root.querySelectorAll('header .fav-hb, #nav .fav-star')].find(x => x.getClientRects().length) || null;
   }
   function favStore(list) {
+    S.settings.favOwn ||= R.favClean(S.settings.favLinks).length ? 2 : 1;
     S.settings.favLinks = list;
-    const ok = saveLocal(); renderNav();
+    const ok = saveLocal(); renderNav(); favIcoLoad();
     if (ok && typeof favSyncSchedule === 'function') favSyncSchedule();
     return ok ? '' : ' 이 브라우저에 저장하지 못했습니다. 저장 공간을 확인하세요.';
   }
   // Enter: 추가 칸이면 추가, 고치는 칸이면 저장
   function favEnter(t) { HOME_ACTS[t.id.startsWith('favE') ? 'favSave' : 'favAdd'](); }
-  HOME_ACTS.favMenu = el => { if (S.menuOpen === 'fav') { closeOverlay(); return; } closeOverlay(); if (!favList().length) { favManage(); return; } openMenu('fav', el); };
+  HOME_ACTS.favMenu = el => { if (S.menuOpen === 'fav') { closeOverlay(); return; } closeOverlay(); if (!favList().length) { favManage(); return; } openMenu('fav', el); favIcoLoad(); };
   HOME_ACTS.favOpen = (el, v, e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (S.menuOpen === 'fav') closeOverlay(); favGo(v); };
   HOME_ACTS.favManage = () => favManage();
   HOME_ACTS.favAdd = () => {
-    const r = R.favAdd(S.settings.favLinks, {url: $('#favUrl').value, name: $('#favName').value});
+    const r = R.favAdd(favList(), {url: $('#favUrl').value, name: $('#favName').value});
     if (!r.ok) { favSayErr(r.error, '#favUrl'); return; }
-    const bad = favStore(r.list);
+    const bad = favStore(r.list); favIcoVisit(r.item);
     $('#favUrl').value = ''; $('#favName').value = '';
     favPaint(`추가했습니다: ${r.item.name}.${bad}`, {err: !!bad}); $('#favUrl').focus();
   };
   HOME_ACTS.favEdit = (el, v) => { favState().edit = v; favPaint(); $('#favEName')?.select(); };
   HOME_ACTS.favCancel = () => { const id = favState().edit; favState().edit = ''; favPaint('', {focus: `[data-act="favEdit"][data-v="${id}"]`}); };
   HOME_ACTS.favSave = () => {
-    const id = favState().edit, r = R.favEdit(S.settings.favLinks, id, {url: $('#favEUrl').value, name: $('#favEName').value, mark: $('#favEMark').value});
+    const id = favState().edit, r = R.favEdit(favList(), id, {url: $('#favEUrl').value, name: $('#favEName').value, mark: $('#favEMark').value});
     if (!r.ok) { favSayErr(r.error, '#favEUrl'); return; }
-    const bad = favStore(r.list); favState().edit = '';
+    const bad = favStore(r.list); favState().edit = ''; favIcoVisit(r.item);
     favPaint(`저장했습니다: ${r.item.name}.${bad}`, {err: !!bad, focus: `[data-act="favEdit"][data-v="${id}"]`});
   };
   HOME_ACTS.favMove = (el, v) => {
     const d = Number(el.dataset.d);
     if (el.getAttribute('aria-disabled') === 'true') { $('#favSay').classList.remove('err'); $('#favSay').textContent = d < 0 ? '맨 위에 있습니다.' : '맨 아래에 있습니다.'; return; } // 초점을 다른 단추로 옮기지 않는다(연달아 누르면 도로 내려가지 않게)
-    const list = R.favMove(S.settings.favLinks, v, d), at = list.findIndex(f => f.id === v), bad = favStore(list);
+    const list = R.favMove(favList(), v, d), at = list.findIndex(f => f.id === v), bad = favStore(list);
     if (at < 0) { favPaint('다른 탭에서 지운 즐겨찾기입니다.', {err: true}); return; }
     favPaint(`${list[at].name}: ${at + 1}번째로 옮겼습니다.${bad}`, {err: !!bad, focus: `[data-act="favMove"][data-v="${v}"][data-d="${d}"]`});
   };
@@ -133,5 +136,9 @@
     S.undo[S.undo.length - 1].after = async () => ({ok: !full, text});
     const bad = favStore(R.favDrop(list, v));
     favPaint(`삭제했습니다: ${f.name}.${bad}`, {err: !!bad, undo: true}); $('#favSay [data-act="favUndo"]')?.focus();
+  };
+  HOME_ACTS.favDefault = () => {
+    const add = R.favMissing(favList()), list = R.favMerge(favList(), add), n = list.length - favList().length, bad = favStore(list);
+    favPaint(`기본 즐겨찾기 ${n}개를 넣었습니다.${n < add.length ? ` ${R.FAV_MAX}개까지만 담을 수 있습니다.` : ''}${bad}`, {err: !!bad, focus: '[data-act="favEdit"]'});
   };
   HOME_ACTS.favUndo = () => { undo(); $('#favUrl')?.focus(); };

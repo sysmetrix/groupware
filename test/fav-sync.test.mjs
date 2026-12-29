@@ -186,6 +186,24 @@ test('즐겨찾기가 없는 사람에게는 기록을 만들지 않고, 끄면 
   b.ctx.HOME_ACTS.favSyncSet({checked: true}); await b.flush(); assert.equal(gw.rows.length, 1);
 });
 
+test('기본 즐겨찾기만 보이는 PC는 다른 PC에서 지운 기본 항목을 되살리지 않고, 바꾸기 전에는 기록도 만들지 않는다', async () => {
+  const D = F.FAV_DEFAULTS, gw = fakeGw(), a = pc(gw), b = pc(gw), c = pc(gw), shown = p => names(F.favShown(p.ctx.S.settings.favLinks, p.ctx.S.settings.favOwn));
+  await a.sync(); assert.equal(gw.rows.length, 0); assert.equal(shown(a), names(D));
+  a.ctx.S.settings.favOwn = 1; a.set(F.favDrop(D, D[0].id)); await a.sync(); // 하나를 지움(favStore가 하는 일)
+  await b.sync(); assert.equal(shown(b), names(D.slice(1)), '손대지 않은 PC');
+  c.ctx.S.settings.favOwn = 1; c.set(F.favAdd(D, {url: 'x.example.com', name: 'x'}).list); await c.sync(); await a.sync(); // 맞추기 전에 추가한 PC
+  assert.equal(shown(c), names(D.slice(1)) + 'x'); assert.equal(shown(a), shown(c));
+  a.set([]); await a.sync(); await b.sync(); assert.equal(shown(b), '', '모두 지운 것도 맞춰진다');
+  const gw2 = fakeGw(), e = pc(gw2), f = pc(gw2); e.ctx.S.settings.favOwn = 1; e.set([]); await e.sync(); await f.sync(); assert.equal(shown(f), '', '처음부터 모두 지운 사람');
+});
+
+test('기본 항목을 지운 뒤 되돌리거나 다시 넣으면 맞추는 중이어도 남고, 맞추기 전에 지운 것은 다른 PC에도 전해진다', async () => {
+  const D = F.FAV_DEFAULTS, start = () => { const gw = fakeGw(), a = pc(gw); a.ctx.S.settings.favOwn = 1; a.set(F.favDrop(D, D[0].id)); return {gw, a}; };
+  { const {gw, a} = start(), real = gw.todoCreate; gw.todoCreate = async p => { const r = await real(p); a.set(F.favClean(D)); return r; }; await a.sync(); await a.sync(); assert.equal(names(a.list), names(D), '쓰는 사이 되돌림'); }
+  { const {gw, a} = start(), real = gw.todoList; let n = 0; gw.todoList = async () => { if (n++ === 1) throw new Error('끊김'); return real(); }; await a.sync(); a.set(F.favMerge(a.list, D)); await a.sync(); await a.sync(); assert.equal(a.list.length, 3, '확인 읽기가 끊긴 뒤 다시 넣음'); const b = pc(gw); await b.sync(); assert.equal(b.list.length, 3); }
+  { const gw = fakeGw(), a = pc(gw), b = pc(gw); a.ctx.S.settings.favOwn = 1; a.set(F.favAdd(D, {url: 'x.example.com', name: 'x'}).list); await a.sync(); b.ctx.S.settings.favOwn = 1; b.set(F.favDrop(D, D[0].id)); await b.sync(); await a.sync(); assert.equal(names(b.list), names(D.slice(1)) + 'x', '맞추기 전에 지운 기본 항목'); assert.equal(names(a.list), names(b.list)); }
+});
+
 test('계정이 바뀌면 앞 계정의 목록을 쓰지 않는다', async () => {
   const gw = fakeGw(), a = pc(gw, mk('a')), real = gw.todoList; gw.todoList = async () => { const r = await real(); a.ctx.currentKey = 'u2'; return r; };
   await a.sync(); assert.equal(gw.writes, 0);

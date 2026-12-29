@@ -1,5 +1,5 @@
 // GW 비서 · 왼쪽 메뉴 즐겨찾기(자주 쓰는 웹서비스 바로가기) 순수 함수. 저장·화면은 wc/core/fav.js.
-// 원칙: http·https 주소만 받는다 / 아이디·비밀번호가 든 주소는 받지 않는다 / 사이트 아이콘을 받으려고 바깥에 주소를 보내지 않는다(이름 첫 글자로 표시).
+// 원칙: http·https 주소만 받는다 / 아이디·비밀번호가 든 주소는 받지 않는다 / 사이트 아이콘을 받으려고 다른 회사 서버에 주소를 보내지 않는다(찾는 순서는 wc/core/fav-icon.js, 끝내 없으면 이름 첫 글자).
 
 import {tdMetaCompose, favSyncIsRecord} from './todo-plan.mjs';
 
@@ -45,6 +45,24 @@ export function favClean(list, max = FAV_MAX) {
     ids.add(id); urls.add(r.url); out.push(favItem(id, x.name, r.url, x.mark));
   }
   return out;
+}
+/** 기본 즐겨찾기(2026-12-30 사용자 결정). 아직 손대지 않은 사람에게 보이며, 누구나 고치고 지울 수 있다. */
+export const FAV_DEFAULTS = favClean([
+  {name: 'KPI 실적관리', url: 'https://bwyf-kpi.vercel.app/'},
+  {name: '설문 분석기', url: 'https://youth-survey-tool.vercel.app/'},
+  {name: '한글 변환기', url: 'https://to-hwpx.vercel.app/#/start'},
+]);
+/** 화면에 보일 목록. own: 이 사람이 목록을 바꾼 적이 있음(그러면 비어 있어도 그대로 둔다). */
+export const favShown = (list, own) => { const l = favClean(list); return l.length || own ? l : favClean(FAV_DEFAULTS); };
+/** 목록에 없는 기본 즐겨찾기. */
+export const favMissing = list => { const has = new Set(favClean(list).map(f => f.url)); return FAV_DEFAULTS.filter(f => !has.has(f.url)); };
+/** 사이트 아이콘으로 써도 되는 그림 값인지(확장이 준 PNG만). */
+export const favIconOk = d => typeof d === 'string' && d.length < 30000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(d);
+/** 사이트 첫 자리의 아이콘 주소. 내부망·IP·http 주소는 브라우저가 권한을 묻거나 막으므로 비운다. */
+export function favIconSite(url) {
+  let u; try { u = new URL(url); } catch { return ''; }
+  if (u.protocol !== 'https:' || !u.hostname.includes('.') || /^[\d.]+$|^\[|\.(?:local|internal|lan|home|localhost)$/i.test(u.hostname)) return '';
+  return u.origin + '/favicon.ico';
 }
 /** 추가. {ok, list, item} 또는 {ok: false, error} */
 export function favAdd(list, {name = '', url = '', mark = ''} = {}) {

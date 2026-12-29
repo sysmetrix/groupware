@@ -939,6 +939,61 @@ function handleFavPort(port) {
   });
 }
 
+// v1.280 즐겨찾기 아이콘: 브라우저가 이미 가진 사이트 아이콘(Favicon API, 'favicon' 권한)만 읽는다. 사이트나 바깥 서버에 묻지 않는다.
+// 가 본 적 없는 사이트에는 크롬이 지구본 그림을 준다. 있을 수 없는 주소의 답과 같으면 없는 것으로 본다.
+async function favIconRead(url) {
+  const r = await fetch(chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(url) + '&size=48'));
+  const b = r.ok ? new Uint8Array(await r.arrayBuffer()) : [];
+  if (b.length < 60 || b.length > 20000 || b[0] !== 0x89 || b[1] !== 0x50) return '';
+  let s = '';
+  for (const x of b) s += String.fromCharCode(x);
+  return 'data:image/png;base64,' + btoa(s);
+}
+async function favIcons(urls) {
+  const none = await favIconRead('https://none.invalid/'), icons = {};
+  await Promise.all(urls.map(async u => { const d = await favIconRead(u).catch(() => ''); if (d && d !== none) icons[u] = d; }));
+  return icons;
+}
+// 방금 추가한 처음 보는 사이트: 뒤쪽 탭으로 잠깐 열어 크롬이 아이콘을 받게 한 뒤 닫는다(아이콘 위치는 사이트마다 달라 열어 봐야 안다). 한 번에 하나, 길어도 12초.
+// 그 사이 사용자가 그 탭을 한 번이라도 눌러 봤으면 닫지 않는다.
+let favVisitQ = Promise.resolve(), favVisitWait = 500, favVisits = 0; // favVisits: 열어 보는 중이면 확장이 스스로 새로고침하지 않는다(탭이 남는다)
+async function favIconVisit(url, from) {
+  const none = await favIconRead('https://none.invalid/'), look = async () => { const d = await favIconRead(url).catch(() => ''); return d === none ? '' : d; };
+  let d = await look();
+  if (d) return d;
+  const tab = await chrome.tabs.create(Object.assign({url, active: false}, from && from.id !== undefined ? {windowId: from.windowId, index: from.index + 1} : {}));
+  let seen = false;
+  try {
+    await chrome.tabs.update(tab.id, {muted: true});
+    for (let i = 0, idle = 0; i < 24 && !d && idle < 6; i++) {
+      await new Promise(r => setTimeout(r, favVisitWait));
+      const t = await chrome.tabs.get(tab.id);
+      if (t.active && !seen) { seen = true; await chrome.tabs.update(tab.id, {muted: false}); }
+      if (t.status === 'complete') idle++;
+      d = await look();
+    }
+  } catch (e) { /* 사용자가 먼저 닫았다 */ }
+  for (let i = 0; i < 2 && !seen; i++) { // 탭을 끌고 있으면 닫기가 실패할 수 있어 한 번 더
+    try { if ((await chrome.tabs.get(tab.id)).active) await chrome.tabs.update(tab.id, {muted: false}); else await chrome.tabs.remove(tab.id); break; } catch (e) { await new Promise(r => setTimeout(r, favVisitWait * 2)); }
+  }
+  return d;
+}
+function handleFavIconPort(port) {
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; });
+  port.onMessage.addListener(async msg => {
+    let r = {ok: false, error: 'failed'};
+    const visit = favTabUrl(msg && msg.visit);
+    if (visit) {
+      favVisits++;
+      const job = favVisitQ.then(() => gone ? '' : favIconVisit(visit, port.sender && port.sender.tab)); // 기다리는 사이 화면이 닫혔으면 열지 않는다
+      favVisitQ = job.catch(() => {}).then(() => { favVisits--; });
+      try { const d = await job; r = {ok: true, icons: d ? {[msg.visit]: d} : {}}; } catch (e) { /* 열지 못함 */ }
+    } else try { r = {ok: true, icons: await favIcons((msg && Array.isArray(msg.urls) ? msg.urls : []).slice(0, 30).filter(favTabUrl))}; } catch (e) { /* 권한이 없는 옛 설치 등 */ }
+    if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, r)); } catch (e) { /* ignore */ } }
+  });
+}
+
 // v1.162: 자동 교체가 설치 폴더의 확장 파일을 새 판으로 바꿨는데 크롬이 아직 옛 판을 돌리고 있으면 스스로 새로고침한다(사람이 chrome://extensions 에서 [새로고침]을 누르지 않아도 된다).
 // 디스크의 manifest.json 버전이 실행 중인 버전보다 높을 때만 하고, 작업 중(구글 일정 읽기·AI 연결)이면 미루며, 같은 판으로는 한 시간에 한 번만 시도해 되풀이를 막는다. 그룹웨어 화면의 다리(bridge.js)가 열릴 때와 10분마다 부른다.
 const extNewer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
@@ -948,7 +1003,7 @@ async function diskVersion() { const r = await diskFile('manifest.json'); return
 // 확장을 새로고침하면 chrome.storage.session 이 지워져 '이번 세션만' 저장한 AI 키가 사라진다. 그런 키가 있으면 사람이 직접 새로고침할 때까지 미룬다.
 async function sessionHoldsKeys() { const ss = sessStore(); if (!ss) return false; const all = await ss.get(null); return Object.keys(all || {}).some(k => k.startsWith(AI_KEY_STORE)); }
 async function reloadIfDiskNewer() {
-  if (selfRunning || busy || aiOpen) return false; // 탭이 여러 개여도 한 번에 하나만
+  if (selfRunning || busy || favVisits || aiOpen) return false; // 탭이 여러 개여도 한 번에 하나만
   selfRunning = true;
   try {
     const running = chrome.runtime.getManifest().version, disk = await diskVersion();
@@ -960,7 +1015,7 @@ async function reloadIfDiskNewer() {
     if (await sessionHoldsKeys()) return false;
     const K = 'selfReload', last = (await chrome.storage.local.get(K))[K] || {};
     if (last.to === disk && Date.now() - (last.at || 0) < 3600_000) return false; // 같은 판으로 한 시간 안에 이미 시도했으면 되풀이하지 않는다
-    if (busy || aiOpen) return false; // 기다리는 사이 작업이 시작됐으면 미룬다
+    if (busy || favVisits || aiOpen) return false; // 기다리는 사이 작업이 시작됐으면 미룬다
     await chrome.storage.local.set({[K]: {to: disk, at: Date.now()}});
     chrome.runtime.reload();
     return true;
@@ -973,6 +1028,7 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name === 'ai-proxy') { aiOpen++; port.onDisconnect.addListener(() => { aiOpen = Math.max(0, aiOpen - 1); }); handleAiPort(port); return; }
   if (port.name === 'gcal-list') { handleCalListPort(port); return; }
   if (port.name === 'gcal-month') { handleCalMonthPort(port); return; }
+  if (port.name === 'fav-icons') { handleFavIconPort(port); return; }
   if (port.name === 'news-read') { handleNewsPort(port); return; }
   if (port.name === 'youth-read') { handleYouthPort(port); return; }
   if (port.name === 'polsrc-read') { handlePolSrcPort(port); return; }
