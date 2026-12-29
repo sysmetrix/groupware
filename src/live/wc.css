@@ -4333,31 +4333,21 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 .wc .cl-old-date{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .wc .cl-old-t{color:var(--fg);word-break:keep-all;overflow-wrap:anywhere}
 @media (max-width:600px){.wc .cl-head,.wc .cl-body{padding-inline:16px}.wc .cl-old-row{grid-template-columns:auto 1fr}.wc .cl-old-t{grid-column:1/-1}}
-/* v1.277 사이드바 위로 접기 + 노션 스타일 호버 플로팅 드로어(901px 이상 데스크톱, 기본값 펼침) */
+/* v1.277 사이드바 3모드: 펴기(기본 228px) · 작게 접기(#wc.navmini 72px) · 위로 접기(#wc.navhide 0px + 노션 호버 드로어) */
 #wc .nav-edge{display:none}
+#wc .nav-modes{display:flex;gap:3px;padding:3px;margin:0 0 10px;border-radius:8px;background:var(--soft)}
+#wc .nav-modes button{flex:1;min-height:24px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+#wc .nav-modes button:hover{color:var(--fg)}
+#wc .nav-modes button.on{background:var(--card);color:var(--fg);font-weight:700;box-shadow:var(--sh-sm),0 0 0 1px var(--line)}
+#wc.navmini .nav-modes{flex-direction:column;gap:2px;padding:2px;margin:0 0 8px}
+#wc.navmini .nav-modes button.on{display:none}
+@media(max-width:900px){#wc .nav-modes{display:none}}
 @media (min-width:901px){
-#wc.navmini{--navW:0px}
-#wc.navmini>#main{grid-column:2}
-#wc.navmini>.band{grid-column:2/-1}
-#wc.navmini>.nav-edge{display:block;position:fixed;top:52px;left:0;bottom:0;width:16px;z-index:25}
-#wc.navmini>#nav{position:fixed;grid-row:auto;grid-column:auto;top:58px;left:10px;bottom:12px;width:228px;z-index:26;padding:12px 10px 10px;border:1px solid var(--line2);border-radius:12px;background:var(--bg);box-shadow:var(--sh2);overflow-y:auto;transform:translateY(-14px) scaleY(.95);transform-origin:top left;opacity:0;visibility:hidden;pointer-events:none;transition:transform .18s var(--e-out),opacity .16s var(--e-out),visibility .18s}
-#wc.navmini.nav-peek>#nav{transform:translateY(0) scaleY(1);opacity:1;visibility:visible;pointer-events:auto}
-#wc.navmini>#nav a{flex-direction:row;justify-content:flex-start;gap:10px;min-height:36px;padding:0 10px}
-#wc.navmini>#nav .nav-label{display:block}
-#wc.navmini>#nav .nav-g{margin-bottom:14px;padding:0;border:0}
-#wc.navmini>#nav .nav-g+.nav-g{border-top:0;padding-top:0}
-#wc.navmini>#nav a .lb{flex:1 1 auto;font-size:14px;line-height:1.4;letter-spacing:0;text-align:left}
-#wc.navmini>#nav a .n{position:static;width:auto;min-width:22px;height:20px;margin-left:auto;padding:0 7px;background:var(--bg-subtle);color:var(--fg-secondary);box-shadow:none;font-size:12px}
-#wc.navmini>#nav a .n.mine{background:var(--accent-soft);color:var(--fg)}
-#wc.navmini>#nav a .n.hot{background:var(--hi);color:var(--pri-fg)}
-#wc.navmini>#nav a .n.ref{background:transparent;color:var(--accent-text);box-shadow:inset 0 0 0 1px var(--accent)}
-#wc.navmini>#nav .nav-ap-toggle{display:grid}
-#wc.navmini>#nav .nav-ap-sub:not([hidden]){display:grid}
-#wc.navmini>#nav .nav-ap-row>a{padding-right:6px}
-#wc.navmini>#nav .foot .navver{flex-direction:row;justify-content:flex-start;min-height:38px;padding:4px 10px}
-#wc.navmini>#nav .foot .navver .vl{flex-direction:row;gap:6px}
-#wc.navmini>#nav .foot .navver .vv,#wc.navmini>#nav .foot .navver .vs{display:inline}
-#wc.navmini>#nav .foot .navver small{display:block}
-#wc.navmini>#nav .foot .navver b{font-size:13px}
+#wc.navhide{--navW:0px}
+#wc.navhide>#main{grid-column:2}
+#wc.navhide>.band{grid-column:2/-1}
+#wc.navhide>.nav-edge{display:block;position:fixed;top:52px;left:0;bottom:0;width:16px;z-index:25}
+#wc.navhide>#nav{position:fixed;grid-row:auto;grid-column:auto;top:58px;left:10px;bottom:12px;width:228px;z-index:26;padding:12px 10px 10px;border:1px solid var(--line2);border-radius:12px;background:var(--bg);box-shadow:var(--sh2);overflow-y:auto;transform:translateY(-14px) scaleY(.95);transform-origin:top left;opacity:0;visibility:hidden;pointer-events:none;transition:transform .18s var(--e-out),opacity .16s var(--e-out),visibility .18s}
+#wc.navhide.nav-peek>#nav{transform:translateY(0) scaleY(1);opacity:1;visibility:visible;pointer-events:auto}
 }
-@media (prefers-reduced-motion:reduce){#wc.navmini>#nav{transition:none;transform:none}}
+@media (prefers-reduced-motion:reduce){#wc.navhide>#nav{transition:none;transform:none}}

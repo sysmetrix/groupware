@@ -490,12 +490,15 @@
     if (wcEl.dataset.fs !== String(S.settings.fontSize)) { wcEl.dataset.fs = S.settings.fontSize; if (typeof uiReplace === 'function') uiReplace(); }
     fontUse(S.settings.font); fontNotePaint();
     wcEl.classList.toggle('dark', S.settings.theme === 'dark');
-    const wasMini = wcEl.classList.contains('navmini'), isMini = !!S.settings.navMini;
+    const navMode = ['open', 'mini', 'hide'].includes(S.settings.navMode) ? S.settings.navMode : (S.settings.navMini ? 'mini' : 'open');
+    const wasHide = wcEl.classList.contains('navhide'), isMini = navMode === 'mini', isHide = navMode === 'hide';
     wcEl.classList.toggle('navmini', isMini);
-    if (isMini && !wasMini) { wcEl.classList.remove('nav-peek'); wcEl.dataset.navMute = '1'; }
-    else if (!isMini) { wcEl.classList.remove('nav-peek'); delete wcEl.dataset.navMute; }
+    wcEl.classList.toggle('navhide', isHide);
+    if (isHide && !wasHide) { wcEl.classList.remove('nav-peek'); wcEl.dataset.navMute = '1'; }
+    else if (!isHide) { wcEl.classList.remove('nav-peek'); delete wcEl.dataset.navMute; }
     { const dn = S.settings.density === 'compact' ? 'c' : ''; if (wcEl.dataset.dn !== dn) wcEl.dataset.dn = dn; }
-    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'data-tip', `왼쪽 메뉴 ${isMini ? '펴기(고정)' : '위로 접기'} · [`); attrSet(nt, 'aria-expanded', String(!isMini && window.innerWidth > 900)); } } // 900px 이하는 늘 아이콘 막대다
+    { const nt = wcEl.querySelector('#navTg'); if (nt) { attrSet(nt, 'data-tip', navMode === 'open' ? '왼쪽 메뉴 작게 접기 (펴기 → 작게 → 위로) · [' : navMode === 'mini' ? '왼쪽 메뉴 위로 접기 (호버 펼침) · [' : '왼쪽 메뉴 고정으로 펴기 · ['); attrSet(nt, 'aria-expanded', String(navMode === 'open' && window.innerWidth > 900)); } } // 900px 이하는 늘 아이콘 막대다
+    for (const b of wcEl.querySelectorAll('#nav .nav-modes button[data-v]')) { const on = b.dataset.v === navMode; b.classList.toggle('on', on); attrSet(b, 'aria-pressed', String(on)); }
     if (typeof srchPlace === 'function') srchPlace();
     { const gs = wcEl.querySelector('#gsearch'); if (gs) attrSet(gs, 'placeholder', window.innerWidth <= 640 ? '검색' : '메일·문서·할 일·사람 검색 또는 명령'); } // 휴대폰 폭에서는 안내가 잘려 짧게
     { const tb = wcEl.querySelector('#themeBtn'); if (tb) { htmlSet(tb, ic(S.settings.theme === 'dark' ? 'sun' : 'moon')); const tt = (S.settings.theme === 'dark' ? '라이트 모드로' : '다크 모드로') + ' 전환 (Shift+D)'; if (tb.title !== tt) tb.title = tt; } }

@@ -301,12 +301,12 @@
   { const nv = $('#nav'), f = $('#navFly'), edge = $('#navEdge'), tg = $('#navTg');
     const later = (fn, ms) => { clearTimeout(navFlyTimer); navFlyTimer = setTimeout(fn, ms); };
     const leave = () => later(() => { if (!f.contains(root.activeElement)) navFlyHide(); }, 220);
-    // 노션 스타일 위로 접힘 호버 드로어(901px 이상에서 navmini일 때): 토글 버튼·왼쪽 가장자리 호버로 펼쳐지고 벗어나면 다시 위로 접힌다.
+    // 노션 스타일 위로 접힘 호버 드로어(901px 이상에서 navhide일 때): 토글 버튼·왼쪽 가장자리 호버로 펼쳐지고 벗어나면 다시 위로 접힌다.
     let navPeekTimer = 0;
-    const canPeek = () => wcEl.classList.contains('navmini') && window.innerWidth > 900;
+    const canPeek = () => wcEl.classList.contains('navhide') && window.innerWidth > 900;
     const navPeekSet = on => {
       wcEl.classList.toggle('nav-peek', on);
-      if (tg && wcEl.classList.contains('navmini')) attrSet(tg, 'aria-expanded', String(on));
+      if (tg && wcEl.classList.contains('navhide')) attrSet(tg, 'aria-expanded', String(on));
     };
     const navPeekShow = (ms = 80) => {
       if (!canPeek()) return;
@@ -406,8 +406,10 @@
       ? `<a role="button" tabindex="0" data-act="openKpiReview" data-name="KPI 월마감" aria-label="KPI 월마감">${ic('doc')}<span class="lb">KPI 월마감</span></a>` : '';
     const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
     const top = nav.scrollTop, left = nav.scrollLeft;
+    const curMode = ['open', 'mini', 'hide'].includes(S.settings.navMode) ? S.settings.navMode : (S.settings.navMini ? 'mini' : 'open');
+    const navModes = `<div class="nav-modes" role="group" aria-label="사이드바 보기 방식">${[['open', '펴기'], ['mini', '작게'], ['hide', '위로']].map(([k, lb]) => `<button type="button" data-act="navMini" data-v="${k}" class="${curMode === k ? 'on' : ''}" aria-pressed="${curMode === k}">${lb}</button>`).join('')}</div>`;
     // 같은 메뉴면 다시 그리지 않는다(자동 새로고침·탭 복귀 때 메뉴 깜빡임 방지). 초점과 스크롤도 그대로 남는다.
-    if (!htmlSet(nav, navGroups + '<div class="nav-end">' + kpi + (settingsView ? item(settingsView) : '') + (typeof favNavHtml === 'function' ? favNavHtml() : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
+    if (!htmlSet(nav, navModes + navGroups + '<div class="nav-end">' + kpi + (settingsView ? item(settingsView) : '') + (typeof favNavHtml === 'function' ? favNavHtml() : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
     if (typeof favFit === 'function') favFit();
     if (typeof favBack === 'function') favBack();
     nav.scrollTop = top; navRow(nav, left);
