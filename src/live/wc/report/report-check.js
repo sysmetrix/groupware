@@ -2,8 +2,126 @@
 // 구버전 iframe(renderHtml) 대신 GW 비서 네이티브 컴포넌트와 결과보고 미상신·지출 점검 원클릭 연결을 제공한다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
+  function reportAuditDocs() {
+    const learned = typeof patLoad === 'function' ? ((patLoad() || {}).docs || {}) : {};
+    const sub = typeof getPendingPlansList === 'function' && getPendingPlansList.sub ? getPendingPlansList.sub : {};
+    return Object.values({...sub, ...learned});
+  }
+
+  function reportAuditData() {
+    if (typeof R.reportPlanAudit === 'function') {
+      const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+      return R.reportPlanAudit({docs: reportAuditDocs(), today: today(), origin, days: 365});
+    }
+    return null;
+  }
+
+  async function reportAuditRefresh() {
+    const w = reportState(), au = w.audit;
+    if (au.busy) return;
+    if (typeof learnPatterns !== 'function') { toast('이 화면에서는 결재문서를 갱신할 수 없습니다.'); return; }
+    const owner = currentKey, epoch = S.apEpoch;
+    const alive = () => currentKey === owner && S.apEpoch === epoch && (typeof getUserKey !== 'function' || getUserKey() === owner) && reportState() === w;
+    Object.assign(au, {busy: true, prog: '최근 1년 상신문서를 확인하는 중입니다…', note: '', err: ''});
+    if (S.view === 'briefing') renderMain();
+    try {
+      const res = await learnPatterns({
+        limit: 20, budgetMs: 45000, quiet: true, onlyPlanReport: true, includeEmptyBody: true, detail: true,
+        onProgress: p => {
+          if (!alive()) return;
+          au.prog = p.phase === 'reading' && p.total
+            ? `계획서·결과보고를 읽는 중입니다 (${p.done + p.errors}/${p.total}건)${p.docNoFixed ? ` · 문서번호 ${p.docNoFixed}건 보정` : ''}…`
+            : '최근 1년 상신문서를 확인하는 중입니다…';
+          const el = $('#rpAuditStatus');
+          if (el && S.view === 'briefing') el.textContent = au.prog;
+        },
+      });
+      if (!alive()) {
+        if (reportState() === w) au.note = '새로고침으로 갱신이 중단되었습니다. 다시 눌러 이어 확인하세요.';
+        return;
+      }
+      au.at = Date.now();
+      au.fixed = res.docNoFixed || 0;
+      au.learned = res.done || 0;
+      au.left = res.left || 0;
+      au.totalSubmitted = res.totalSubmitted || 0;
+      if (res.errMsg) {
+        au.err = res.errMsg;
+        au.note = `일부 확인하지 못했습니다(${res.errMsg}). 저장된 결과로 보여 드립니다.`;
+      } else {
+        const parts = [
+          au.fixed ? `문서번호 ${au.fixed}건 보정` : '',
+          res.storageFailed ? '저장 공간 부족으로 문서번호 보정을 저장하지 못함' : '',
+          au.learned ? `문서 ${au.learned}건 새로 읽음` : '',
+          res.errors ? `읽기 실패 ${res.errors}건` : '',
+          au.left ? `미확인 ${au.left}건 남음(다시 누르면 이어 읽음)` : '',
+          au.totalSubmitted >= 1000 ? '상신문서 1,000건 상한 도달(앞부분 누락 가능)' : '',
+        ].filter(Boolean);
+        au.note = parts.length ? `${reportCollectedAt(au.at)} 갱신 · ${parts.join(' · ')}` : `${reportCollectedAt(au.at)} 갱신 · 새로 바뀐 문서가 없습니다.`;
+      }
+      toast(au.err || res.storageFailed ? '일부 문서를 저장·확인하지 못했습니다. 화면 안내를 확인하세요.' : '결과보고 현황을 최신으로 갱신했습니다.');
+    } catch (e) {
+      if (reportState() === w) {
+        au.err = String((e && e.message) || e);
+        au.note = '결과보고 현황을 갱신하지 못했습니다. 잠시 후 다시 시도하세요.';
+        toast('결과보고 현황 갱신에 실패했습니다.');
+      }
+    } finally {
+      if (reportState() === w) {
+        au.busy = false; au.prog = '';
+        if (S.view === 'briefing') renderMain();
+      }
+    }
+  }
+
+  function reportAuditExportXlsx() {
+    const audit = reportAuditData();
+    if (!audit || typeof R.reportPlanAuditXlsxSheets !== 'function' || typeof R.docExportXlsxSheets !== 'function') {
+      toast('결과보고 점검표를 만들 수 없습니다.');
+      return;
+    }
+    if (!audit.learnedCount && !audit.rows.length) {
+      toast('아직 읽은 결재문서가 없습니다. 먼저 [현황 갱신]을 눌러 주세요.');
+      return;
+    }
+    try {
+      const w = reportState(), t0 = audit.today || today();
+      const sheets = R.reportPlanAuditXlsxSheets(audit, {totalSubmitted: (w.audit && w.audit.totalSubmitted) || 0});
+      const bytes = R.docExportXlsxSheets(sheets);
+      const name = `${t0.slice(0, 4)}년_계획서_결과보고_미상신_점검_${t0.replaceAll('-', '')}.xlsx`;
+      GW.saveBlob(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
+      toast(`결과보고 점검표 엑셀을 내려받았습니다: ${name}`);
+    } catch (err) {
+      toast('점검표 엑셀을 만들지 못했습니다: ' + String((err && err.message) || err).slice(0, 80));
+    }
+  }
+
   function reportMissingPlansBlock() {
     if (typeof getPendingPlansList !== 'function') return '';
+    const w = reportState(), au = w.audit || {};
+    const audit = reportAuditData();
+    if (audit) {
+      const c = audit.counts, openRows = audit.rows.filter(r => r.status !== '결과보고 완료');
+      const list = openRows.slice(0, 10).map(r => {
+        const isOver = r.status === '미상신(종료)', isChk = r.status === '확인 필요';
+        const badge = isOver ? `<span class="ov-dd hi">일정 종료 ${esc(r.overdueDays)}일 경과</span> · ` : isChk ? '<span class="ov-dd md">확인 필요</span> · ' : '';
+        const sub = [r.docNo, r.end ? `일정 ~${r.end.slice(5).replace('-', '/')}` : '일정 미확인', r.note].filter(Boolean).join(' · ');
+        const titleEl = r.url ? `<button type="button" class="rp-li-link" data-act="rpOpenDoc" data-url="${esc(r.url)}" data-title="${esc(r.title)}"><b>${esc(r.title)}</b></button>` : `<b class="rp-li-t">${esc(r.title)}</b>`;
+        return `<li class="rp-li"><div class="rp-li-main">${titleEl}<span class="rp-li-sub">${badge}${esc(sub)}</span></div><button type="button" class="btn sm" data-act="quickDraft" data-t="result">결과보고 준비</button></li>`;
+      }).join('');
+      const baseNote = !audit.learnedCount
+        ? '아직 본문을 읽은 결재문서가 없어 결과보고 누락 여부를 확인하지 못했습니다. [현황 갱신]을 눌러 최근 1년 계획서와 결과보고를 불러오세요.'
+        : `최근 1년 기준 · 계획서 ${c.total}건 (미상신(종료) ${c.overdue} · 진행 중 ${c.ongoing} · 확인 필요 ${c.check} · 완료 ${c.done}) · 읽은 문서 ${audit.learnedCount}건. 동료가 상신한 결과보고는 알 수 없습니다.`;
+      const statusLine = au.busy ? au.prog : au.note;
+      return `<section class="rp-panel rp-panel-wide" aria-labelledby="rpMissH">
+      <div class="rp-ph"><h2 id="rpMissH">결과보고 누락 점검</h2>
+        <div class="acts"><button type="button" class="btn sm primary" data-act="rpAuditRefresh" ${au.busy ? 'disabled' : ''}>${au.busy ? '갱신 중…' : '현황 갱신'}</button><button type="button" class="btn sm" data-act="rpAuditXlsx" ${au.busy || (!audit.learnedCount && !c.total) ? 'disabled' : ''}>${ic('down')}점검표 엑셀</button><button type="button" class="btn sm" data-act="quickDraft" data-t="result">결과보고 기안 준비</button><button type="button" class="btn sm" data-act="tdReportOpen">할 일로 만들기</button></div>
+      </div>
+      <p class="muted">${esc(baseNote)}</p>
+      ${statusLine ? `<p class="muted" id="rpAuditStatus" role="status">${esc(statusLine)}</p>` : ''}
+      ${list ? `<ul class="rp-list">${list}</ul>${openRows.length > 10 ? `<p class="muted">외 ${openRows.length - 10}건 · [점검표 엑셀] 또는 [결과보고 기안 준비]에서 모두 볼 수 있습니다.</p>` : ''}` : ''}
+    </section>`;
+    }
     const pend = getPendingPlansList({});
     const learned = pend.learnedCount || 0;
     const t0 = today(), since = new Date(Date.parse(t0 + 'T00:00:00Z') - 365 * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
@@ -17,10 +135,10 @@
       const sub = [x.p.docNo, x.end ? `일정 ~${x.end.slice(5).replace('-', '/')}${late ? ' (종료)' : ''}` : '일정 미확인'].filter(Boolean).join(' · ');
       return `<li class="rp-li"><div class="rp-li-main"><b class="rp-li-t">${esc(x.p.title)}</b><span class="rp-li-sub">${late ? '<span class="ov-dd hi">일정 종료</span> · ' : ''}${esc(sub)}</span></div><button type="button" class="btn sm" data-act="quickDraft" data-t="result">결과보고 준비</button></li>`;
     }).join('');
-    const note = !learned ? '아직 본문을 읽은 결재문서가 없어 결과보고 누락 여부를 확인하지 못했습니다. [할 일로 만들기]에서 계획서를 불러와 점검할 수 있습니다.' : `최근 1년 내 읽은 문서 기준 · 결과보고 미확인 ${rows.length}건(일정 종료 ${ended.length}건). 동료가 상신한 결과보고는 알 수 없습니다.`;
+    const note = !learned ? '아직 본문을 읽은 결재문서가 없어 결과보고 누락 여부를 확인하지 못했습니다. [현황 갱신]에서 계획서를 불러와 점검할 수 있습니다.' : `최근 1년 내 읽은 문서 기준 · 결과보고 미확인 ${rows.length}건(일정 종료 ${ended.length}건). 동료가 상신한 결과보고는 알 수 없습니다.`;
     return `<section class="rp-panel rp-panel-wide" aria-labelledby="rpMissH">
       <div class="rp-ph"><h2 id="rpMissH">결과보고 누락 점검</h2>
-        <div class="acts"><button type="button" class="btn sm primary" data-act="quickDraft" data-t="result">결과보고 기안 준비</button><button type="button" class="btn sm" data-act="tdReportOpen">할 일로 만들기</button></div>
+        <div class="acts"><button type="button" class="btn sm primary" data-act="rpAuditRefresh" ${au.busy ? 'disabled' : ''}>${au.busy ? '갱신 중…' : '현황 갱신'}</button><button type="button" class="btn sm" data-act="quickDraft" data-t="result">결과보고 기안 준비</button><button type="button" class="btn sm" data-act="tdReportOpen">할 일로 만들기</button></div>
       </div>
       <p class="muted">${esc(note)}</p>
       ${list ? `<ul class="rp-list">${list}</ul>${rows.length > 8 ? `<p class="muted">외 ${rows.length - 8}건 · [결과보고 기안 준비]에서 모두 볼 수 있습니다.</p>` : ''}` : ''}
