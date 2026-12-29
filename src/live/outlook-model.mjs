@@ -54,21 +54,21 @@ export function outlookWeatherParse(forecast, air) {
 export function outlookAdvice(w) {
   if (!w || !w.now) return '';
   const next = (w.hours || []).slice(0, 12), at = h => `${h.hh}시`;
-  const th = next.find(h => outlookIsThunder(h.code)); if (th) return `${at(th)}쯤 천둥·번개가 예보되어 있습니다. 외출에 주의하세요.`;
+  const th = next.find(h => outlookIsThunder(h.code)); if (th) return `${at(th)}쯤 천둥·번개 예보 · 외출 주의`;
   const nowWet = outlookIsRain(w.now.code) || outlookIsSnow(w.now.code);
-  const sn = next.find(h => outlookIsSnow(h.code) && (h.pop === null || h.pop >= 40)); if (sn) return nowWet ? '지금 눈이 오고 있습니다. 길이 미끄러울 수 있어요.' : `${at(sn)}쯤 눈 예보가 있습니다. 미끄럼에 주의하세요.`;
+  const sn = next.find(h => outlookIsSnow(h.code) && (h.pop === null || h.pop >= 40)); if (sn) return nowWet ? '현재 눈 · 미끄럼 주의' : `${at(sn)}쯤 눈 예보 · 미끄럼 주의`;
   const rn = next.find(h => outlookIsRain(h.code) && (h.pop === null || h.pop >= 50)) || next.find(h => (h.pop || 0) >= 60);
-  if (rn) return nowWet ? '지금 비가 오고 있습니다. 우산을 챙기세요.' : `${at(rn)}쯤 비 예보가 있습니다. 우산을 챙기세요.`;
-  if (nowWet) return '지금 비가 오고 있습니다. 우산을 챙기세요.';
+  if (rn) return nowWet ? '현재 비 · 우산 지참' : `${at(rn)}쯤 비 예보 · 우산 지참`;
+  if (nowWet) return '현재 비 · 우산 지참';
   // v1.113: 앞으로 12시간에는 비가 없어도(이미 지났거나 밤) 오늘 하루 예보가 비·눈이면 '주의할 날씨 없음'이라고 하지 않는다.
   const day0 = w.days && w.days[0];
-  if (day0 && (day0.pop || 0) >= 60) return outlookIsSnow(day0.code) ? `오늘 눈 예보가 있습니다(강수확률 ${day0.pop}%). 미끄럼에 주의하세요.` : `오늘 비 예보가 있습니다(강수확률 ${day0.pop}%). 우산을 챙기세요.`;
-  if (w.air && w.air.worst >= 2) return `미세먼지가 '${w.air.worstLabel}' 수준입니다. 마스크를 챙기고 환기는 짧게 하세요.`;
+  if (day0 && (day0.pop || 0) >= 60) return outlookIsSnow(day0.code) ? `오늘 눈 예보 (${day0.pop}%) · 미끄럼 주의` : `오늘 비 예보 (${day0.pop}%) · 우산 지참`;
+  if (w.air && w.air.worst >= 2) return `미세먼지 ${w.air.worstLabel} · 마스크 착용·짧은 환기`;
   const t = w.now.feels !== null ? w.now.feels : w.now.temp, today = w.days && w.days[0];
-  if (t <= 0) return '체감 기온이 영하입니다. 따뜻하게 입고 나가세요.';
-  if (t >= 31) return '무더운 날씨입니다. 물을 자주 마시고 한낮 야외 활동은 줄이세요.';
-  if (today && today.max !== null && today.min !== null && today.max - today.min >= 10) return `오늘 일교차가 ${Math.round(today.max - today.min)}도로 큽니다. 겉옷을 챙기세요.`;
-  return '특별히 주의할 날씨는 없습니다.';
+  if (t <= 0) return '체감 영하 · 보온 주의';
+  if (t >= 31) return '폭염 주의 · 수분 섭취·야외 활동 자제';
+  if (today && today.max !== null && today.min !== null && today.max - today.min >= 10) return `일교차 ${Math.round(today.max - today.min)}° · 겉옷 지참`;
+  return '특이사항 없음';
 }
 
 // 위치: 좌표는 소수 둘째 자리(약 1km)로 줄여 저장한다. 값이 이상하면 null.

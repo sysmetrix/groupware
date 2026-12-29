@@ -49,9 +49,9 @@ test('띠에 못 담은 예약이 있으면 [모두 보기]가 늘 보이고, �
   assert.match(setup({items: [book('202611160900', '202611161000')]}).html(), /dr-rmore" data-act/, '다 보이면 좁은 화면에서만 나온다');
 });
 test('읽는 중·실패·일부만 읽음을 없음으로 말하지 않는다', () => {
-  assert.match(setup({busy: true, items: []}).html(), /자원 예약을 확인하는 중입니다/);
-  const bad = setup({err: 'x'}).html(); assert.match(bad, /자원 예약을 조회하지 못했습니다\. <button[^>]*data-v="reserve"/); assert.doesNotMatch(bad, /자원 예약이 없|자원 예약 0건/);
-  assert.match(setup({partial: true, items: [book('202611160900', '202611161000')]}).html(), /일부 자원만 조회했습니다/);
+  assert.match(setup({busy: true, items: []}).html(), /자원 예약 확인 중/);
+  const bad = setup({err: 'x'}).html(); assert.match(bad, /자원 예약 조회 실패 <button[^>]*data-v="reserve"/); assert.doesNotMatch(bad, /자원 예약이 없|자원 예약 0건/);
+  assert.match(setup({partial: true, items: [book('202611160900', '202611161000')]}).html(), /자원 예약 일부만 조회/);
   assert.doesNotMatch(setup({items: []}).html(), /자원 예약을|자원 예약 \d/, '예약이 없으면 전처럼 아무 말도 두지 않는다');
 });
 test('띠를 숨기면 목록이 따로 남고, 자원 예약을 숨기면 띠에서도 빠진다', () => {

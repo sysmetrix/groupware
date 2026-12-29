@@ -42,7 +42,7 @@ test('예보를 줄이고 지금 시각부터 24시간을 고른다', () => {
 
 test('조언: 천둥 > 비 > 미세먼지 > 추위 순서이고 없으면 특이사항 없음', () => {
   const base = () => o.outlookWeatherParse(forecast(), null);
-  assert.match(o.outlookAdvice(base()), /특별히 주의/);
+  assert.match(o.outlookAdvice(base()), /특이사항 없음/);
   const rain = base(); rain.hours[3].code = 63; rain.hours[3].pop = 80;
   assert.match(o.outlookAdvice(rain), /12시쯤 비 예보|우산/);
   const thunder = base(); thunder.hours[2].code = 95; thunder.hours[3].code = 63; thunder.hours[3].pop = 90;

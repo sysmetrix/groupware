@@ -269,11 +269,11 @@ export function homeHeadline({loading = false, error = false, overdue = 0, urgen
 /** v1.81 홈 '오늘 현황' 예산 줄 한 줄(큰 숫자 대신). */
 export function homeBudgetLine({unknown = false, why = '', cards = null, money = String, pct = x => Number(x).toFixed(2) + '%', deadline = null} = {}) {
   if (unknown) return {text: (why === 'expired' ? '로그인이 끝나 ' : why === 'error' ? '그룹웨어에서 자료를 받지 못해 ' : '') + '예산 자료를 확인하지 못했습니다', tone: 'warn'};
-  if (!cards || cards.empty) return {text: '관심 사업 없음 · 예산 화면에서 내 사업에 별을 누르면 여기에 보입니다', tone: 'info'};
+  if (!cards || cards.empty) return {text: '관심 사업 없음 · 예산 화면에서 별표로 추가', tone: 'info'};
   const t = cards.total;
   if (!t && (cards.items || []).length && cards.items.every(x => x.label === '자료 없음')) return {text: '올해 예산 자료가 아직 그룹웨어에 없습니다', tone: 'info'};
-  if (!t && (cards.items || []).some(x => x.gone)) return {text: '올해 예산에 없는 단위사업이나 세목이 있습니다 · 예산 화면에서 다시 골라 주세요', tone: 'warn'};
-  if (!t && cards.items.every(x => x.wait)) return {text: '방금 추가한 사업은 다음 새로고침 때 보입니다', tone: 'info'};
+  if (!t && (cards.items || []).some(x => x.gone)) return {text: '올해 예산에 없는 사업·세목 포함 · 예산 화면에서 재선택', tone: 'warn'};
+  if (!t && cards.items.every(x => x.wait)) return {text: '추가한 사업은 다음 새로고침 시 반영', tone: 'info'};
   if (!t) return {text: '관심 사업 예산을 조회하지 못했습니다', tone: 'warn'};
   const parts = [`집행 ${pct(t.rate)}`];
   if (deadline && deadline.label) parts.push(deadline.label); // v1.109.3: 올해 경과율 대신 회계마감(12/15)까지 남은 영업일

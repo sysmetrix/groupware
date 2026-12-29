@@ -77,8 +77,8 @@ test('B1: 홈 내 문서 결재 중은 전체 건수를 세고 그림에 없는 
   // 1) 처음 그릴 때(아직 읽기 전): 구역을 없애지 않고 전체 10건과 읽는 중 표시
   const before = api.homeLiveHtml();
   assert.match(before, /내 문서 결재 중 10건/);
-  assert.match(before, /결재선을 조회 중/);
-  assert.doesNotMatch(before, /결재선을 조회하지 못했습니다/);
+  assert.match(before, /결재선 조회 중/);
+  assert.doesNotMatch(before, /결재선 조회 실패/);
 
   // 2) 조회는 앞 8건만, 결과는 전체 10건 + 그림에 없는 문서 2건
   await api.todoRouteHomeLoad(() => {});
@@ -95,8 +95,8 @@ test('B1: 홈 내 문서 결재 중은 전체 건수를 세고 그림에 없는 
   await failRun.api.todoRouteHomeLoad(() => {});
   const failedHtml = failRun.api.homeLiveHtml();
   assert.match(failedHtml, /내 문서 결재 중 2건/);
-  assert.match(failedHtml, /결재선을 조회하지 못했습니다/);
-  assert.doesNotMatch(failedHtml, /결재선을 조회 중/);
+  assert.match(failedHtml, /결재선 조회 실패/);
+  assert.doesNotMatch(failedHtml, /결재선 조회 중/);
 });
 
 test('B2: todo-route 재조회 실패 시 앞 자료를 유지하고 마지막 성공 KST 시각과 실패 안내를 보인다', async () => {
@@ -395,8 +395,8 @@ test('B8: 날씨는 위치 확인 실패 시 실제 사용하는 위치 이름�
   await c.api.weatherLocate(false);
   const o = c.api.outlookState();
   assert.equal(o.loc.name, '서울특별시 중구');
-  assert.match(o.locNote, /서울특별시 중구 날씨를 보여 드립니다/);
-  assert.doesNotMatch(o.locNote, /부천시 날씨/);
+  assert.match(o.locNote, /위치 확인 실패 · 서울특별시 중구 기준/);
+  assert.doesNotMatch(o.locNote, /부천시 기준/);
 
   // 2) 지난 자료(어제) + 새로 받기 실패: 날짜(12/26)와 '새로 받지 못했습니다' 표시
   o.wx = {
@@ -459,7 +459,7 @@ test('B2-2: 저장된 결재선이 있어도 결재선 재조회 실패 시 가�
   // 홈 결재 진행
   await api.todoRouteHomeLoad(() => {});
   const homeHtml = api.homeLiveHtml();
-  assert.match(homeHtml, /결재선 2건은 새로 조회하지 못했습니다 · 09:05 기준/);
+  assert.match(homeHtml, /결재선 2건 미갱신 \(09:05 기준\)/);
 });
 
 test('B2-3: 접힌 추가 줄 안내는 실제 저장 해석과 같고, 입력·복원·비우기·날짜만 고른 경우를 모두 맞춘다', async () => {
@@ -736,7 +736,7 @@ test('B2-5: 종결 문서 결재선을 읽지 못하면 0건으로 단정하지 
 
 test('B2-6: 결재 중이 0건이어도 최근 종결 문서가 있으면 지나간 길을 그린다', async () => {
   const run = routeCtx({docs: [mkDone(1), mkDone(2)], total: 2, docLine: async () => mkDoneLine()});
-  assert.match(run.api.homeLiveHtml(), /결재선을 조회 중/);
+  assert.match(run.api.homeLiveHtml(), /결재선 조회 중/);
   await run.api.todoRouteHomeLoad(() => {});
   const html = run.api.homeLiveHtml();
   assert.match(html, /내 문서 결재 중 0건/);
@@ -745,7 +745,7 @@ test('B2-6: 결재 중이 0건이어도 최근 종결 문서가 있으면 지나
 
   const fail = routeCtx({docs: [mkDone(1)], total: 1, docLine: async () => { throw new Error('offline'); }});
   await fail.api.todoRouteHomeLoad(() => {});
-  assert.match(fail.api.homeLiveHtml(), /종결 문서 1건의 결재선을 확인하지 못했습니다/);
+  assert.match(fail.api.homeLiveHtml(), /종결 1건 결재선 미확인/);
 
   const old = routeCtx({docs: [mkDone(1, '2026-12-01 10:00')], total: 1, docLine: async () => mkDoneLine()});
   assert.doesNotMatch(old.api.homeLiveHtml(), /내 문서 결재 중/, '결재 중도 최근 종결도 없으면 구역을 두지 않는다');

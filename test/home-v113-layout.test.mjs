@@ -36,7 +36,7 @@ test('오늘 하루 비 예보면 앞 12시간이 맑아도 "주의할 날씨 �
     hourly: {time: hours, temperature_2m: Array(48).fill(3), precipitation_probability: Array(48).fill(0), weather_code: Array(48).fill(3), is_day: Array(48).fill(0)},
     daily: {time: ['2026-12-10', '2026-12-11', '2026-12-12'], weather_code: [61, 3, 0], temperature_2m_max: [5, 6, 4], temperature_2m_min: [2, -1, -5], precipitation_probability_max: [100, 37, 0], sunrise: ['', '', ''], sunset: ['', '', '']},
   }, null);
-  assert.match(outlookAdvice(w), /오늘 비 예보가 있습니다\(강수확률 100%\)/);
+  assert.match(outlookAdvice(w), /오늘 비 예보 \(100%\)/);
 });
 
 test('홈 배치: 오른쪽은 일정 → 날씨, 정책·뉴스는 대화 아래 전체 폭, 접힌 이전 대화는 빈 대화 칸을 만들지 않는다', () => {
