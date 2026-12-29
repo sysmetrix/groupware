@@ -119,8 +119,11 @@
     const head = (t, act, val, go) => `<h2>${t}<button type="button" class="btn sm ghost" data-act="${act}" data-v="${val}">${go}</button></h2>`;
     const routeTitle = v ? (v.hasMore ? `내 문서 결재 중 · 최근 상신 문서 ${v.fetched}건 중 ${v.total}건` : v.unknownMore ? `내 문서 결재 중 ${v.total}건 · 최근 상신 문서 기준` : `내 문서 결재 중 ${v.total}건`) : '';
     const staleTxt = v && v.stale && !v.loading ? `결재선 ${v.stale}건은 새로 조회하지 못했습니다${v.staleAt && typeof todoRouteHm === 'function' ? ` · ${todoRouteHm(v.staleAt)} 기준` : ''}` : '';
-    const routeNote = v ? [v.missing ? (v.loading ? '결재선을 조회 중입니다.' : `그림에 없는 문서 ${v.missing}건`) : '', staleTxt].filter(Boolean).join(' · ') : '';
-    const routeBody = v ? (!v.total && v.hasMore ? `<p class="muted">최근 상신 문서 ${v.fetched}건 안에서는 확인되지 않았습니다. 이전 상신 문서에 남아 있을 수 있습니다.</p>` : v.flows.length ? `${todoRouteMap(v, {id: 'hmRoute', act: 'hmRoute'})}${routeNote ? `<p class="muted">${esc(routeNote)}</p>` : ''}` : `<p class="muted" role="status">${v.loading ? '결재선을 조회 중입니다.' : '결재선을 조회하지 못했습니다.'}</p>`) : '';
+    const older = v && !v.total && v.hasMore ? `결재 중 문서는 최근 상신 문서 ${v.fetched}건 안에서는 확인되지 않았습니다. 이전 상신 문서에 남아 있을 수 있습니다.` : '';
+    const routeNote = v ? [older, v.missing ? (v.loading ? '결재선을 조회 중입니다.' : `그림에 없는 문서 ${v.missing}건`) : '', staleTxt].filter(Boolean).join(' · ') : '';
+    // 그림이 없을 때의 한 줄
+    const routeWait = v ? (v.total ? (v.loading ? '결재선을 조회 중입니다.' : '결재선을 조회하지 못했습니다.') : v.doneLoading ? '결재선을 조회 중입니다.' : v.donePending ? `종결 문서 ${v.donePending}건의 결재선을 확인하지 못했습니다.` : older || '결재 중인 문서가 없습니다.') : '';
+    const routeBody = v ? (v.flows.length ? `${todoRouteMap(v, {id: 'hmRoute', act: 'hmRoute'})}${routeNote ? `<p class="muted">${esc(routeNote)}</p>` : ''}` : `<p class="muted" role="status">${esc(routeWait)}</p>`) : '';
     return `<section class="hm-live${items.length && v ? ' two' : ''}" aria-label="업무 현황">${items.length ? `<div>${head('예정 일정', 'tdView', 'timeline', '일정표')}${riverHtml('home', items)}</div>` : ''}${v ? `<div>${head(routeTitle, 'hmRoute', '', '결재 진행')}${routeBody}</div>` : ''}</section>`;
   }
   function homeLiveRefresh() { const el = S.view === 'home' && $('#hmLive'); if (el && !riverWait()) homeReplaceHtml(el, homeLiveHtml()); }

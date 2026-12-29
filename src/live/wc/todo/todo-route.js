@@ -87,18 +87,20 @@
     const hasMore = !!(l && (l.more === true || (Number.isFinite(l.total) && l.total > fetched)));
     const knownAll = !!(l && (l.more === false || (Number.isFinite(l.total) && l.total <= fetched)));
     const unknownMore = !hasMore && !knownAll;
-    if (!total && !hasMore) return null;
-    if (!total) return {flows: [], total: 0, fetched, hasMore, unknownMore: false, missing: 0, loading: false, stale: 0, staleAt: 0};
+    // 결재 중이 없어도 최근 종결 문서가 있으면 지나간 길을 그린다.
+    if (!total && !hasMore && !docs.some(d => R.flowRecentDone(d, today()))) return null;
     const lines = {...todoRouteLines(), ...(t.home || {})}, going = docs.filter(d => R.approvalStatus(d).kind === 'going').map(d => d.docId);
     // 이번에 읽는 앞 8건 밖의 결재선은 방금 읽은 것만 쓴다(옛 결재자를 지금 차례처럼 보이지 않게).
     const old = new Set(going.slice(8).filter(id => !(Date.now() - lines[id]?.a < 10 * 60000)));
     const merged = Object.fromEntries(Object.entries(lines).filter(([id]) => !old.has(id))), r = todoRouteGraph(docs, merged), drawn = r.flows.filter(f => f.going).length, missing = Math.max(0, total - drawn);
-    const loading = !!(t.homeBusy || (!t.homeAt && typeof GW.docLine === 'function'));
+    const loading = !!(total && (t.homeBusy || (!t.homeAt && typeof GW.docLine === 'function')));
     const staleIds = loading ? [] : (t.homeFail || []).filter(id => merged[id] && r.flows.some(f => f.going && f.docId === id));
     const staleAts = staleIds.map(id => merged[id].a).filter(Number.isFinite);
     const stale = staleIds.length, staleAt = staleAts.length ? Math.min(...staleAts) : 0;
     const pending = todoRoutePending(docs, merged), doneLoading = !!(typeof GW.docLine === 'function' && (t.doneBusy || pending.some(d => !t.doneTried[d.docId])));
-    return drawn ? {...todoRoutePlace(r, 44), donePending: pending.length, doneLoading, total, fetched, hasMore, unknownMore, missing, loading, stale, staleAt} : {flows: [], total, fetched, hasMore, unknownMore, missing, loading, stale, staleAt};
+    // 결재 중이 있는데 그 길을 하나도 못 그렸으면 종결 길만으로 그리지 않는다('나'의 점이 결재 중 0건으로 보인다).
+    const info = {donePending: pending.length, doneLoading, total, fetched, hasMore, unknownMore: !!total && unknownMore, missing, loading, stale, staleAt};
+    return (total ? drawn : r.flows.length) ? {...todoRoutePlace(r, 44), ...info} : {flows: [], ...info};
   }
   // 홈의 종결 문서 결재선: 저장해 둔 것이 없는 것만 한 번 읽어 적어 둔다. 없으면 이 브라우저에서는 '종결' 수와 통상 시간이 비어 다른 브라우저와 다르게 보인다.
   // 실패한 문서는 10분 뒤에 다시 읽는다. 최근 종결을 먼저 읽는다.
@@ -116,8 +118,9 @@
     done();
   }
   async function todoRouteHomeLoad(done) {
-    const t = todoRouteOwn(), owner = currentKey, docs = todoRouteHomeDocs().filter(d => R.approvalStatus(d).kind === 'going').slice(0, 8); if (!docs.length || typeof GW.docLine !== 'function') return;
-    const fin = todoRouteHomeDone(done), key = docs.map(d => d.docId + d.approver).join(); if (t.homeBusy || (t.homeKey === key && Date.now() - t.homeAt < 10 * 60000)) return fin; Object.assign(t, {homeBusy: true, homeKey: key, homeAt: Date.now()});
+    const t = todoRouteOwn(), owner = currentKey, docs = todoRouteHomeDocs().filter(d => R.approvalStatus(d).kind === 'going').slice(0, 8); if (typeof GW.docLine !== 'function') return;
+    const fin = todoRouteHomeDone(done); if (!docs.length) return fin;
+    const key = docs.map(d => d.docId + d.approver).join(); if (t.homeBusy || (t.homeKey === key && Date.now() - t.homeAt < 10 * 60000)) return fin; Object.assign(t, {homeBusy: true, homeKey: key, homeAt: Date.now()});
     const got = {}, fail = []; try { for (const d of docs) { try { const r = await GW.docLine(d.docId); got[d.docId] = {a: Date.now(), s: r.steps.map(x => [x.name, x.duty, x.role, x.at, x.read ? 1 : 0, x.seq, x.by])}; } catch (e) { fail.push(d.docId); logError('home.route', e.message); } if (currentKey !== owner) return; } t.home = {...(t.home || {}), ...got}; t.homeFail = fail; } finally { if (TDR.owner === owner) t.homeBusy = false; }
     done();
     return fin;

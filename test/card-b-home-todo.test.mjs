@@ -733,3 +733,20 @@ test('B2-5: 종결 문서 결재선을 읽지 못하면 0건으로 단정하지 
   await api.todoRouteHomeLoad(() => {});
   assert.equal(calls, 2, '실패한 문서는 10분 안에 다시 읽지 않는다');
 });
+
+test('B2-6: 결재 중이 0건이어도 최근 종결 문서가 있으면 지나간 길을 그린다', async () => {
+  const run = routeCtx({docs: [mkDone(1), mkDone(2)], total: 2, docLine: async () => mkDoneLine()});
+  assert.match(run.api.homeLiveHtml(), /결재선을 조회 중/);
+  await run.api.todoRouteHomeLoad(() => {});
+  const html = run.api.homeLiveHtml();
+  assert.match(html, /내 문서 결재 중 0건/);
+  assert.match(html, /id="hmRoute"/);
+  assert.deepEqual(endNode(html), ['2', '최근 7일']);
+
+  const fail = routeCtx({docs: [mkDone(1)], total: 1, docLine: async () => { throw new Error('offline'); }});
+  await fail.api.todoRouteHomeLoad(() => {});
+  assert.match(fail.api.homeLiveHtml(), /종결 문서 1건의 결재선을 확인하지 못했습니다/);
+
+  const old = routeCtx({docs: [mkDone(1, '2026-12-01 10:00')], total: 1, docLine: async () => mkDoneLine()});
+  assert.doesNotMatch(old.api.homeLiveHtml(), /내 문서 결재 중/, '결재 중도 최근 종결도 없으면 구역을 두지 않는다');
+});
