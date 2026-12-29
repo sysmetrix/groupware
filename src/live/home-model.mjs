@@ -442,6 +442,95 @@ export function homeTimedQuestion(nowMin, wh, workday = true) {
   return '';
 }
 
+// ---- v1.282.0 홈 화면 레이아웃 커스텀(순수 함수) ------------------------------------------------
+export const HOME_LAYOUT_ZONES = ['top', 'left', 'right', 'bottom'];
+export const HOME_LAYOUT_RATIOS = [['wide-left', '좌 넓게'], ['equal', '반반'], ['wide-right', '우 넓게'], ['single', '1단 집중']];
+/** [id, 표시 이름, 필수 여부(true면 숨김 불가, 이동은 가능)] */
+export const HOME_LAYOUT_WIDGETS = [
+  ['live', '업무 현황', false],
+  ['first', '우선 처리 업무', true],
+  ['core', '오늘 현황', true],
+  ['signals', '유의 사항', false],
+  ['budget', '사업별 예산 집행률', false],
+  ['today', '근태 · 자원 일정', false],
+  ['leave', '잔여 연차 현황', false],
+  ['weather', '날씨', false],
+  ['news', '관련 뉴스', false],
+  ['policy', '정책 동향', false],
+  ['chat', '비서에게 묻기', false],
+];
+export const HOME_LAYOUT_DEFAULT = Object.freeze({
+  ratio: 'wide-left',
+  top: Object.freeze(['live']),
+  left: Object.freeze(['first', 'core', 'signals', 'budget', 'chat']),
+  right: Object.freeze(['today', 'leave', 'weather', 'news']),
+  bottom: Object.freeze(['policy']),
+});
+export const HOME_LAYOUT_PRESETS = Object.freeze({
+  default: {label: '기본', layout: HOME_LAYOUT_DEFAULT},
+  schedule: {label: '일정 중심', layout: {ratio: 'equal', top: ['today', 'live'], left: ['first', 'core', 'signals', 'chat'], right: ['leave', 'budget', 'weather', 'news'], bottom: ['policy']}},
+  focus: {label: '1단 집중', layout: {ratio: 'single', top: ['first', 'core', 'today', 'live', 'signals', 'budget', 'leave', 'weather', 'news', 'policy', 'chat'], left: [], right: [], bottom: []}},
+});
+const hmoWidgetSet = new Set(HOME_LAYOUT_WIDGETS.map(w => w[0]));
+const hmoRatioSet = new Set(HOME_LAYOUT_RATIOS.map(r => r[0]));
+/** 저장된 홈 레이아웃을 검증·정규화한다. 빠진 위젯은 기본 영역 뒤에 채우고 중복·미지 id는 버린다. */
+export function homeLayoutClean(raw) {
+  const out = {ratio: hmoRatioSet.has(raw && raw.ratio) ? raw.ratio : HOME_LAYOUT_DEFAULT.ratio, top: [], left: [], right: [], bottom: []};
+  const seen = new Set();
+  if (raw && typeof raw === 'object') {
+    for (const z of HOME_LAYOUT_ZONES) {
+      const list = Array.isArray(raw[z]) ? raw[z] : [];
+      for (const id of list) {
+        if (typeof id === 'string' && hmoWidgetSet.has(id) && !seen.has(id)) { seen.add(id); out[z].push(id); }
+      }
+    }
+  }
+  for (const z of HOME_LAYOUT_ZONES) {
+    for (const id of HOME_LAYOUT_DEFAULT[z]) {
+      if (!seen.has(id)) { seen.add(id); out[z].push(id); }
+    }
+  }
+  return out;
+}
+export function homeLayoutIsDefault(raw) {
+  const cur = homeLayoutClean(raw);
+  if (cur.ratio !== HOME_LAYOUT_DEFAULT.ratio) return false;
+  return HOME_LAYOUT_ZONES.every(z => cur[z].length === HOME_LAYOUT_DEFAULT[z].length && cur[z].every((id, i) => id === HOME_LAYOUT_DEFAULT[z][i]));
+}
+/** 위젯 id를 toZone의 toIndex(생략 시 맨 끝)로 옮긴 새 레이아웃을 돌려준다. */
+export function homeLayoutMove(raw, id, toZone, toIndex = null) {
+  const cur = homeLayoutClean(raw);
+  if (!hmoWidgetSet.has(id) || !HOME_LAYOUT_ZONES.includes(toZone)) return cur;
+  let fromZone = '', fromIdx = -1;
+  for (const z of HOME_LAYOUT_ZONES) {
+    const i = cur[z].indexOf(id);
+    if (i >= 0) { fromZone = z; fromIdx = i; cur[z].splice(i, 1); break; }
+  }
+  const list = cur[toZone];
+  let idx = toIndex === null || toIndex === undefined ? list.length : Math.max(0, Math.min(list.length, Math.trunc(Number(toIndex) || 0)));
+  if (fromZone === toZone && fromIdx >= 0 && toIndex !== null && toIndex !== undefined && fromIdx < toIndex) idx = Math.max(0, idx - 1);
+  list.splice(idx, 0, id);
+  return cur;
+}
+/** 같은 영역 안에서 위젯을 위(-1)·아래(+1)로 한 칸 옮긴다. */
+export function homeLayoutStep(raw, id, dir = 1) {
+  const cur = homeLayoutClean(raw);
+  const d = dir < 0 ? -1 : 1;
+  for (const z of HOME_LAYOUT_ZONES) {
+    const i = cur[z].indexOf(id);
+    if (i < 0) continue;
+    const j = i + d;
+    if (j < 0 || j >= cur[z].length) return cur;
+    [cur[z][i], cur[z][j]] = [cur[z][j], cur[z][i]];
+    return cur;
+  }
+  return cur;
+}
+export function homeLayoutPreset(name) {
+  const p = HOME_LAYOUT_PRESETS[name];
+  return homeLayoutClean(p ? p.layout : HOME_LAYOUT_DEFAULT);
+}
+
 // ---------- briefing.mjs에서 옮김(R1 6단계): 홈: 내 상신문서 결재 지연, 퇴근 정리 ----------
 // ---------------------------------------------------------------------------
 // 홈: 내 상신문서 결재 지연, 퇴근 정리

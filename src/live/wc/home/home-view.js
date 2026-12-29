@@ -117,7 +117,8 @@
     // v1.81: 제목은 늘 같은 '오늘의 업무'가 아니라 지금 상황 한 문장(디자인 원칙 '홈에 적용한 모습'). 날짜와 인사는 그 위 작은 글씨.
     const p = homePersonal();
     const h = typeof R.homeHeadline === 'function' ? R.homeHeadline({loading: !d.loaded && !S.error, error: !d.loaded && !!S.error, overdue: d.mine.filter(x => stateOf(x) === 'overdue').length, urgent: d.urgent, total: d.urgent + d.todo + d.check, personalLate: p && p.late ? p.late.length : 0, personalToday: p && p.today ? p.today.length : 0, taskGaps: d.loaded && d.taskGaps, weekend: day.weekend, nextLabel: day.nextLabel}) : {text: g.sub || '오늘의 업무', tone: g.tone};
-    const headActs = [d.loaded ? `<button type="button" class="btn sm ghost hm-brief-btn" data-act="homeBriefOpen">${typeof ic === 'function' ? ic('n-report') : ''}브리핑 출력</button>` : '', typeof nameBlindBtn === 'function' ? nameBlindBtn() : ''].filter(Boolean).join('');
+    const editBtn = typeof R.homeLayoutClean === 'function' ? `<button type="button" class="btn sm ${homeEditMode ? 'primary' : 'ghost'} hm-edit-btn" data-act="homeEditToggle" aria-pressed="${homeEditMode}">${homeEditMode ? '편집 완료' : '화면 배치'}</button>` : '';
+    const headActs = [d.loaded ? `<button type="button" class="btn sm ghost hm-brief-btn" data-act="homeBriefOpen">${typeof ic === 'function' ? ic('n-report') : ''}브리핑 출력</button>` : '', editBtn, typeof nameBlindBtn === 'function' ? nameBlindBtn() : ''].filter(Boolean).join('');
     return `<div class="hm-head"><div class="hm-head-row"><div class="hm-eyebrow">${esc(day.label)}${day.weekend ? ' · 주말' : ''}${g.title ? ' · ' + esc(g.title) : ''}</div>${headActs ? `<div class="hm-head-acts">${headActs}</div>` : ''}</div><h1 class="hm-headline hm-tone-${esc(h.tone)}">${esc(h.text)}</h1></div>`;
   }
 
@@ -252,7 +253,7 @@
   const homeResSort = d => [...(d.resources || [])].sort((a, b) => String(a.from || '').localeCompare(String(b.from || '')));
   const homeResList = rows => `<ul class="hm-tl">${rows.map(r => `<li class="hm-tl-car"><span class="hm-tl-t">${esc(r.when || (r.from + (r.to ? '~' + r.to : '')))}</span><span class="hm-tl-l">${esc(r.label)}</span></li>`).join('')}</ul>`;
   // 오른쪽: 오늘 일정(하루 띠 + 목록 + 자리 비움), 자원 예약, 잔여 연차. (자동화는 설정에서 관리, 챙겨 둘 것은 왼쪽)
-  function homeDashHtml(d) {
+  function homeTodayOnlyHtml(d) {
     if (!d.loaded) return '';
     const tl = R.homeTimelineCompact(d.timeline, 30);
     const awayLine = R.homeAwayLine(d.away.map(x => ({name: x.name, label: x.label})), 3);
@@ -260,16 +261,14 @@
     if (d.scheduleUnknown) gaps.push('그룹웨어 일정 범위 미확인');
     const holiday = (d.holidays || []).map(h => h.title || '휴일').join(' · ');
     const dayInfo = typeof R.homeDayInfo === 'function' ? R.homeDayInfo({date: R.kstNow(new Date()).date, holidays: d.holidays || []}) : null;
-    // v1.82: 하루 띠(일정 그래프)는 일정이 0건이어도 그린다. 다른 날을 보는 중이면 그날 목록은 띠 안에서 보이고, 아래 오늘 목록·안내는 감춘다.
-    // 부서 사람이 띠의 줄로 보이면 '자리 비움' 글 줄은 겹치므로 뺀다.
     const railOff = homeRailOff(), laneAway = d.away.some(x => x && !x.mine);
     const tlHtml = `<section class="hm-card hm-today" aria-label="${railOff ? '다른 날 일정' : '오늘 일정'}"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">${railOff ? '그룹웨어 일정' : '근태 · 자원 일정'}</h3>${homeTeamScopeHtml(d)}</div><div id="hmRailBox">${homeRailHtml(d, dayInfo)}</div>${railOff ? '' : `${holiday ? `<div class="hm-empty">그룹웨어 휴일 정보: ${esc(holiday)} (근무 여부는 별도 확인)</div>` : ''}${tl.rows.length ? `<ul class="hm-tl">${tl.rows.map(homeTlRow).join('')}</ul>${tl.more ? `<div class="hm-more">외 ${tl.more}건 · <button class="hm-link" data-act="homeTile" data-v="schedule">일정 달력에서 보기</button></div>` : ''}` : d.scheduleUnknown || d.teamLoading || d.teamError || d.teamUnknown ? '<div class="hm-empty">일정 일부 미확인</div>' : `<div class="hm-empty">${(d.away && d.away.length) || (d.overtime && d.overtime.length) ? '그룹웨어 일정 없음 (막대는 근태 기준 · 구글 별도 확인)' : '그룹웨어 일정 없음 (구글 별도 확인)'}${typeof allowed === 'function' && allowed('googleCalendar') ? ' <button type="button" class="hm-link" data-act="homeTile" data-v="gcal">구글 캘린더 보기</button>' : ''}</div>`}${awayLine && !laneAway ? `<div class="hm-away"><span class="hm-away-k">부재</span> ${esc(awayLine)}</div>` : ''}${d.teamError ? '<div class="hm-empty">직원 근태 조회 실패 (부재 미확인)</div>' : d.teamLoading ? '<div class="hm-empty">직원 근태 확인 중</div>' : d.teamUnknown ? '<div class="hm-empty">직원 근태 미확인</div>' : ''}${gaps.map(x => `<div class="hm-empty">${esc(x)}</div>`).join('')}`}</section>`;
-    // 자원 예약은 하루 띠의 자원 줄에 있다. 띠를 숨겼을 때만 목록을 따로 둔다(같은 예약을 두 번 보이지 않는다).
     const homeResSection = () => { const rows = homeResSort(d), gap = homeResGap(d); return hmOff('resources') || (!rows.length && !gap) ? '' : `<section class="hm-card hm-today hm-res" aria-label="오늘 자원 예약"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">오늘 자원 예약 (직원 전체)</h3></div>${rows.length ? homeResList(rows) : ''}${gap ? `<div class="hm-empty">${gap}</div>` : ''}</section>`; };
-    // v1.23: 남은 연차는 핵심 4의 근태 줄, 부서 참고는 할 일(그룹웨어 › 부서 참고)으로 옮겼다. 자동화는 만든 것이 있을 때만 보이고 관리는 설정에서 한다.
-    // v1.47: 홈에서 자동화 카드를 뺐다(관리는 설정). 오른쪽은 일정 → 자원 예약 → 잔여 연차.
-    // v1.81에서는 일정 0건이면 띠 대신 한 줄로 줄였으나, v1.82에서 띠를 다시 늘 그린다(지금 시각·빈 시간·부서 자리 비움을 한눈에, 사용자 요청 2026-12-07).
-    return (hmOff('today') ? homeResSection() : tlHtml + (d.loaded ? '' : homeResSection())) + (typeof homeLeaveHtml === 'function' && !hmOff('leave') ? homeLeaveHtml(d) : '');
+    return hmOff('today') ? homeResSection() : tlHtml + (d.loaded ? '' : homeResSection());
+  }
+  function homeDashHtml(d) {
+    if (!d.loaded) return '';
+    return homeTodayOnlyHtml(d) + (typeof homeLeaveHtml === 'function' && !hmOff('leave') ? homeLeaveHtml(d) : '');
   }
 
   // v0.94.0: "놓치기 쉬운 일"을 묻지 않아도 보이게(지난·임박 기한, 하루 넘게 안 읽은 요청 메일, 오래된 답장 확인, 근태 확인, 반려). 누르면 바로 아래에 이유를 펼친다.
@@ -292,20 +291,143 @@
     return `<button class="hm-sig" data-act="homeRisks" aria-expanded="${homeRiskOpen}" aria-label="${esc('놓치기 쉬운 일 ' + (taskGaps && !n ? '전체 확인 불가' : (taskGaps ? '확인된 ' : '') + n + '건') + ', 이유 ' + (homeRiskOpen ? '접기' : '보기'))}">${typeof ic === 'function' ? ic('alert') : ''}<span class="hm-sig-k">놓치기 쉬운 일</span><b class="hm-sig-v">${n ? (taskGaps ? '확인된 ' : '') + n + '건 · 이유 ' + (homeRiskOpen ? '접기' : '보기') : taskGaps ? '전체 확인 불가' : '없음'}</b></button>`;
   }
 
+  // ---- v1.282.0 홈 화면 레이아웃 커스텀(드래그·프리셋·열 비율·숨김 복원) ------------------------
+  let homeEditMode = false, homeLayoutUndo = [], homeDndBound = false, homeDragId = '';
+  const homeLayoutNow = () => (typeof R.homeLayoutClean === 'function' ? R.homeLayoutClean(typeof store === 'object' && store ? store.get('homeLayout', null) : null) : null);
+  const homeLayoutCustom = lay => !!(lay && typeof R.homeLayoutIsDefault === 'function' && !R.homeLayoutIsDefault(lay));
+  function homeLayoutSave(next, pushUndo = true) {
+    if (typeof store !== 'object' || !store || typeof R.homeLayoutClean !== 'function') return;
+    if (pushUndo) { homeLayoutUndo.push(homeLayoutNow()); if (homeLayoutUndo.length > 20) homeLayoutUndo.shift(); }
+    store.set('homeLayout', R.homeLayoutClean(next));
+    if (S.view === 'home') renderMain();
+  }
+  function homeWidgetVisible(id) {
+    if (id === 'first' || id === 'core') return true;
+    if (id === 'chat') return typeof chatOnHome === 'function' ? chatOnHome() : !hmOff('chat');
+    return !hmOff(id);
+  }
+  function homeWidgetBody(id, d) {
+    if (id === 'live') return `<div id="hmLive">${typeof homeLiveHtml === 'function' ? homeLiveHtml() : ''}</div>`;
+    if (id === 'first') return `<div id="hmWFirst">${d.loaded ? homeFirstHtml(d) : S.error ? '<section class="hm-card hm-next" role="status">그룹웨어 자료 조회 실패 · 새로 고침 후 재확인</section>' : ''}</div>`;
+    if (id === 'core') return `<div id="hmWCore">${d.loaded ? homeCoreHtml(d) : '<section class="hm3-core" aria-label="오늘 현황"><ul class="hm3-list">' + '<li class="hm3-row hm-skel" aria-hidden="true"></li>'.repeat(4) + '</ul></section>'}</div>`;
+    if (id === 'signals') return `<div id="hmWSignals">${homeSignalsHtml(d)}</div>`;
+    if (id === 'budget') return `<div id="hmWBudget">${typeof homeBudgetHtml === 'function' ? homeBudgetHtml(d) : ''}</div>`;
+    if (id === 'today') return `<div id="hmDash">${homeTodayOnlyHtml(d)}</div>`;
+    if (id === 'leave') return `<div id="hmWLeave">${typeof homeLeaveHtml === 'function' ? homeLeaveHtml(d) : ''}</div>`;
+    if (id === 'weather') return `<div id="hmWx">${homeWxHtml()}</div>`;
+    if (id === 'news') return `<div id="hmNews">${homeNewsHtml()}</div>`;
+    if (id === 'chat') return `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`;
+    if (id === 'policy') return `<div id="hmInfo">${homeInfoHtml()}</div>`;
+    return '';
+  }
+  function homeEditBarHtml(lay) {
+    const presets = Object.entries(R.HOME_LAYOUT_PRESETS || {}).map(([k, p]) => `<button type="button" class="btn sm ghost" data-act="homePreset" data-v="${esc(k)}">${esc(p.label)}</button>`).join('');
+    const ratios = (R.HOME_LAYOUT_RATIOS || []).map(([k, lb]) => `<button type="button" class="btn sm ${lay.ratio === k ? 'on' : 'ghost'}" aria-pressed="${lay.ratio === k}" data-act="homeRatio" data-v="${esc(k)}">${esc(lb)}</button>`).join('');
+    const hidden = (R.HOME_LAYOUT_WIDGETS || []).filter(([id, , req]) => !req && !homeWidgetVisible(id));
+    const hiddenRow = hidden.length ? `<div class="hm-edit-hid"><span class="muted">숨긴 위젯</span>${hidden.map(([id, lb]) => `<button type="button" class="btn sm ghost" data-act="homeWidgetShow" data-v="${esc(id)}">+ ${esc(lb)}</button>`).join('')}</div>` : '';
+    return `<div class="hm-edit-bar" role="region" aria-label="홈 화면 배치 편집"><div class="hm-edit-top"><div class="hm-edit-g"><span class="hm-edit-k">프리셋</span>${presets}</div><div class="hm-edit-g"><span class="hm-edit-k">열 비율</span>${ratios}</div><div class="hm-edit-a">${homeLayoutUndo.length ? '<button type="button" class="btn sm ghost" data-act="homeLayoutUndo">되돌리기</button>' : ''}${homeLayoutCustom(lay) ? '<button type="button" class="btn sm ghost" data-act="homeLayoutReset">기본으로</button>' : ''}<button type="button" class="btn sm primary" data-act="homeEditToggle">완료</button></div></div>${hiddenRow}<p class="muted hm-edit-hint">위젯 상단을 끌어 원하는 구역(상단·좌·우·하단)으로 옮기거나 버튼으로 순서를 바꾸세요. 변경 내용은 자동 저장됩니다.</p></div>`;
+  }
+  function homeSlotHtml(id, zone, idx, total, d) {
+    const meta = (R.HOME_LAYOUT_WIDGETS || []).find(w => w[0] === id) || [id, id, false];
+    const [wid, label, req] = meta;
+    const body = homeWidgetBody(wid, d);
+    const hasContent = /<(?:section|div|ul|p|article|h\d)[^>]*>[^<]*\S/i.test(body.replace(/^<div id="[^"]+">|<\/div>$/g, ''));
+    if (!homeEditMode && !hasContent) return body;
+    const zBtns = [['top', '상단'], ['left', '좌'], ['right', '우'], ['bottom', '하단']].map(([zk, zl]) => `<button type="button" class="hm-sb${zone === zk ? ' on' : ''}" data-act="homeWidgetZone" data-v="${esc(wid + ':' + zk)}" aria-pressed="${zone === zk}" title="${esc(zl + ' 구역으로 이동')}">${zl}</button>`).join('');
+    const bar = homeEditMode ? `<div class="hm-slot-bar" data-drag-handle="1"><span class="hm-grip" aria-hidden="true">⠿</span><b>${esc(label)}</b>${req ? '<span class="hm-req">필수</span>' : ''}<span class="hm-slot-ctl"><button type="button" class="hm-sb" data-act="homeWidgetStep" data-v="${esc(wid + ':-1')}"${idx === 0 ? ' disabled' : ''} aria-label="${esc(label + ' 위로 이동')}">↑</button><button type="button" class="hm-sb" data-act="homeWidgetStep" data-v="${esc(wid + ':1')}"${idx >= total - 1 ? ' disabled' : ''} aria-label="${esc(label + ' 아래로 이동')}">↓</button><span class="hm-sz">${zBtns}</span>${req ? '' : `<button type="button" class="hm-sb hm-sb-hide" data-act="homeWidgetHide" data-v="${esc(wid)}" aria-label="${esc(label + ' 숨기기')}">숨기기</button>`}</span></div>` : '';
+    const inner = homeEditMode && !hasContent ? `${body}<div class="hm-slot-empty muted">표시할 항목이 없을 때는 자동으로 숨겨집니다</div>` : body;
+    return `<div class="hm-slot${homeEditMode ? ' edit' : ''}" data-w="${esc(wid)}" data-z="${esc(zone)}"${homeEditMode ? ' draggable="true"' : ''}>${bar}${inner}</div>`;
+  }
+  function homeZoneHtml(zone, label, ids, d) {
+    const shown = ids.filter(id => homeWidgetVisible(id));
+    if (!homeEditMode && !shown.length) return '';
+    const cards = shown.map((id, i) => homeSlotHtml(id, zone, i, shown.length, d)).join('');
+    const empty = homeEditMode && !shown.length ? `<div class="hm-zone-empty">${esc(label)} · 여기에 위젯을 끌어 놓으세요</div>` : '';
+    const tag = zone === 'right' ? 'aside' : 'div';
+    const cls = zone === 'left' ? 'hm-zone hm3-main' : zone === 'right' ? 'hm-zone hm3-rail' : `hm-zone hm-zone-${zone}`;
+    return `<${tag} class="${cls}" data-zone="${esc(zone)}" aria-label="${esc(label)}">${homeEditMode ? `<div class="hm-zone-h">${esc(label)}</div>` : ''}${cards}${empty}</${tag}>`;
+  }
+  function homeLayoutBindDnd() {
+    if (homeDndBound || typeof root !== 'object' || !root || typeof root.addEventListener !== 'function') return;
+    homeDndBound = true;
+    const clearMarks = () => { for (const el of root.querySelectorAll('.hm-drop-before,.hm-drop-after,.hm-drop-zone,.hm-dragging')) el.classList.remove('hm-drop-before', 'hm-drop-after', 'hm-drop-zone', 'hm-dragging'); };
+    root.addEventListener('dragstart', e => {
+      const slot = e.target && e.target.closest && e.target.closest('#hm.hm-edit .hm-slot[data-w]');
+      if (!slot) return;
+      homeDragId = slot.dataset.w || '';
+      slot.classList.add('hm-dragging');
+      try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', homeDragId); } catch {}
+    });
+    root.addEventListener('dragover', e => {
+      if (!homeDragId || !$('#hm.hm-edit')) return;
+      const slot = e.target && e.target.closest && e.target.closest('#hm.hm-edit .hm-slot[data-w]');
+      const zone = e.target && e.target.closest && e.target.closest('#hm.hm-edit [data-zone]');
+      if (!slot && !zone) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'move'; } catch {}
+      for (const el of root.querySelectorAll('.hm-drop-before,.hm-drop-after,.hm-drop-zone')) el.classList.remove('hm-drop-before', 'hm-drop-after', 'hm-drop-zone');
+      if (slot && slot.dataset.w !== homeDragId) {
+        const r = slot.getBoundingClientRect();
+        slot.classList.add(e.clientY < r.top + r.height / 2 ? 'hm-drop-before' : 'hm-drop-after');
+      } else if (zone) zone.classList.add('hm-drop-zone');
+    });
+    root.addEventListener('drop', e => {
+      if (!homeDragId || !$('#hm.hm-edit')) return;
+      const slot = e.target && e.target.closest && e.target.closest('#hm.hm-edit .hm-slot[data-w]');
+      const zoneEl = e.target && e.target.closest && e.target.closest('#hm.hm-edit [data-zone]');
+      const id = homeDragId; homeDragId = ''; clearMarks();
+      if (!zoneEl) return;
+      e.preventDefault();
+      const toZone = zoneEl.dataset.zone, cur = homeLayoutNow();
+      if (!cur || !toZone) return;
+      let toIdx = null;
+      if (slot && slot.dataset.w !== id) {
+        const targetIdx = (cur[toZone] || []).indexOf(slot.dataset.w);
+        if (targetIdx >= 0) { const r = slot.getBoundingClientRect(); toIdx = targetIdx + (e.clientY < r.top + r.height / 2 ? 0 : 1); }
+      }
+      homeLayoutSave(R.homeLayoutMove(cur, id, toZone, toIdx));
+    });
+    root.addEventListener('dragend', () => { homeDragId = ''; clearMarks(); });
+  }
+  HOME_ACTS.homeEditToggle = () => { homeEditMode = !homeEditMode; if (S.view === 'home') renderMain(); };
+  HOME_ACTS.homePreset = (_el, v) => { if (typeof R.homeLayoutPreset === 'function') { homeLayoutSave(R.homeLayoutPreset(v)); toast('홈 화면 배치를 적용했습니다.'); } };
+  HOME_ACTS.homeRatio = (_el, v) => { const cur = homeLayoutNow(); if (cur && v) homeLayoutSave({...cur, ratio: v}); };
+  HOME_ACTS.homeLayoutUndo = () => { const prev = homeLayoutUndo.pop(); if (prev) homeLayoutSave(prev, false); };
+  HOME_ACTS.homeLayoutReset = () => { homeLayoutSave(R.homeLayoutPreset('default')); toast('기본 배치로 되돌렸습니다.'); };
+  HOME_ACTS.homeWidgetStep = (_el, v) => { const [id, dir] = String(v || '').split(':'); const cur = homeLayoutNow(); if (cur && id) homeLayoutSave(R.homeLayoutStep(cur, id, Number(dir))); };
+  HOME_ACTS.homeWidgetZone = (_el, v) => { const [id, zone] = String(v || '').split(':'); const cur = homeLayoutNow(); if (cur && id && zone) homeLayoutSave(R.homeLayoutMove(cur, id, zone)); };
+  HOME_ACTS.homeWidgetHide = (_el, v) => {
+    if (!v || v === 'first' || v === 'core') return;
+    const hide = Array.isArray(S.settings.homeHide) ? [...S.settings.homeHide] : [];
+    if (!hide.includes(v)) { hide.push(v); S.settings.homeHide = hide; saveLocal(); }
+    if (S.view === 'home') renderMain();
+  };
+  HOME_ACTS.homeWidgetShow = (_el, v) => {
+    if (!v) return;
+    S.settings.homeHide = (Array.isArray(S.settings.homeHide) ? S.settings.homeHide : []).filter(x => x !== v);
+    saveLocal();
+    if (S.view === 'home') { renderMain(); homeInfoKick(); }
+  };
+
   // 넓은 화면: 왼쪽은 인사 → 지금 할 일 → 숫자 줄 → 대화, 오른쪽은 오늘 일정과 참고. 좁은 화면에서는 같은 순서로 한 줄로 쌓인다(순서는 CSS order).
   function vHome() {
     const d = homeData();
     if (typeof nameBlindKick === 'function') nameBlindKick();
     homeInfoKick();
-    // v1.23: 왼쪽은 먼저 할 일 → 오늘 현황(핵심 4), 오른쪽은 오늘 일정과 참고. 비서 대화는 아직 기능이 부족해 맨 아래에 둔다.
-    // '바로 시작' 버튼은 핵심 4 줄의 주 동작(휴가 신청 준비 등)과 머리줄 '새로 만들기'(결과보고·출장)가 맡는다.
-    const railOffAll = ['today', 'resources', 'leave', 'weather', 'news'].every(x => hmOff(x));
-    // v1.204: 대화창을 꺼 두었어도 머리줄 검색·AI 지시에서 비서에게 물은 답은 보여야 한다(chatOnHome: 이번에 물은 말이 있으면 잠시 보인다).
-    const chatOff = typeof chatOnHome === 'function' ? !chatOnHome() : hmOff('chat');
-    const infoOff = hmOff('policy');
-    const gridCls = ['hm3-grid', railOffAll ? 'solo' : '', chatOff ? 'no-chat' : '', infoOff ? 'no-info' : ''].filter(Boolean).join(' ');
-    return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div id="hmLive">${typeof homeLiveHtml === 'function' ? homeLiveHtml() : ''}</div><div class="${gridCls}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div><div id="hmWx">${homeWxHtml()}</div><div id="hmNews">${homeNewsHtml()}</div></aside>${chatOff ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}${infoOff ? '' : `<div class="hm3-info" id="hmInfo">${homeInfoHtml()}</div>`}</div></div>`;
-    // v1.81: 비서 대화는 왼쪽 단 맨 아래(두 단일 때 오른쪽 단 길이와 상관없이 현황 바로 밑). 한 단이면 일정·참고 다음 맨 아래.
+    homeLayoutBindDnd();
+    const lay = homeLayoutNow();
+    if (!homeEditMode && !homeLayoutCustom(lay)) {
+      const railOffAll = ['today', 'resources', 'leave', 'weather', 'news'].every(x => hmOff(x));
+      const chatOff = typeof chatOnHome === 'function' ? !chatOnHome() : hmOff('chat');
+      const infoOff = hmOff('policy');
+      const gridCls = ['hm3-grid', railOffAll ? 'solo' : '', chatOff ? 'no-chat' : '', infoOff ? 'no-info' : ''].filter(Boolean).join(' ');
+      return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div id="hmLive">${typeof homeLiveHtml === 'function' ? homeLiveHtml() : ''}</div><div class="${gridCls}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div><div id="hmWx">${homeWxHtml()}</div><div id="hmNews">${homeNewsHtml()}</div></aside>${chatOff ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}${infoOff ? '' : `<div class="hm3-info" id="hmInfo">${homeInfoHtml()}</div>`}</div></div>`;
+    }
+    const leftShown = lay.left.some(id => homeWidgetVisible(id)), rightShown = lay.right.some(id => homeWidgetVisible(id));
+    const single = lay.ratio === 'single' || (!homeEditMode && (!leftShown || !rightShown));
+    const gridCls = ['hm3-grid', 'hm-custom-grid', 'hm-ratio-' + lay.ratio, single ? 'solo' : ''].filter(Boolean).join(' ');
+    const cols = homeEditMode || leftShown || rightShown ? `<div class="${gridCls}">${homeZoneHtml('left', '왼쪽 열', lay.left, d)}${homeZoneHtml('right', '오른쪽 열', lay.right, d)}</div>` : '';
+    return `<div class="hm desk hm3 hm-custom${homeEditMode ? ' hm-edit' : ''}" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div>${homeEditMode ? homeEditBarHtml(lay) : ''}${homeZoneHtml('top', '상단 전체', lay.top, d)}${cols}${homeZoneHtml('bottom', '하단 전체', lay.bottom, d)}</div>`;
   }
   // v1.107: 정책 동향(왼쪽 열 #hmInfo)과 날씨·관련 뉴스(오른쪽 열 #hmWx·#hmNews). 자료는 outlook/·policy/policy-home.js 가 받아 두고, 도착하면 homeInfoRefresh 로 이 세 구역만 다시 그린다.
   // 그룹웨어 자료(homeData)와 무관해 homePartialRefresh 는 건드리지 않는다. 숨긴 구역은 그리지도, 받지도 않는다.
@@ -360,15 +482,21 @@
   }
   function homePartialRefresh() {
     if (S.view === 'home' && typeof nameBlindKick === 'function') nameBlindKick();
-    const head = $('#hmHead'), dash = $('#hmDash');
-    if (S.view !== 'home' || !head || !dash) return false;
+    const head = $('#hmHead'), hm = $('#hm');
+    if (S.view !== 'home' || !head || !hm) return false;
     if (typeof chatOnHome === 'function' && !!$('.hm3-chat') !== chatOnHome()) return false; // 대화창이 새로 보이거나 닫힐 때는 자리부터 다시 만들어야 하므로 홈을 통째로 그린다
     const d = homeData();
-    // 이미 그려진 홈을 고칠 때는 막대가 0에서 다시 자라나지 않게 한다(등장 연출은 홈에 들어올 때 한 번만).
-    const hm = $('#hm'); if (hm && !hm.classList.contains('hmx-still')) hm.classList.add('hmx-still');
-    homeReplaceHtml(head, homeHeadHtml(d)); homeReplaceHtml(dash, homeDashHtml(d)); if (typeof homeLiveRefresh === 'function') homeLiveRefresh();
-    const top = $('#hmTop'); if (top) homeReplaceHtml(top, homeTopHtml(d));
-    // 새 대화가 없을 때 보이는 첫 브리핑도 같은 자료로 맞춘다(입력창은 그대로 둔다).
+    if (!hm.classList.contains('hmx-still')) hm.classList.add('hmx-still');
+    homeReplaceHtml(head, homeHeadHtml(d));
+    if (typeof homeLiveRefresh === 'function') homeLiveRefresh();
+    if (hm.classList.contains('hm-custom')) {
+      const map = {hmWFirst: () => d.loaded ? homeFirstHtml(d) : '', hmWCore: () => d.loaded ? homeCoreHtml(d) : '', hmWSignals: () => homeSignalsHtml(d), hmWBudget: () => typeof homeBudgetHtml === 'function' ? homeBudgetHtml(d) : '', hmDash: () => homeTodayOnlyHtml(d), hmWLeave: () => typeof homeLeaveHtml === 'function' ? homeLeaveHtml(d) : ''};
+      for (const [id, fn] of Object.entries(map)) { const el = $('#' + id); if (el) homeReplaceHtml(el, fn()); }
+    } else {
+      const dash = $('#hmDash'); if (!dash) return false;
+      homeReplaceHtml(dash, homeDashHtml(d));
+      const top = $('#hmTop'); if (top) homeReplaceHtml(top, homeTopHtml(d));
+    }
     try { if (typeof chatRefresh === 'function' && typeof chatState === 'function' && !chatState().busy && !chatState().msgs.some(m => !m.restored)) chatRefresh(); } catch (e) { logError('home.brief', e.message); }
     return true;
   }
