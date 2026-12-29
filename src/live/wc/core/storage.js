@@ -25,7 +25,7 @@
 
   // 큰 자료는 IndexedDB에 둔다. 정책 동향 목록·시군 인구(약 2MB)는 localStorage 한도(약 5MB)의 절반 가까이를 차지해 옮겼다(v1.282).
   const IDB_KEYS = new Set(['patterns', 'routing', 'policyCache', 'policyPopG']);
-  const idbMem = new Map();
+  const idbMem = new Map(), idbGone = new Set();
   let idbDb = null, idbStarted = false, idbReady = Promise.resolve();
   function idbOpen() {
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
@@ -41,7 +41,7 @@
   }
   // localStorage 에 있던 것은 IndexedDB에 실제로 적힌 뒤에만 지운다. 적지 못하면 localStorage 에 남긴다(자리가 모자라면 이 화면에서만 쓴다).
   function idbPut(fk, val) {
-    idbMem.set(fk, val);
+    idbMem.set(fk, val); idbGone.delete(fk);
     const keep = () => { try { if (idbMem.get(fk) === val) localStorage.setItem(fk, JSON.stringify(val)); } catch {} };
     idbOpen().then(db => {
       if (!db) return keep();
@@ -54,20 +54,24 @@
     });
   }
   function idbDel(fk) {
-    idbMem.delete(fk);
+    idbMem.delete(fk); idbGone.add(fk);
     idbOpen().then(db => {
       if (!db) return;
       try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(fk); } catch {}
     });
   }
-  // 보관함에서 읽은 값을 쓴다. 읽기 전에 적은 값은 빈 자료에서 만든 것이라, 보관하던 자료를 되살려 다시 적는다.
+  // 읽기 전에 적은 값은 보관하던 자료를 모른 채 만든 것이라, 덮어쓰지 않고 합친다(같은 항목은 새로 적은 것).
+  const idbMerge = (k, old, now) => (!now || !old ? now || old : k === 'patterns' ? {...old, ...now, docs: {...old.docs, ...now.docs}} : k === 'policyCache' ? {...old, ...now} : now);
   function idbLoaded(k, fk, val) {
-    const early = idbMem.has(fk);
-    if (early) idbPut(fk, val); else idbMem.set(fk, val);
+    if (idbGone.has(fk)) return; // 읽는 사이 지운 자료는 되살리지 않는다
+    // IndexedDB에 적히면 localStorage 것은 지우므로, 남아 있으면 그 뒤에(쓰기 실패·옛 판) 적은 더 새것이다.
+    let ls; try { const raw = localStorage.getItem(fk); if (raw !== null) ls = JSON.parse(raw); } catch {}
+    const early = idbMem.has(fk), v = early ? idbMerge(k, ls === undefined ? val : ls, idbMem.get(fk)) : ls === undefined ? val : ls;
+    if (v === undefined) return;
+    if (early || ls !== undefined) idbPut(fk, v); else idbMem.set(fk, v);
     if (k === 'patterns' && typeof govPurge === 'function') govPurge();
-    if (k === 'routing' && !S.routing) S.routing = val;
+    if (k === 'routing' && !S.routing) S.routing = v;
     if (k.startsWith('policy') && S.policy) S.policy = null; // 자료 없이 만든 화면 상태는 버리고 다음에 읽을 때 다시 만든다
-    try { localStorage.removeItem(fk); } catch {}
   }
   function idbInit() {
     if (idbStarted || typeof indexedDB === 'undefined') return;
@@ -80,11 +84,7 @@
         rq.onsuccess = () => {
           try {
             if (p !== getPrefix()) return; // 계정이 바뀐 뒤 돌아온 응답은 적용하지 않는다.
-            if (rq.result !== undefined) idbLoaded(k, fk, rq.result);
-            else if (!idbMem.has(fk)) {
-              const raw = localStorage.getItem(fk);
-              if (raw !== null) { idbPut(fk, JSON.parse(raw)); if (k === 'patterns' && typeof govPurge === 'function') govPurge(); }
-            }
+            idbLoaded(k, fk, rq.result);
           } catch {} finally { done(); }
         };
       } catch { done(); }

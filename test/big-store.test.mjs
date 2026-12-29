@@ -53,13 +53,29 @@ test('IndexedDB를 열지 못하거나 쓰지 못하면 localStorage 의 자료�
   }
 });
 
-test('보관함을 읽기 전에 빈 자료로 덮어써도 보관하던 자료가 되살아나고, 빈 화면 상태는 버린다', async () => {
-  const disk = new Map([[key('policyCache'), CACHE], [key('patterns'), {docs: {old: 1}}]]);
+test('쓰기에 실패해 localStorage 에 남긴 새 값은 다음에 열 때 이전 값에 밀리지 않는다', async () => {
+  for (const k of ['patterns', 'routing', 'policyCache', 'policyPopG']) {
+    const disk = new Map([[key(k), {v: 'old'}]]), ls = new Map(), a = boot({ls, disk, idb: {abort: true}});
+    await a.idbWait(); a.store.set(k, {v: 'new'}); await settle();
+    const b = boot({ls, disk}); await b.idbWait(); await settle();
+    same(b.store.get(k, null), {v: 'new'}); same(disk.get(key(k)), {v: 'new'}); assert.ok(!ls.has(key(k)));
+  }
+});
+
+test('보관함을 읽기 전에 적은 값은 보관하던 자료와 합치고, 빈 화면 상태는 버린다', async () => {
+  const disk = new Map([[key('policyCache'), CACHE], [key('patterns'), {docs: {old: 1, both: 1}}], [key('routing'), {v: 'old'}]]);
   const a = boot({disk, S: {policy: {cache: {}}}});
-  a.store.set('policyCache', {}); a.store.set('patterns', {docs: {}});
+  a.store.set('policyCache', {}); a.store.set('patterns', {docs: {both: 2, now: 1}}); a.store.set('routing', {v: 'new'});
   await a.idbWait(); await settle();
-  same(a.store.get('policyCache', null), CACHE); same(disk.get(key('policyCache')), CACHE); same(disk.get(key('patterns')), {docs: {old: 1}});
+  same(a.store.get('policyCache', null), CACHE); same(disk.get(key('policyCache')), CACHE);
+  same(disk.get(key('patterns')), {docs: {old: 1, both: 2, now: 1}}); same(disk.get(key('routing')), {v: 'new'}); same(a.store.get('routing', null), {v: 'new'});
   assert.equal(a.S.policy, null);
+});
+
+test('읽는 사이 지운 자료는 되살아나지 않는다', async () => {
+  const disk = new Map([[key('patterns'), {docs: {old: 1}}]]), a = boot({disk});
+  a.store.del('patterns'); await a.idbWait(); await settle();
+  assert.equal(a.store.get('patterns', null), null); assert.ok(!disk.has(key('patterns')));
 });
 
 test('계정을 바꾸면 그 계정의 자료만 읽는다', async () => {
