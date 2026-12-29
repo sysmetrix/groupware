@@ -206,7 +206,7 @@
     const day = R.usageDay(), news = noticed ? {} : R.changelogPlan(S.settings, VERSION, day);
     if (S.settings.verOf !== VERSION) { S.settings.verFrom = S.settings.verOf || (S.settings.seenVersion !== VERSION ? S.settings.seenVersion : '') || ''; S.settings.verOf = VERSION; S.settings.verAt = Date.now(); if (!S.settings.firstUse) S.settings.firstUse = R.firstUseAt(store.get('usage', null)); saveLocal(); renderHead(); renderNav(); if (S.settings.verFrom && !news.show) toast(R.compareVersions(S.settings.verFrom, VERSION) > 0 ? `GW 비서가 v${S.settings.verFrom}에서 이전 버전(v${VERSION})으로 돌아왔습니다.` : `GW 비서가 v${S.settings.verFrom} → v${VERSION} 으로 갱신되었습니다.`); }
     // 창을 실제로 띄운 때에만 본 것으로 적는다. 다른 창이 열려 있어 띄우지 못했으면 다음에 다시 띄운다.
-    if (news.show) setTimeout(() => { if (S.open && !S.paletteOpen && R.changelogPlan(S.settings, VERSION, day).show) openChangelog(news.from); }, 1500); // 그 사이 다른 탭에서 봤으면 띄우지 않는다
+    if (news.show) setTimeout(() => { if (S.open && !S.paletteOpen && R.changelogPlan(store.get('settings', null) || S.settings, VERSION, day).show) openChangelog(news.from); }, 1500); // 그 사이 다른 탭에서 봤으면 띄우지 않는다(저장된 값을 바로 읽는다)
     else if (news.seen) { S.settings.seenVersion = VERSION; saveLocal(); }
     checkUpdate(false).then(i => { renderHead(); renderNav(); if (i && i.latest && R.compareVersions(i.latest, VERSION) > 0) { if (S.settings.autoUpdate === false || window.BWYFGW_DEMO) { if (!S.updToast) { S.updToast = true; toast(`새 버전 v${i.latest} 이 있습니다. 왼쪽 아래 버전 표시를 누르면 바로 바꿀 수 있습니다.`); } } else autoUpdate().catch(() => {}); } }).catch(() => {});
   }
