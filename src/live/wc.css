@@ -4000,7 +4000,7 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc header .hg+.hg::before{display:none}
 #wc header .srch:focus-within{position:absolute;inset:0 8px;width:auto;max-width:none;height:36px;margin:auto 0;padding:0 10px;gap:8px;justify-content:flex-start;background:var(--card);cursor:text}
 #wc header .srch:focus-within input{position:static;opacity:1;cursor:text}
-#wc header:has(.srch:focus-within)>:not(.srch,.srch-pop){visibility:hidden}
+#wc header:has(.srch:focus-within)>:not(.srch,.srch-pop){opacity:0;pointer-events:none}
 }
 @media(max-width:640px){
 #wc:is([data-fs="l"],[data-fs="xl"]) header .srch{flex:0 0 36px;width:36px;padding:0;margin-left:auto;justify-content:center;position:relative;background:transparent;cursor:pointer}
@@ -4010,7 +4010,7 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc:is([data-fs="l"],[data-fs="xl"]) header .hg+.hg::before{display:none}
 #wc:is([data-fs="l"],[data-fs="xl"]) header .srch:focus-within{position:absolute;inset:0 8px;width:auto;max-width:none;height:36px;margin:auto 0;padding:0 10px;gap:8px;justify-content:flex-start;background:var(--card);cursor:text}
 #wc:is([data-fs="l"],[data-fs="xl"]) header .srch:focus-within input{position:static;opacity:1;cursor:text}
-#wc:is([data-fs="l"],[data-fs="xl"]) header:has(.srch:focus-within)>:not(.srch,.srch-pop){visibility:hidden}
+#wc:is([data-fs="l"],[data-fs="xl"]) header:has(.srch:focus-within)>:not(.srch,.srch-pop){opacity:0;pointer-events:none}
 }
 @media(max-width:380px){#wc header .hg{gap:0}#wc header .home{margin-left:2px;padding:0 2px}#wc>header{gap:2px;padding-left:4px;padding-right:4px}}
 /* ===== 머리줄 끝 ===== */

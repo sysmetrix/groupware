@@ -80,6 +80,6 @@ test('휴대폰 폭의 검색은 돋보기 단추였다가 초점이 가면 머�
   assert.match(part, /@media\(max-width:480px\)\{\s*#wc header \.srch\{flex:0 0 36px;/);
   assert.match(part, /@media\(max-width:640px\)\{\s*#wc:is\(\[data-fs="l"\],\[data-fs="xl"\]\) header \.srch\{flex:0 0 36px;/);
   assert.equal((part.match(/\.srch:focus-within\{position:absolute;inset:0 8px;/g) || []).length, 2);
-  assert.equal((part.match(/:has\(\.srch:focus-within\)>:not\(\.srch,\.srch-pop\)\{visibility:hidden\}/g) || []).length, 2, '후보 목록은 숨기지 않는다');
+  assert.equal((part.match(/:has\(\.srch:focus-within\)>:not\(\.srch,\.srch-pop\)\{opacity:0;pointer-events:none\}/g) || []).length, 2, '후보 목록은 숨기지 않고, 다른 단추는 Tab 순서에 남긴다');
   assert.doesNotMatch(part, /\.srch input\{[^}]*(?:display:none|visibility:hidden)/, '숨기면 눌러도 초점이 가지 않는다');
 });
