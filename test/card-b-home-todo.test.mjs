@@ -697,3 +697,39 @@ test('통합 검토 3: 날씨를 받는 사이 위치가 바뀌면 그 응답을
   waits.splice(0).forEach(f => f()); await new Promise(r => setTimeout(r, 10));
   assert.equal(o.wx.data.from, '부천'); assert.equal(o.wxBusy, false); assert.equal(urls.length, 4);
 });
+
+const mkDone = (id, end = '2026-12-26 14:00') => ({...mkGoing(id), status: '종결', statusCode: '008', end});
+const mkDoneLine = () => ({steps: mkLine().steps.map(s => ({...s, at: s.at || '2026-12-26 14:00', read: true}))});
+const endNode = html => html.match(/class="mr-p end[^>]*><i>([^<]*)<\/i><b>종결<\/b><small>([^<]*)<\/small>/)?.slice(1);
+
+test('B2-4: 홈은 저장된 결재선이 없는 종결 문서를 한 번 읽어, 읽기 전에는 0 대신 확인 중을 보인다', async () => {
+  const calls = [];
+  const {api, ctx} = routeCtx({
+    docs: [mkGoing(1), mkDone(2), mkDone(3, '2026-12-01 10:00')],
+    docLine: async id => { calls.push(id); return id === '1' ? mkLine() : mkDoneLine(); },
+    docLines: {'1': {f: 0, a: 1, s: [['홍길동', '주임', '기안', '2026-12-26 09:00', 1, 1, ''], ['박부장', '부장', '결재', '', 0, 2, '']]}},
+  });
+
+  assert.deepEqual(endNode(api.homeLiveHtml()), ['…', '확인 중']);
+  await api.todoRouteHomeLoad(() => {});
+  assert.deepEqual(endNode(api.homeLiveHtml()), ['1', '최근 7일']);
+  assert.deepEqual([...calls].sort(), ['1', '2', '3']);
+  assert.equal(ctx.store.get('docLines')['2'].f, 1, '종결 결재선은 저장해 다시 읽지 않는다');
+
+  calls.length = 0;
+  await api.todoRouteHomeLoad(() => {});
+  assert.deepEqual(calls, [], '저장한 종결 문서와 방금 읽은 결재 중 문서는 다시 읽지 않는다');
+});
+
+test('B2-5: 종결 문서 결재선을 읽지 못하면 0건으로 단정하지 않고 확인하지 못한 수를 보인다', async () => {
+  let calls = 0;
+  const {api} = routeCtx({
+    docs: [mkGoing(1), mkDone(2), mkDone(3)],
+    docLine: async id => { if (id === '1') return mkLine(); calls++; throw new Error('offline'); },
+  });
+
+  await api.todoRouteHomeLoad(() => {});
+  assert.deepEqual(endNode(api.homeLiveHtml()), ['?', '2건 확인 못 함']);
+  await api.todoRouteHomeLoad(() => {});
+  assert.equal(calls, 2, '실패한 문서는 10분 안에 다시 읽지 않는다');
+});
