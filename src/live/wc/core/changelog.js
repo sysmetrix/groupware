@@ -6,11 +6,38 @@
     const up = store.get('updateInfo', null);
     const upOk = up && /^\d+\.\d+\.\d+$/.test(up.latest || '');
     const newer = upOk && R.compareVersions(up.latest, VERSION) > 0, back = typeof updBack === 'function' && updBack(up), hold = newer && S.settings.autoUpdate !== false && typeof updWait === 'function' ? updWait(up) : 0;
-    const rows = R.CHANGELOG.map((c, i) => `<details ${i < 3 ? 'open' : ''} style="border-top:1px solid var(--line);padding:8px 0"><summary class="u-cursor-pointer u-d-flex u-gap-10px u-ai-center"><b style="min-width:62px">v${esc(c.v)}</b><span class="muted" style="min-width:118px">${esc(c.date)}</span><span>${esc(c.title)}${c.v === VERSION ? ' <span class="bdg confirm">현재</span>' : ''}${c.old ? ` <span class="bdg info">${/^\d/.test(c.old) ? '이전 v' : ''}${esc(c.old)}</span>` : ''}</span></summary>${c.items.length ? `<ul style="margin:6px 0 2px 24px;line-height:1.7">${c.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="muted" style="margin:6px 0 2px 24px;font-size:13px">자세한 내용은 <a href="https://github.com/sysmetrix/groupware/releases" target="_blank" rel="noopener">릴리스 기록</a>에 있습니다.</div>`}</details>`).join('');
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(720px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="업데이트 내역" data-changelog="1"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-      <h2 class="u-m-0-0-4px u-fs-18px">업데이트 내역</h2>
-      <div class="u-mb-10px">설치된 버전 <b>v${esc(VERSION)}</b> · 수집기 v${esc(GW.version)}${(() => { const v = versionInfo(); return v.applied ? ` · ${esc(v.applied)} 적용${v.from ? ` (이전 v${esc(v.from)})` : ''}` : ''; })()} ${back ? `<span class="bdg urgent">문제가 있어 거둬들인 버전</span>` : newer ? `<span class="bdg urgent">새 버전 v${esc(up.latest)} 있음</span>` : upOk ? '<span class="bdg confirm">최신 버전</span>' : '<span class="bdg info">최신 여부 확인 전</span>'}
-        <div class="acts u-mt-6px">${newer || back ? `<button class="btn sm primary" data-act="updateNow">${ic('refresh')}${back ? '이전 버전 ' : '지금 '}v${esc(up.latest)}(으)로 ${back ? '돌아가기' : '바꾸기'}</button>` : ''}<button class="btn sm" data-act="govUpdate">업데이트 확인</button><a class="btn sm" href="https://github.com/sysmetrix/groupware/releases/latest/download/gw-bisu-extension-lite.zip" target="_blank" rel="noopener">${ic('ext')}${typeof allowed === 'function' && !allowed('aiAssistant') ? '설치 파일 새로 받기' : '직원용 설치 파일 내려받기'}</a>${typeof allowed === 'function' && !allowed('aiAssistant') ? '' : `<a class="btn sm" href="https://sysmetrix.github.io/groupware/" target="_blank" rel="noopener">${ic('ext')}시작 페이지 열기</a>`}</div>${newer ? `<div class="muted u-fs-13px u-mt-6px">누르면 이 화면에서 바로 새 버전으로 바뀝니다. 설정과 할 일은 그대로 남습니다. ${hold ? `먼저 받는 PC에서 확인하는 중이라, 이 PC는 ${esc(new Date(hold).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}))}부터 저절로 바뀝니다.` : '자동 업데이트가 켜져 있으면 GW 비서를 닫았을 때 저절로 바뀝니다.'}</div>` : ''}</div>
-      <div class="muted" style="font-size:13px;margin:4px 0 8px">버전 번호는 0.1.0부터 다시 매겼습니다. 옛 표기(v3·v4·v5)는 각 줄의 “이전”에 남겨 두었습니다. 모두 ${R.CHANGELOG_ALL || R.CHANGELOG.length}개 버전${R.CHANGELOG_ALL > R.CHANGELOG.length ? `, 여기에는 최근 ${R.CHANGELOG.length}개만 싣습니다. 이전 내역: <a href="https://github.com/sysmetrix/groupware/releases" target="_blank" rel="noopener">GitHub 릴리스</a>` : ''}.</div>
-      ${rows}</div></div>`;
+    const isLite = typeof allowed === 'function' && !allowed('aiAssistant');
+    const all = Array.isArray(R.CHANGELOG) ? R.CHANGELOG : [];
+    const detailed = all.filter(c => Array.isArray(c.items) && c.items.length);
+    const older = all.filter(c => !Array.isArray(c.items) || !c.items.length);
+    const detailRows = detailed.map((c, i) => {
+      const pts = c.items.flatMap(x => String(x || '').split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean));
+      const isCur = c.v === VERSION;
+      return `<details class="cl-item${isCur ? ' cur' : ''}" ${i < 3 ? 'open' : ''}><summary class="cl-sum"><div class="cl-sum-main"><div class="cl-top"><b class="cl-ver">v${esc(c.v)}</b>${isCur ? '<span class="bdg confirm">현재 버전</span>' : ''}<span class="cl-date">${esc(c.date)}</span></div><div class="cl-title">${esc(c.title)}</div></div></summary><ul class="cl-ul">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
+    }).join('');
+    const olderRows = older.length
+      ? `<div class="cl-older-sec"><div class="cl-older-h">이전 버전 요약 <span class="muted">(${older.length}건 · 자세한 내용은 <a href="https://github.com/sysmetrix/groupware/releases" target="_blank" rel="noopener">GitHub 릴리스</a>)</span></div><ul class="cl-older">${older.map(c => `<li class="cl-old-row"><b class="cl-old-ver">v${esc(c.v)}</b><span class="cl-old-date">${esc(c.date)}</span><span class="cl-old-t">${esc(c.title)}</span></li>`).join('')}</ul></div>`
+      : '';
+    const vInfo = versionInfo();
+    const subMeta = [`수집기 v${GW.version}`, vInfo.applied ? `${vInfo.applied} 적용${vInfo.from ? ` (이전 v${vInfo.from})` : ''}` : ''].filter(Boolean).join(' · ');
+    const totalCount = R.CHANGELOG_ALL || all.length;
+    const countLine = totalCount > all.length
+      ? `전체 ${totalCount}개 버전 중 최근 ${all.length}개 표시 · <a href="https://github.com/sysmetrix/groupware/releases" target="_blank" rel="noopener">GitHub 전체 릴리스 보기</a>`
+      : `전체 ${totalCount}개 버전`;
+    const dlBtns = isLite
+      ? `<a class="btn sm" href="https://github.com/sysmetrix/groupware/releases/latest/download/gw-bisu-extension-lite.zip" target="_blank" rel="noopener">${ic('down')}배포판 내려받기</a>`
+      : `<a class="btn sm" href="https://github.com/sysmetrix/groupware/releases/latest/download/gw-bisu-extension-lite.zip" target="_blank" rel="noopener" title="AI·외부 연결을 뺀 직원용 배포판 설치 파일(zip)">${ic('down')}배포판 내려받기</a><a class="btn sm" href="https://sysmetrix.github.io/groupware/gw-bisu-extension.zip" target="_blank" rel="noopener" title="AI·구글 일정 포함 전체판 설치 파일(zip)">${ic('down')}전체판 내려받기</a><a class="btn sm ghost" href="https://sysmetrix.github.io/groupware/" target="_blank" rel="noopener">${ic('ext')}시작 페이지</a>`;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg cl-dlg" data-stop="1" role="dialog" aria-label="업데이트 내역" data-changelog="1">
+      <div class="cl-head">
+        <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
+        <div class="cl-head-title"><h2>업데이트 내역</h2>${back ? '<span class="bdg urgent">문제가 있어 거둬들인 버전</span>' : newer ? `<span class="bdg urgent">새 버전 v${esc(up.latest)} 있음</span>` : upOk ? '<span class="bdg confirm">최신 버전</span>' : '<span class="bdg info">최신 여부 확인 전</span>'}</div>
+        <div class="cl-meta"><b>현재 v${esc(VERSION)}</b><span class="muted">${esc(subMeta)}</span></div>
+        <div class="acts cl-acts">${newer || back ? `<button class="btn sm primary" data-act="updateNow">${ic('refresh')}${back ? '이전 버전 ' : '지금 '}v${esc(up.latest)}(으)로 ${back ? '돌아가기' : '바꾸기'}</button>` : ''}<button class="btn sm" data-act="govUpdate">업데이트 확인</button>${dlBtns}</div>
+        ${newer ? `<div class="cl-note">누르면 이 화면에서 바로 새 버전으로 바뀝니다. 설정과 할 일은 그대로 남습니다. ${hold ? `먼저 받는 PC에서 확인하는 중이라, 이 PC는 ${esc(new Date(hold).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}))}부터 저절로 바뀝니다.` : '자동 업데이트가 켜져 있으면 GW 비서를 닫았을 때 저절로 바뀝니다.'}</div>` : ''}
+      </div>
+      <div class="cl-body">
+        <div class="cl-count">${countLine}</div>
+        ${detailRows}${olderRows}
+      </div>
+    </div></div>`;
   }
