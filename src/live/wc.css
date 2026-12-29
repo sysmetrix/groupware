@@ -4010,6 +4010,28 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc header .hb.back{overflow:visible}
 #wc header .fav-hb{display:none}
 #wc.fav-head header .fav-hb{display:inline-flex}
+/* 휴대폰 폭: 검색은 돋보기 단추로 두고, 누르면(초점이 가면) 머리줄 전체 폭으로 펼친다. 글자를 키우면 640px까지도 자리가 모자라 같은 모양을 쓴다 */
+@media(max-width:480px){
+#wc header .srch{flex:0 0 36px;width:36px;padding:0;margin-left:auto;justify-content:center;position:relative;background:transparent;cursor:pointer}
+#wc header .srch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#wc header .hg-do{margin-left:0}
+#wc header .hg+.hg{margin-left:0}
+#wc header .hg+.hg::before{display:none}
+#wc header .srch:focus-within{position:absolute;inset:0 8px;width:auto;max-width:none;height:36px;margin:auto 0;padding:0 10px;gap:8px;justify-content:flex-start;background:var(--card);cursor:text}
+#wc header .srch:focus-within input{position:static;opacity:1;cursor:text}
+#wc header:has(.srch:focus-within)>:not(.srch,.srch-pop){opacity:0;pointer-events:none}
+}
+@media(max-width:640px){
+#wc:is([data-fs="l"],[data-fs="xl"]) header .srch{flex:0 0 36px;width:36px;padding:0;margin-left:auto;justify-content:center;position:relative;background:transparent;cursor:pointer}
+#wc:is([data-fs="l"],[data-fs="xl"]) header .srch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#wc:is([data-fs="l"],[data-fs="xl"]) header .hg-do{margin-left:0}
+#wc:is([data-fs="l"],[data-fs="xl"]) header .hg+.hg{margin-left:0}
+#wc:is([data-fs="l"],[data-fs="xl"]) header .hg+.hg::before{display:none}
+#wc:is([data-fs="l"],[data-fs="xl"]) header .srch:focus-within{position:absolute;inset:0 8px;width:auto;max-width:none;height:36px;margin:auto 0;padding:0 10px;gap:8px;justify-content:flex-start;background:var(--card);cursor:text}
+#wc:is([data-fs="l"],[data-fs="xl"]) header .srch:focus-within input{position:static;opacity:1;cursor:text}
+#wc:is([data-fs="l"],[data-fs="xl"]) header:has(.srch:focus-within)>:not(.srch,.srch-pop){opacity:0;pointer-events:none}
+}
+@media(max-width:380px){#wc header .hg{gap:0}#wc header .home{margin-left:2px;padding:0 2px}#wc>header{gap:2px;padding-left:4px;padding-right:4px}}
 /* ===== 머리줄 끝 ===== */
 
 #wc .fav-g{display:grid;place-items:center;flex:none;box-sizing:border-box;width:20px;height:20px;overflow:hidden;border:1.5px solid var(--muted);border-radius:4px;color:var(--fg);font-size:12px;font-weight:700;line-height:1}
