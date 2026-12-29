@@ -1,0 +1,128 @@
+// v1.282 홈 화면 레이아웃 커스텀(순수 함수 모델 + 홈 편집 UI) 검증
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import * as hm from '../src/live/home-model.mjs';
+
+test('homeLayoutClean: 알 수 없는 id·중복을 걸러내고 빠진 위젯을 기본 영역에 채운다', () => {
+  const def = hm.homeLayoutClean(null);
+  assert.equal(hm.homeLayoutIsDefault(def), true);
+  assert.equal(def.ratio, 'wide-left');
+  assert.deepEqual(def.top, ['live']);
+
+  const dirty = hm.homeLayoutClean({
+    ratio: 'evil',
+    top: ['weather', 'weather', 'unknown'],
+    left: ['core', 'first'],
+    right: [],
+    bottom: [],
+  });
+  assert.equal(dirty.ratio, 'wide-left');
+  assert.deepEqual(dirty.top, ['weather', 'live']);
+  assert.equal(dirty.left[0], 'core');
+  assert.equal(dirty.left[1], 'first');
+  const all = hm.HOME_LAYOUT_ZONES.flatMap(z => dirty[z]);
+  assert.equal(new Set(all).size, hm.HOME_LAYOUT_WIDGETS.length);
+  assert.equal(all.length, hm.HOME_LAYOUT_WIDGETS.length);
+});
+
+test('homeLayoutMove & homeLayoutStep: 영역 간 이동과 같은 영역 순서 이동이 정확하다', () => {
+  let lay = hm.homeLayoutClean(null);
+  lay = hm.homeLayoutMove(lay, 'weather', 'top', 0);
+  assert.deepEqual(lay.top, ['weather', 'live']);
+  assert.ok(!lay.right.includes('weather'));
+  assert.equal(hm.homeLayoutIsDefault(lay), false);
+
+  lay = hm.homeLayoutStep(lay, 'weather', 1);
+  assert.deepEqual(lay.top, ['live', 'weather']);
+  lay = hm.homeLayoutStep(lay, 'weather', 1);
+  assert.deepEqual(lay.top, ['live', 'weather'], '맨 끝에서는 더 내려가지 않는다');
+
+  lay = hm.homeLayoutStep(lay, 'weather', -1);
+  assert.deepEqual(lay.top, ['weather', 'live']);
+});
+
+test('homeLayoutPreset: 프리셋 적용 시 모든 위젯이 누락 없이 포함된다', () => {
+  for (const key of Object.keys(hm.HOME_LAYOUT_PRESETS)) {
+    const p = hm.homeLayoutPreset(key);
+    const all = hm.HOME_LAYOUT_ZONES.flatMap(z => p[z]);
+    assert.equal(new Set(all).size, hm.HOME_LAYOUT_WIDGETS.length, key);
+    assert.equal(all.length, hm.HOME_LAYOUT_WIDGETS.length, key);
+  }
+  assert.equal(hm.homeLayoutPreset('focus').ratio, 'single');
+  assert.equal(hm.homeLayoutPreset('schedule').ratio, 'equal');
+});
+
+test('홈 화면 배치 편집: 기본 배치는 기존 구조 유지, 편집 모드·프리셋·열 비율·숨김/복원·되돌리기 동작', () => {
+  const src = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
+  const mem = new Map();
+  let rerendered = 0, savedLocal = 0, toasts = [];
+  const S = {
+    view: 'home', open: true, error: '', settings: {homeHide: ['chat']},
+    raw: {principal: {name: '홍길동'}, status: {}, data: {schedule: {start: '20261201', end: '20261231', events: [], holidays: []}, leave: {remaining: 5, granted: 15, used: 10}, attendance: {}, budget: {projects: []}}},
+    a: {today: {isWorkday: true}, summary: {}, budget: {projects: []}, approval: {lists: {}}},
+    team: {}, homeRes: {day: '20261230', items: []}, hidden: {}, plan: {},
+  };
+  const ctx = {
+    S, R: {...hm, kstNow: () => ({date: '2026-12-30', hh: 10, mm: 0, y: 2026})},
+    store: {get: (k, d) => (mem.has(k) ? mem.get(k) : d), set: (k, v) => mem.set(k, v)},
+    esc: s => String(s ?? ''), $: () => null, root: {addEventListener() {}, activeElement: null, querySelectorAll: () => []},
+    mineVisible: () => [], visibleActions: () => [], isMine: () => true, stateOf: () => 'todo',
+    mailSnapshot: () => ({unread: 0}), fmtDays: n => n + '일', today: () => '2026-12-30', hhmm: () => '10:00',
+    homeOff: id => (S.settings.homeHide || []).includes(id),
+    homeMineFromApps: () => [], homeRailOff: () => 0, homeRailHtml: () => '<div>rail</div>',
+    homeLiveHtml: () => '<section class="hm-live">live</section>',
+    homeBudgetHtml: () => '<section class="hmx-budget">budget</section>',
+    homeLeaveHtml: () => '<section class="hmx-leave">leave</section>',
+    weatherHomeHtml: () => '<section class="hm-wx">wx</section>',
+    outlookNewsHtml: () => '<section class="hm-news">news</section>',
+    policyHomeHtml: () => '<section class="hm-policy">policy</section>',
+    chatView: () => '<div>chat</div>',
+    renderMain: () => { rerendered++; }, saveLocal: () => { savedLocal++; }, toast: m => toasts.push(m),
+    clearTimeout() {}, setTimeout: () => 0,
+    logError() {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(src + '\nthis.api={vHome,HOME_ACTS};', ctx);
+
+  // 1) 기본 배치는 기존 구조(hm-custom 없음) 유지 + 머리말에 [화면 배치] 버튼
+  const defHtml = ctx.api.vHome();
+  assert.match(defHtml, /data-act="homeEditToggle"[^>]*>화면 배치</);
+  assert.doesNotMatch(defHtml, /hm-custom/);
+
+  // 2) 편집 모드 진입: 프리셋·열 비율·숨긴 위젯 복원 칩 표시
+  ctx.api.HOME_ACTS.homeEditToggle();
+  assert.equal(rerendered, 1);
+  const editHtml = ctx.api.vHome();
+  assert.match(editHtml, /class="hm-edit-bar"/);
+  assert.match(editHtml, /data-act="homePreset" data-v="schedule"/);
+  assert.match(editHtml, /data-act="homeRatio" data-v="equal"/);
+  assert.match(editHtml, /data-act="homeWidgetShow" data-v="chat">\+ 비서에게 묻기</);
+  assert.match(editHtml, /draggable="true"/);
+
+  // 3) 위젯 영역 이동(weather → top) 및 열 비율 변경(equal) + 되돌리기
+  ctx.api.HOME_ACTS.homeWidgetZone(null, 'weather:top');
+  assert.ok(mem.get('homeLayout').top.includes('weather'));
+  ctx.api.HOME_ACTS.homeRatio(null, 'equal');
+  assert.equal(mem.get('homeLayout').ratio, 'equal');
+  assert.match(ctx.api.vHome(), /hm-ratio-equal/);
+
+  ctx.api.HOME_ACTS.homeLayoutUndo();
+  assert.equal(mem.get('homeLayout').ratio, 'wide-left');
+
+  // 4) 위젯 숨기기 / 복원 (필수 위젯 first는 숨길 수 없음)
+  ctx.api.HOME_ACTS.homeWidgetHide(null, 'first');
+  assert.ok(!S.settings.homeHide.includes('first'));
+  ctx.api.HOME_ACTS.homeWidgetHide(null, 'news');
+  assert.ok(S.settings.homeHide.includes('news'));
+  ctx.api.HOME_ACTS.homeWidgetShow(null, 'news');
+  assert.ok(!S.settings.homeHide.includes('news'));
+  assert.ok(savedLocal >= 2);
+
+  // 5) 프리셋 적용 후 기본으로 복원
+  ctx.api.HOME_ACTS.homePreset(null, 'focus');
+  assert.equal(mem.get('homeLayout').ratio, 'single');
+  ctx.api.HOME_ACTS.homeLayoutReset();
+  assert.equal(hm.homeLayoutIsDefault(mem.get('homeLayout')), true);
+});
