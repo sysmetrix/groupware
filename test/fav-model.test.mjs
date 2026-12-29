@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {favUrl, favClean, favAdd, favEdit, favMove, favDrop, favPut, favMerge, favMark, favHost, favShown, favMissing, favIconOk, favIconSite, FAV_DEFAULTS, FAV_MAX, FAV_NAME} from '../src/live/fav-model.mjs';
+import {favUrl, favClean, favAdd, favEdit, favMove, favDrop, favPut, favMerge, favMark, favHost, favShown, favMissing, favIconOk, favIconSite, favIconPale, FAV_DEFAULTS, FAV_MAX, FAV_NAME} from '../src/live/fav-model.mjs';
 import {setxBuild, setxParse} from '../src/live/settings-transfer.mjs';
 
 // v1.268 왼쪽 메뉴 즐겨찾기. 주소는 지어낸 것이다.
@@ -85,11 +85,12 @@ test('아이콘 값: 확장이 준 PNG 자료만, 사이트 주소는 https 공�
   for (const no of ['http://a.example.com/', 'https://10.0.0.5/', 'https://[::1]/', 'https://localhost:3000/', 'https://nas.local/', 'x']) assert.equal(favIconSite(no), '', no);
 });
 
-function iconFrag({icons = null, site = () => false, list = [], saved = {}} = {}) {
+const dots = (n, on, [r, g, b]) => Array.from({length: n}, (_, i) => i < on ? [r, g, b, 255] : [0, 0, 0, 0]).flat();
+function iconFrag({icons = null, site = () => false, list = [], saved = {}, tone = dots(100, 50, [10, 90, 200])} = {}) {
   const mem = {favIco: saved}, asked = [], probed = [], on = [], win = {addEventListener: (t, f) => on.push(f), removeEventListener() {}, postMessage: m => { asked.push([...m.urls]); on.splice(0).forEach(f => f({source: win, origin: 'o', data: {bwyfgw: 'fav-icons-reply', id: m.id, ok: true, icons}})); }};
-  class Image { set src(v) { probed.push(v); this.naturalWidth = 16; queueMicrotask(() => site(v) ? this.onload() : this.onerror()); } }
-  const ctx = vm.createContext({R: {favHost, favMark, favIconOk, favIconSite}, esc: s => String(s).replace(/"/g, '&quot;'), currentKey: 'u1', BRAND_ICON: 'data:image/png;base64,LOGO', favList: () => list, root: {querySelectorAll: () => []}, store: {get: (k, d) => mem[k] || d, set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); }},
-    document: {documentElement: {getAttribute: () => icons ? '1' : null}}, window: win, location: {origin: 'o'}, Image, setTimeout: () => 0, clearTimeout() {}, encodeURIComponent, Date, Math, Object, Array, Promise, Set, JSON});
+  class Image { async decode() {} set src(v) { if (v.startsWith('data:')) return; probed.push(v); this.naturalWidth = 16; queueMicrotask(() => site(v) ? this.onload() : this.onerror()); } }
+  const ctx = vm.createContext({R: {favHost, favMark, favIconOk, favIconSite, favIconPale}, esc: s => String(s).replace(/"/g, '&quot;'), currentKey: 'u1', BRAND_ICON: 'data:image/png;base64,LOGO', favList: () => list, root: {querySelectorAll: () => []}, store: {get: (k, d) => mem[k] || d, set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); }},
+    document: {documentElement: {getAttribute: () => icons ? '1' : null}, createElement: () => ({getContext: () => ({drawImage() {}, getImageData: () => ({data: tone})})})}, window: win, location: {origin: 'o'}, Image, setTimeout: () => 0, clearTimeout() {}, encodeURIComponent, Date, Math, Object, Array, Promise, Set, JSON});
   vm.runInContext(readFileSync(new URL('../src/live/wc/core/fav-icon.js', import.meta.url), 'utf8') + ';this.api = {favIcoSrc, favGlyph, favIcoLoad, map: favIcoMap};', ctx);
   return {...ctx.api, mem, asked, probed};
 }
@@ -162,6 +163,14 @@ test('다리: 방금 누른 때만 주소 하나를 전하고 한 번만 답한�
   const idle = run(false); assert.equal(idle.as, ''); assert.equal(idle.posted[0].error, 'no-gesture');
   const r = run(true); assert.equal(r.at['data-bwyfgw-favtab'], '1'); assert.equal(r.as, 'fav-open'); assert.equal(JSON.stringify(r.p.sent), '[{"url":"https://a.example.com/"}]');
   r.p._msg({type: 'result', ok: true}); r.p.disconnect(); assert.deepEqual(r.posted.map(x => [x.bwyfgw, x.id, x.ok]), [['fav-reply', 'a', true]]);
+});
+
+test('흰색 아이콘은 어두운 바탕에 그려 빈칸처럼 보이지 않게 한다', async () => {
+  assert.equal(favIconPale(dots(100, 40, [255, 255, 255])), true); assert.equal(favIconPale(dots(100, 40, [20, 20, 20])), false);
+  assert.equal(favIconPale(dots(100, 100, [255, 255, 255])), false, '흰 바탕까지 그린 아이콘은 그대로'); assert.equal(favIconPale(dots(100, 0, [0, 0, 0])), false);
+  const [a] = mk('a.example.com'), white = iconFrag({icons: {[a.url]: PNG}, list: [a], tone: dots(100, 40, [255, 255, 255])}); await white.favIcoLoad(); assert.match(white.favGlyph(a), /class="fav-g pic pale"/);
+  const blue = iconFrag({icons: {[a.url]: PNG}, list: [a]}); await blue.favIcoLoad(); assert.match(blue.favGlyph(a), /class="fav-g pic"/);
+  const before = iconFrag({icons: {}, list: [a], saved: {[a.url]: {t: Date.now(), d: PNG}}, tone: dots(100, 40, [255, 255, 255])}); await before.favIcoLoad(); assert.match(before.favGlyph(a), / pale"/, 'v1.280.0에서 받아 둔 아이콘도 다시 본다');
 });
 
 test('확장 아이콘: 브라우저가 가진 것만 주고, 모르는 사이트(지구본 그림)는 뺀다', async () => {

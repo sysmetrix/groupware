@@ -1070,7 +1070,7 @@ async function favIcons(urls) {
   await Promise.all(urls.map(async u => { const d = await favIconRead(u).catch(() => ''); if (d && d !== none) icons[u] = d; }));
   return icons;
 }
-// 방금 추가한 처음 보는 사이트: 뒤쪽 탭으로 잠깐 열어 크롬이 아이콘을 받게 한 뒤 닫는다(아이콘 위치는 사이트마다 달라 열어 봐야 안다). 한 번에 하나, 길어도 12초.
+// 방금 추가한 처음 보는 사이트: 뒤쪽 탭으로 잠깐 열어 크롬이 아이콘을 받게 한 뒤 닫는다(아이콘 위치는 사이트마다 달라 열어 봐야 안다). 한 번에 하나, 다 열린 뒤 8초(모두 12초)까지 기다린다. 아이콘이 화면보다 늦게 오는 사이트가 있다.
 // 그 사이 사용자가 그 탭을 한 번이라도 눌러 봤으면 닫지 않는다.
 let favVisitQ = Promise.resolve(), favVisitWait = 500, favVisits = 0; // favVisits: 열어 보는 중이면 확장이 스스로 새로고침하지 않는다(탭이 남는다)
 async function favIconVisit(url, from) {
@@ -1081,7 +1081,7 @@ async function favIconVisit(url, from) {
   let seen = false;
   try {
     await chrome.tabs.update(tab.id, {muted: true});
-    for (let i = 0, idle = 0; i < 24 && !d && idle < 6; i++) {
+    for (let i = 0, idle = 0; i < 24 && !d && idle < 16; i++) {
       await new Promise(r => setTimeout(r, favVisitWait));
       const t = await chrome.tabs.get(tab.id);
       if (t.active && !seen) { seen = true; await chrome.tabs.update(tab.id, {muted: false}); }
@@ -1092,6 +1092,7 @@ async function favIconVisit(url, from) {
   for (let i = 0; i < 2 && !seen; i++) { // 탭을 끌고 있으면 닫기가 실패할 수 있어 한 번 더
     try { if ((await chrome.tabs.get(tab.id)).active) await chrome.tabs.update(tab.id, {muted: false}); else await chrome.tabs.remove(tab.id); break; } catch (e) { await new Promise(r => setTimeout(r, favVisitWait * 2)); }
   }
+  if (!d) { await new Promise(r => setTimeout(r, favVisitWait * 2)); d = await look(); } // 닫는 사이에 저장된 것
   return d;
 }
 function handleFavIconPort(port) {

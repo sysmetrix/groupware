@@ -841,7 +841,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
    이 구획이 마지막이라 앞 구획의 토큰과 규칙을 덮어쓴다. 색은 여기 토큰만 쓴다. 글자 12px 이상.
    움직임은 두 가지뿐: 화면을 바꿨을 때 한 번의 등장, 사용자가 누른 것에 대한 응답. (wc/core/motion.js가 .m-* 클래스를 붙인다)
    ===================================================================== */
-.wc{--bg:#f6f8f8;--card:#fff;--white:#fff;--fg:#111b20;--muted:#4d5960;--fg-secondary:#3c494f;--line:#e7ebed;--line2:#cbd4d8;--soft:#f2f5f6;--sel:#eaf4f6;
+.wc{--bg:#f6f8f8;--card:#fff;--white:#fff;--ico-dark:#26343a;--fg:#111b20;--muted:#4d5960;--fg-secondary:#3c494f;--line:#e7ebed;--line2:#cbd4d8;--soft:#f2f5f6;--sel:#eaf4f6;
  --accent:#16667c;--accent2:#16667c;--accent3:#16667c;--grad:#1b4b5f;--accent-soft:#e1f0f3;--accent-text:#16667c;--pri:#202124;--pri-h:#101113;--pri-fg:#fff;
  --lv-change:#7a5fc4;--hi:#c9252f;--hi-soft:#fdecee;--md:#8f5e00;--md-soft:#fff3d4;--ok:#0d7a4e;--ok-soft:#e2f5eb;--ok-text:#085a38;--hi-text:#a3161f;--md-text:#6b4500;--hl:#cfe6ec;--ev-red:#a31a20;--ev-indigo:#3436a8;--ev-blue:#1749a8;--ev-amber:#6b4500;--ev-violet:#5630b0;--ev-green:#075c3e;--batch-bg:#fffbea;--batch-line:#f0d68a;--mark-bg:#fff1a8;--ext-default:#6b7a90;--ext-doc:#3c5ad6;--ext-hwp:#2b7de9;--ext-pdf:#d93025;--ext-ppt:#e8710a;--ext-xls:#1e7e34;--ext-zip:#7b5cd6;--hit-bg:#fef08a;--hit-ink:#0f172a;--hit-cur:#f59e0b;--brand-deep:#234e5e;--brand-mid:#20596c;--bad-line:#f3b8b2;--dot-red:#ff5252;--hb-hover:#e8eefc;--toast-line:#9cc0ff;
  --r:12px;--navW:228px;--sh:none;--sh-sm:0 1px 2px rgba(17,27,32,.06);--sh2:0 24px 56px -20px rgba(17,27,32,.32),0 0 0 1px rgba(17,27,32,.05);
@@ -4033,6 +4033,7 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 /* v1.280 사이트 아이콘: 아이콘은 흰 바탕(어두운 화면에서도 제 색으로 보이게), 없으면 글자 */
 #wc .fav-g{display:grid;place-items:center;flex:none;box-sizing:border-box;width:28px;height:28px;overflow:hidden;border:1px solid var(--line2);border-radius:8px;background:var(--soft);color:var(--fg);font-size:13px;font-weight:700;line-height:1}
 #wc .fav-g.pic{background:var(--white)}
+#wc .fav-g.pic.pale{background:var(--ico-dark);border-color:var(--ico-dark)}
 #wc .fav-g img{display:block;width:20px;height:20px;object-fit:contain}
 #wc .it .fav-g{width:20px;height:20px;border-radius:4px;font-size:12px}#wc .it .fav-g img{width:16px;height:16px}
 #wc .fav-rows .fav-g{width:36px;height:36px;font-size:14px}#wc .fav-rows .fav-g img{width:24px;height:24px}
