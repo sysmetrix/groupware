@@ -22,6 +22,7 @@
     for (const key of ["year", "month", "dept", "program", "plan", "rollup"]) if (input[key] != null) query.set(key, input[key]);
     if (input.evaluation === true) query.set("evaluation", "1");
     if (input.cohort === true) query.set("cohort", "1");
+    if (input.queue === true) query.set("queue", "1");
     const response = await read("/api/personal/month-close?" + query, { "x-bwyf-month-close": "1" });
     if (response.status === 403) throw new Error("FORBIDDEN");
     if (response.status === 409) throw new Error("YEAR_CHANGED");

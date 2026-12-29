@@ -88,6 +88,13 @@
       }
       return;
     }
+    // v1.284 KPI 마감 목록 읽기(개인 전체판만). 달만 넘기고, 주소·권한·응답 모양은 서비스 워커(worker.mjs)가 확인한다.
+    if (m.bwyfgw === 'kpi-close-queue') {
+      const answer = r => { if (isOwner()) window.postMessage({bwyfgw: 'kpi-close-reply', id: m.id, code: r && typeof r.code === 'string' ? r.code : '', data: (r && r.data) || null}, location.origin); };
+      if (!monthClose) { answer({code: 'no-extension'}); return; }
+      try { chrome.runtime.sendMessage({type: 'kpi-close-queue', month: Number.isInteger(m.month) ? m.month : null}).then(answer, () => answer({code: 'no-extension'})); } catch (e) { answer({code: 'no-extension'}); }
+      return;
+    }
     if (m.bwyfgw === 'gcal-read') {
       if (!Array.isArray(m.dates) || m.dates.length > 60) return;
       var finished = false;

@@ -10,6 +10,7 @@ export const VIEW_TOOLS = {
   monitor: ['get_workflow'], home: ['get_overview', 'run_briefing', 'plan_priorities'], today: ['list_tasks', 'list_deadlines', 'mark_task'], calendar: ['get_schedule', 'find_free_time', 'prepare_schedule'], attendance: ['get_my_attendance', 'get_leave_status', 'prepare_leave_request'],
   budget: ['get_budget', 'get_budget_ledger', 'get_expense_audit'], approval: ['list_approvals', 'prepare_approval_queue'], report: ['get_weekly_summary', 'prepare_draft'], policy: ['get_policy_trends'], settings: '설정은 사람이 비서 화면에서만 바꿉니다.',
   mail: ['list_mail', 'compose_mail'], notifications: ['list_alerts'], bbs: ['list_board_posts', 'list_notices'], search: ['search_documents'], docs: ['search_documents', 'list_binder_docs'], people: ['lookup_person', 'list_members', 'find_owner'],
+  kpi: 'KPI 실적은 개인 전체판에서 KPI 로그인으로만 읽습니다. 비서 도구와 AI에는 넘기지 않고, 저장은 KPI에서 직접 누릅니다.',
   mytodo: ['list_todos', 'add_todo'], board: ['list_todos'], resource: ['get_resource_status', 'list_my_reservations', 'reserve_vehicle'], gcal: '구글 캘린더 일정은 밖으로 내보내지 않습니다.', gsync: '구글 캘린더 일정은 밖으로 내보내지 않습니다.', briefing: ['run_briefing'], overview: ['get_overview', 'get_weekly_summary'],
 };
 const FILE = '파일·본문은 비서 화면에서만 엽니다.', WRITE = '그룹웨어에 쓰는 함수라 확인 카드나 화면의 단추로만 부릅니다.', PART = '다른 조회의 재료로만 씁니다.';

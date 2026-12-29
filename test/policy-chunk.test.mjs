@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {assemble, readSources, finalizeChunk} from '../scripts/live-build.mjs';
 import {stubSource, SHA_TOKEN} from '../scripts/lib/policy-chunk.mjs';
 
-const EXPORTS = ['reportEditorSync', 'reportEnsure', 'reportState', 'reportStatus', 'vBriefing', 'vOverview', 'vReport', 'polAgeInput', 'polCustomInput', 'polFilterInput', 'polInsightInput', 'polMemoInput', 'polSecChange', 'policyGovNews', 'policyGovRefresh', 'policyHomeHtml', 'policyHomeKick', 'policyHomeTopic', 'policyNavCount', 'policySyncIngest', 'vPolicy', 'openRecorder', 'recAbort', 'recPopup', 'recPrep'];
+const EXPORTS = ['reportEditorSync', 'reportEnsure', 'reportState', 'reportStatus', 'vBriefing', 'vOverview', 'vReport', 'polAgeInput', 'polCustomInput', 'polFilterInput', 'polInsightInput', 'polMemoInput', 'polSecChange', 'policyGovNews', 'policyGovRefresh', 'policyHomeHtml', 'policyHomeKick', 'policyHomeTopic', 'policyNavCount', 'policySyncIngest', 'vPolicy', 'kpiEnsure', 'vKpi', 'openRecorder', 'recAbort', 'recPopup', 'recPrep'];
 const BROWSER = new Set(['NaN', 'AbortController', 'Array', 'Blob', 'Boolean', 'CSS', 'Date', 'DecompressionStream', 'Error', 'JSON', 'Map', 'Math', 'MutationObserver', 'Number', 'Object', 'Promise', 'Response', 'Set', 'String', 'TextDecoder', 'URL', 'URLSearchParams', 'Uint8Array', 'WeakMap', 'WeakSet', '__polKey', 'clearInterval', 'clearTimeout', 'confirm', 'document', 'encodeURIComponent', 'fetch', 'getComputedStyle', 'setInterval', 'setTimeout', 'undefined', 'window']);
 
 const asmSources = await readSources(fileURLToPath(new URL('..', import.meta.url)));

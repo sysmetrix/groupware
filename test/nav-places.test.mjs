@@ -7,14 +7,14 @@ const src = files.map(f => readFileSync(new URL(f.replaceAll('\\', '/'), base), 
 
 // 화면 안의 눌림 버튼(segBar)을 새로 만들면 여기에 적는다: 뒤로 가기로 돌아올 화면이면 등록한 메뉴 이름, 아니면 이유.
 const SEG = {
-  bMode: 'budget', bmView: 'budget', budgetTab: 'budget', todoSrc: 'today', monPick: 'monitor', monMode: 'monitor', gcalMode: 'gcal', resSel: 'resource', boardBy: 'board', tdView: 'mytodo', mailFilter: 'mail', dfMode: 'docs', rpScope: 'overview', rpTemplate: 'report', rpEdMode: 'report',
+  bMode: 'budget', bmView: 'budget', budgetTab: 'budget', todoSrc: 'today', monPick: 'monitor', monMode: 'monitor', gcalMode: 'gcal', resSel: 'resource', boardBy: 'board', tdView: 'mytodo', mailFilter: 'mail', dfMode: 'docs', kpiMonth: 'kpi', rpScope: 'overview', rpTemplate: 'report', rpEdMode: 'report',
   bmMineSort: '정렬', area: '거르기', calLayer: '거르기', tdFilter: '거르기', apStatus: '거르기', bbsUnread: '거르기', mailReceiptAll: '거르기', polGrant: '거르기', polGrantArea: '거르기', trSel: '거르기', dpSpan: '거르기', rvZoom: '배율', wkPreset: '거르기', rpAuditRange: '거르기',
 };
 const registered = new Set([...src.matchAll(/NAV_AT\.(\w+) = \{/g)].map(m => m[1]));
 for (const m of src.matchAll(/(?:^|[\s{,])(\w+): \{\s*at: \(\) =>/g)) registered.add(m[1]);
 
 test('메뉴 안에서 화면이 바뀌는 메뉴는 모두 뒤로 가기 자리를 등록한다', () => {
-  for (const v of ['today', 'mytodo', 'board', 'calendar', 'gcal', 'resource', 'attendance', 'approval', 'mail', 'notifications', 'bbs', 'search', 'docs', 'people', 'settings', 'monitor', 'policy']) assert.ok(registered.has(v), v);
+  for (const v of ['today', 'mytodo', 'board', 'calendar', 'gcal', 'resource', 'attendance', 'approval', 'mail', 'notifications', 'bbs', 'search', 'docs', 'people', 'settings', 'monitor', 'policy', 'kpi']) assert.ok(registered.has(v), v);
 });
 
 test('새 보기 단추를 만들면 뒤로 가기 자리인지 거르기인지 정한다', () => {

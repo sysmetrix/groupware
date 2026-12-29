@@ -97,7 +97,8 @@ export const DEFAULT_OUT_DIR = path.join(ROOT, 'build', 'live');
 // v1.261: 400KB. 반복 작업 기록기(화면 조각 5개와 recorder-model.mjs)를 본 번들에서 이 묶음으로 옮겼다. 본 번들은 그만큼 줄었다.
 // v1.267: 460KB. 흐름·보고 화면(조각 5개)과 report-model.mjs를 본 번들에서 옮겨 와 약 +60KB. 본 번들은 그만큼 줄었다.
 // v1.279 460→480KB: 부천시 공고 읽기·공모 주제별 보기·지역 지표와 예산 집계표(약 +22KB).
-export const MAX_POLICY_CHUNK_BYTES = 480 * 1024;
+// v1.284: 500KB. KPI 마감 탭(report/kpi-close.js)과 계산(kpi-close-model.mjs) 약 +20KB.
+export const MAX_POLICY_CHUNK_BYTES = 500 * 1024;
 // 2000KB(2026-12-23, 1975KB에서 상향: v1.218.0 구글 캘린더 화면으로 여유가 거의 없던 뒤 기록기의 표·새 창·고르기 칸 기록과 여러 건 실행이 약 +20KB).
 // 2100KB(2026-12-23, 사용자 승인 최적화 1~7번: 2000KB에서 배포 번들이 2,045.8KB(여유 2.2KB, 0.1%)까지 차 기능 한 줄이면 빌드가 멈추는 상태라 다음 수정 여유(약 100KB)를 확보했다. terser passes 3→2로 +44B).
 // v1.235.1(2026-12-25): 상한은 그대로 두고 템플릿의 고정 글자까지 묶어 배포 번들을 2,144.7KB에서 약 1,996KB(천 바이트 단위)로 줄였다. 여유 약 154KB.
@@ -108,7 +109,7 @@ export const MAX_POLICY_CHUNK_BYTES = 480 * 1024;
 // 2272KB(v1.259.0, 2026-12-27, 2264KB에서 상향: 조회 실패·센 범위·기준 시각을 사실대로 보이는 코드와 결재 목록 유지가 약 +13KB. 안 쓰는 CSS와 함수는 먼저 지웠다).
 // 2296KB(v1.265.0, 2026-12-28, 2272KB에서 상향: 사용자 지시 '보고 메뉴 전면 재개편 및 업무 흐름 통합' - report-model.mjs, 개조식 HWPX·다중 시트 XLSX(doc-export.mjs), wc/report/* 5조각, AI 다듬기(teamReportPolish), 홈 브리핑 출력·CSS. 옛 정적 차트(core/charts.js)와 iframe 브리핑은 제거했다. v1.263~v1.264 누적 후 2272KB를 약 4KB 초과해 최소 상향, 여유 약 20KB).
 export const MAX_SHIPPED_BUNDLE_BYTES = 2296 * 1024;
-export const EXTRA_MODULES = ['draft-model.mjs', 'draft-table.mjs', 'tool-share.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'fav-model.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'flow-model.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'monitor-model.mjs', 'route-model.mjs', 'report-model.mjs', 'policy-model.mjs', 'changelog.mjs'];
+export const EXTRA_MODULES = ['draft-model.mjs', 'draft-table.mjs', 'tool-share.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'fav-model.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'flow-model.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'monitor-model.mjs', 'route-model.mjs', 'report-model.mjs', 'kpi-close-model.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');
@@ -257,6 +258,7 @@ export async function readSources(root = ROOT) {
     // 모듈끼리는 Node용으로 "import {이름} from './x.mjs'"만 쓸 수 있고, 번들에서는 그 줄을 지운다(R1 6단계).
     briefing: [await read('briefing.mjs'), ...(await Promise.all(EXTRA_MODULES.map(f => read(f).catch(() => ''))))].join('\n'),
     recorderModel: await read('recorder-model.mjs').catch(() => ''), // v1.261: 기록기 판정도 묶음으로 간다
+    kpiModel: await read('kpi-close-model.mjs').catch(() => ''), // v1.284: KPI 마감 계산도 묶음으로 간다
     reportModel: await read('report-model.mjs').catch(() => ''), // v1.267: 흐름·보고 계산도 묶음으로 간다
     policyModel: await read('policy-model.mjs').catch(() => ''), // 묶음 분리(assemble 의 chunk 모드)에서 본 번들 briefing 에서 빼고 정책 묶음에 넣는다
   };
@@ -507,14 +509,14 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS, seg
 }
 
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
-export function assemble({collector, css, parts, template, briefing: briefingSrc, brand, policyModel, recorderModel, reportModel}, {chunk: wantChunk = false} = {}) {
+export function assemble({collector, css, parts, template, briefing: briefingSrc, brand, policyModel, recorderModel, reportModel, kpiModel}, {chunk: wantChunk = false} = {}) {
   if (parts.length < 10) throw new Error('work center parts missing');
   collector = trimIndentLines(stripCommentLines(collector));
   // v1.174: 묶음 모드에서는 정책 계산 모듈(policy-model.mjs)을 본 번들 briefing 에서 빼 정책 묶음으로 옮긴다. briefing 안에 원문이 정확히 한 번 있을 때만 한다.
   let model = null;
   if (wantChunk && policyModel && briefingSrc.split(policyModel).length === 2) {
     briefingSrc = briefingSrc.split(policyModel).join('');
-    const more = [recorderModel, reportModel].filter(x => x && briefingSrc.split(x).length === 2);
+    const more = [recorderModel, reportModel, kpiModel].filter(x => x && briefingSrc.split(x).length === 2);
     for (const x of more) briefingSrc = briefingSrc.split(x).join('');
     const m0 = trimIndentLines(stripCommentLines([policyModel, ...more].join('\n'))).replace(/^import[ \t]*\{[^}\n]*\}[ \t]*from[ \t]*'\.\/[\w-]+\.mjs';[ \t]*$/gm, '');
     if (/^\s*import\s/m.test(m0)) throw new Error('policy-model.mjs must stay dependency-free to be bundled.');

@@ -232,7 +232,9 @@
     const rp = typeof todoReportNow === 'function' ? todoReportNow() : null, rpTxt = rp ? [rp.create ? `신규 작성 ${rp.create}건` : '', rp.finish ? `완료 처리 ${rp.finish}건` : ''].filter(Boolean).join(' · ') : '';
     const subs = S.a && S.a.approval && S.a.approval.lists && S.a.approval.lists.submitted, stN = subs && !subs.error && typeof R.stalledSubmitted === 'function' ? R.stalledSubmitted(subs.docs, new Date(), {holidays: S.raw?.data?.schedule?.holidays}).length : 0;
     // v1.81: 0건인 신호는 숨긴다(빈 칸 세 개가 같은 모양으로 늘어서지 않게). 모두 0건이면 구역을 그리지 않는다.
-    const items = [homeRiskSig(), d.unread === 0 ? '' : sig('mail', 'mail', '미확인 메일', d.unread == null ? '확인 불가' : '최근 메일 중 ' + d.unread + '건'), mq && mq.level ? sig('mailbox', 'mail', '메일 용량', `${mq.pct}% 사용`) : '', sum.pending !== undefined && sum.pending !== 0 ? sig('approval', 'doc', '내가 결재할 문서', sum.pending == null ? '확인 불가' : sum.pending + '건') : '', stN ? sig('stalled', 'clock', '지연 중인 내 문서', stN + '건') : '', rpTxt ? sig('reports', 'doc', '결과보고 확인', rpTxt, '이 PC에 저장된 문서 기준') : ''].filter(Boolean);
+    // KPI 마감: 마지막으로 그 화면에서 센 결과다(홈에서는 새로 조회하지 않는다). 볼 것이 없거나 마감이 지났으면 보이지 않는다.
+    const ks = typeof kpiOn === 'function' && kpiOn() ? store.get('kpiSum', null) : null, kd = ks && ks.n > 0 && ks.deadline >= today() ? Math.round((Date.parse(ks.deadline) - Date.parse(today())) / 864e5) : -1;
+    const items = [homeRiskSig(), kd >= 0 ? sig('kpi', 'doc', `KPI ${+String(ks.ym).slice(5)}월분`, `볼 것 ${ks.n}건`, `마감 ${kd ? kd + '일 남음' : '오늘'} · ${new Date(ks.at + 324e5).toISOString().slice(5, 16).replace('-', '/').replace('T', ' ')} 확인`) : '', d.unread === 0 ? '' : sig('mail', 'mail', '미확인 메일', d.unread == null ? '확인 불가' : '최근 메일 중 ' + d.unread + '건'), mq && mq.level ? sig('mailbox', 'mail', '메일 용량', `${mq.pct}% 사용`) : '', sum.pending !== undefined && sum.pending !== 0 ? sig('approval', 'doc', '내가 결재할 문서', sum.pending == null ? '확인 불가' : sum.pending + '건') : '', stN ? sig('stalled', 'clock', '지연 중인 내 문서', stN + '건') : '', rpTxt ? sig('reports', 'doc', '결과보고 확인', rpTxt, '이 PC에 저장된 문서 기준') : ''].filter(Boolean);
     if (!items.length) return '';
     return `<section class="hm-card hm-sigs" aria-label="업무 참고 현황"><div class="hm-card-h"><h3 class="hm-card-k hm-today-k">유의 사항</h3></div><div class="hm-sig-l">${items.join('')}</div>${homeRiskOpen ? homeRiskListHtml() : ''}</section>`;
   }
@@ -511,6 +513,7 @@
     else if (v === 'reports') HOME_ACTS.tdReportOpen();
     else if (v === 'leave') go('attendance');
     else if (v === 'budget') go('budget');
+    else if (v === 'kpi') go('kpi');
     else if (v === 'gcal') go('gcal');
     else if (v === 'reserve') { if (go('resource') === false) { calendarResetOffset(); go('calendar'); } }
     else if (v === 'mytodo') go('mytodo');

@@ -14,7 +14,7 @@ window.addEventListener("message", (event) => {
   }
 });
 const errors = {
-  GW_TAB: "그룹웨어 탭의 [KPI 월마감]에서 다시 열어 주세요.",
+  GW_TAB: "GW 비서의 흐름·보고 › KPI 마감에서 다시 열어 주세요.",
   KPI_TAB: "같은 브라우저 창에서 KPI에 로그인한 뒤 다시 조회해 주세요.",
   KPI_MULTIPLE: "조회에 사용할 KPI 탭을 선택해 주세요.",
   GW_CHANGED: "GW 로그인 또는 탭 상태가 변경되었습니다. 그룹웨어에서 검토함을 다시 열어 주세요.",

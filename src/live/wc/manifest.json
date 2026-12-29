@@ -148,6 +148,7 @@
     "report/report-dash.js",
     "report/report-editor.js",
     "report/report-check.js",
+    "report/kpi-close.js",
     "report/actions.js"
   ]
 }
