@@ -58,6 +58,12 @@ export const favShown = (list, own) => { const l = favClean(list); return l.leng
 export const favMissing = list => { const has = new Set(favClean(list).map(f => f.url)); return FAV_DEFAULTS.filter(f => !has.has(f.url)); };
 /** 사이트 아이콘으로 써도 되는 그림 값인지(확장이 준 PNG만). */
 export const favIconOk = d => typeof d === 'string' && d.length < 30000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(d);
+/** 흰 바탕에서 보이지 않는 밝은 아이콘인지. px: RGBA 값 배열. 보이는 점이 거의 다 밝고 뒤가 비어 있을 때만. */
+export function favIconPale(px) {
+  let seen = 0, pale = 0; const all = px.length / 4;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 60) { seen++; if (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] > 215) pale++; }
+  return seen > 0 && seen < all * 0.95 && pale / seen > 0.9;
+}
 /** 사이트 첫 자리의 아이콘 주소. 내부망·IP·http 주소는 브라우저가 권한을 묻거나 막으므로 비운다. */
 export function favIconSite(url) {
   let u; try { u = new URL(url); } catch { return ''; }
