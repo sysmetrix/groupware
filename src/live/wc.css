@@ -883,11 +883,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @keyframes stBump{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
 .wc nav .foot{margin-top:6px;padding:8px 0 0;border-top:1px solid var(--line)}
 .wc nav .foot .navver{min-height:36px;padding:4px 10px;font-size:13px;color:var(--muted)}
-.wc.navmini nav{padding:6px 12px 10px}
-.wc.navmini nav .nav-g{margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
-.wc.navmini nav a{justify-content:center;padding:0;min-height:38px;position:relative}
-.wc.wc.navmini nav a .n,.wc.wc.navmini nav a .n.hot{position:absolute;top:5px;right:5px;width:7px;height:7px;min-width:0;padding:0;border-radius:50%;font-size:0;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
-.wc.wc.navmini nav a .n.hot{background:var(--hi)}
 /* ---------- 본문: 흰 바탕 그대로. 떠 있는 종이도, 둥근 모서리도 없다 ---------- */
 .wc main{background:var(--card);border:0;border-radius:0;margin:0;padding:30px 40px 64px;--mpt:30px}
 .wc .pgh{margin-bottom:20px;gap:10px 12px}
@@ -2677,17 +2672,17 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc nav .foot .navver.new .vs{color:var(--hi);font-weight:600}
 #wc nav .foot .navver small{font-size:12px;color:var(--muted);font-weight:500}
 /* 아이콘 막대: 900px 이하이거나 접었을 때. 이름은 아이콘 아래에 남기고, 건수는 아이콘 모서리의 작은 알약으로 둔다. */
-#wc.navmini nav{padding:10px 6px}
-#wc.navmini nav a{position:relative;flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:6px 2px}
+#wc.navmini nav{padding:8px 6px}
+#wc.navmini nav a{position:relative;flex-direction:column;justify-content:center;gap:2px;min-height:48px;padding:4px 2px}
 #wc.navmini nav .nav-label{display:none}
-#wc.navmini nav .nav-g{border-bottom:0;padding-bottom:0}
-#wc.navmini nav .nav-g+.nav-g{border-top:1px solid var(--line);padding-top:8px}
+#wc.navmini nav .nav-g{margin-bottom:6px;border-bottom:0;padding-bottom:0}
+#wc.navmini nav .nav-g+.nav-g{border-top:1px solid var(--line);padding-top:6px}
 #wc.navmini nav a .lb{display:block;flex:none;max-width:100%;font-size:12px;line-height:1.2;letter-spacing:-.04em;text-align:center}
 #wc.navmini nav a .n{position:absolute;top:2px;right:5px;width:max-content;min-width:18px;height:18px;white-space:nowrap;margin:0;padding:0 5px;background:var(--pri);color:var(--pri-fg);box-shadow:0 0 0 2px var(--bg)}
 #wc.navmini nav a .n.hot{background:var(--hi);color:var(--pri-fg)}
 #wc.navmini nav a .n.ref{background:var(--card);color:var(--pri);box-shadow:0 0 0 2px var(--bg),inset 0 0 0 1.5px var(--pri)}
 #wc.navmini nav .foot{display:block}
-#wc.navmini nav .foot .navver{flex-direction:column;justify-content:center;min-height:44px;padding:4px 0}
+#wc.navmini nav .foot .navver{flex-direction:column;justify-content:center;min-height:38px;padding:4px 0}
 #wc.navmini nav .foot .navver .vs,#wc.navmini nav .foot .navver small{display:none}
 #wc.navmini nav .foot .navver b{font-size:12px}
 #wc.navmini .nav-ap-toggle,#wc.navmini .nav-ap-sub{display:none}
@@ -2696,10 +2691,11 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 #wc.navmini nav .foot .navver .vl{flex-direction:column;gap:3px}
 #wc.navmini nav .foot .navver b{white-space:nowrap}
 @media(max-width:900px){
-#wc nav{padding:10px 6px}
-#wc nav a{position:relative;flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:6px 2px}
+#wc nav{padding:8px 6px}
+#wc nav a{position:relative;flex-direction:column;justify-content:center;gap:2px;min-height:48px;padding:4px 2px}
 #wc nav .nav-label{display:none}
-#wc nav .nav-g+.nav-g{border-top:1px solid var(--line);padding-top:8px}
+#wc nav .nav-g{margin-bottom:6px}
+#wc nav .nav-g+.nav-g{border-top:1px solid var(--line);padding-top:6px}
 #wc nav a .lb{display:block;flex:none;max-width:100%;font-size:12px;line-height:1.2;letter-spacing:-.04em;text-align:center}
 #wc nav a .n{position:absolute;top:2px;right:5px;width:max-content;min-width:18px;height:18px;white-space:nowrap;margin:0;padding:0 5px;background:var(--pri);color:var(--pri-fg);box-shadow:0 0 0 2px var(--bg)}
 #wc nav a .n.hot{background:var(--hi);color:var(--pri-fg)}
@@ -4383,9 +4379,9 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 @media (max-width:600px){.wc .cl-head,.wc .cl-body{padding-inline:16px}.wc .cl-old-row{grid-template-columns:auto 1fr}.wc .cl-old-t{grid-column:1/-1}}
 /* v1.277 사이드바 3모드: 펴기(기본 228px) · 작게 접기(#wc.navmini 72px) · 위로 접기(#wc.navhide 0px + 노션 호버 드로어) */
 #wc .nav-edge{display:none}
-#wc .nav-modes{display:flex;justify-content:flex-end;gap:2px;margin:-6px 0 2px;padding:0 2px}
-#wc .nav-modes button{position:relative;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--muted);cursor:pointer}
-#wc .nav-modes button svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#wc .nav-modes{display:flex;justify-content:flex-end;gap:2px;margin:-4px 0 4px;padding:0 2px}
+#wc .nav-modes button{position:relative;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:4px;background:none;color:var(--muted);cursor:pointer}
+#wc .nav-modes button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #wc .nav-modes button:hover{background:var(--bg-subtle);color:var(--fg)}
 #wc .nav-modes button.on{background:var(--bg-subtle);color:var(--fg)}
 #wc .nav-modes button[data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;top:calc(100% + 4px);right:0;z-index:30;width:max-content;padding:4px 8px;border-radius:4px;background:var(--fg);color:var(--card);font-size:12px;font-weight:500;line-height:1.3;white-space:nowrap;pointer-events:none;box-shadow:var(--sh-sm)}
