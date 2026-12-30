@@ -20,6 +20,10 @@
   check('계획서는 연결할 결과보고에 넣지 않음', !row('자원봉사 교육 운영 계획'));
   row('마을 진로탐험대')?.click();
   check('다른 달 결과보고는 그렇게 알림', await until(() => /월 실적으로 보입니다/.test(pane())), pane());
+  const why = () => $$('#kcPane .kc-pick li').map(text);
+  check('계획서 번호가 같은 사업만 근거와 함께 먼저 보임', why().length === 1 && /마을 진로탐험대.*KPI 사업에 적힌 계획서와 같습니다 · .*-8701/.test(why()[0]), why().join(' | '));
+  row('정책 제안 발표회')?.click();
+  check('근거가 없으면 근거가 있는 것처럼 말하지 않음', await until(() => /실적입니다/.test(pane())) && !/계획서/.test(why().join()), why().join(' | '));
   row('만족도 조사 결과')?.click();
   check('실적월을 읽지 못하면 못 읽었다고 알림', await until(() => /찾지 못했습니다/.test(pane())), pane());
 
@@ -37,6 +41,8 @@
   await until(() => !$('#main [data-act="kpiReload"]')?.disabled); $('#main [data-act="kpiReload"]')?.click();
   check('KPI에서 다시 읽어 저장을 확인함', await until(() => /증빙과 실적이 KPI에 저장된 것을 확인했습니다\. 지금 실적은 1건/.test(text($('#main')))), text($('#main')).slice(0, 300));
   check('끝낸 것은 목록에서 사라짐', !row('워크숍'), text($('.kc-list')).slice(0, 200));
+  row('정책 제안 발표회')?.click();
+  check('같은 계획서의 결과보고는 전에 연결한 사업을 먼저 보임', await until(() => why().length === 1 && /청소년 정책 워크숍 운영.*전에 같은 계획서의 결과보고를 연결한 사업입니다 · .*-8700/.test(why()[0])), why().join(' | '));
   check('깨진 값이 없음', !/undefined|NaN|\[object Object\]|Invalid Date/.test(text($('#main'))));
   return {ok: steps.every(s => s.ok), steps};
 })()

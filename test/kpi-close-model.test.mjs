@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {kpiIsReport, kpiEvidenceNos, kpiDocMonths, kpiSuggest, kpiCandidates, kpiCloseQueue, kpiFillUrl, kpiEvidenceOdd, kpiSavedCheck} from '../src/live/kpi-close-model.mjs';
+import {kpiIsReport, kpiEvidenceNos, kpiDocMonths, kpiSuggest, kpiCandidates, kpiCloseQueue, kpiFillUrl, kpiEvidenceOdd, kpiSavedCheck, kpiRelatedNos, kpiPlanMatches} from '../src/live/kpi-close-model.mjs';
 
 const item = (id, over = {}) => ({id, dept: 'A', deptName: '예시기획실', name: '예시 사업 ' + id, indicator: '2-2-3', unit: '건', status: '미입력', notApplicable: false, value: null, evidenceNumber: '', submittedAt: null, href: '/kpi?highlight=' + id + '&month=12', ...over});
 const doc = (id, title, over = {}) => ({id, no: '예시기획실-' + id, title, date: '2026-12-20', in: false, secret: false, ...over});
@@ -107,4 +107,21 @@ test('가기 전과 달라진 것만 저장됐다고 본다', () => {
   const add = {nos: ['예시팀-9'], hadNos: [], value: null};
   assert.deepEqual(kpiSavedCheck(add, item('예시팀-9', 1)), {evidence: true, value: true, all: true});
   assert.deepEqual(kpiSavedCheck(add, item('', 1)), {evidence: false, value: true, all: false});
+});
+
+test('관련 문서 번호는 본문 첫머리의 관련 줄에서만 읽는다', () => {
+  assert.deepEqual(kpiRelatedNos('1. 예시기획실-12(2026. 2. 19.)호와 관련입니다.\n2. 결과를 보고합니다.\n  가. 문의: 예시팀-99'), ['예시기획실-12']);
+  assert.deepEqual(kpiRelatedNos('1. 관련: 예시기획실-12(2026. 2. 19.), 예시(운영)팀-3'), ['예시기획실-12', '예시(운영)팀-3']);
+  assert.deepEqual(kpiRelatedNos('1. 관련\n  가. 예시기획실-12(2026. 2. 19.)\n  나. 예시팀-7\n2. 예시팀-99 결과'), ['예시기획실-12', '예시팀-7']);
+  assert.deepEqual(kpiRelatedNos('안전 관련 교육 결과보고\n1. 관련(예시팀-7)'), ['예시팀-7']);
+  assert.deepEqual(kpiRelatedNos('1. 결과를 보고합니다.\n2. 예시팀-9와 관련하여'), [], '첫머리가 아니다');
+  for (const none of ['', '1. 관련: 내부 계획', '1. 관련: 2026-12-01 회의, 032-123-4567']) assert.deepEqual(kpiRelatedNos(none), [], none);
+});
+
+test('계획서 번호로 찾은 사업은 근거를 함께 말하고, 근거가 없으면 돌려주지 않는다', () => {
+  const items = [item('1', {evidenceNumber: '예시팀-5'}), item('2', {planNumber: '예시팀-5호'}), item('3'), item('4', {planNumber: '예시팀-55'}), item('5', {planNumber: '추후'})];
+  const got = kpiPlanMatches(['예시팀-5'], items, {'예시팀-5': ['3', '2'], '예시팀-6': ['4']});
+  assert.deepEqual(Object.fromEntries([...got].map(([id, w]) => [id, w.by])), {2: 'plan', 1: 'evidence', 3: 'mine'});
+  assert.equal(kpiPlanMatches([], items, {}).size, 0);
+  assert.equal(kpiPlanMatches(['예시팀-5'], [item('3')], {'예시팀-5': '3'}).size, 0, '깨진 보관 값은 무시한다');
 });

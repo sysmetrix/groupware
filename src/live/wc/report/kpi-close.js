@@ -29,6 +29,20 @@
   }
   const kpiLinks = st => { const v = kpiKeep('kpiLinks', st).now; return v && typeof v === 'object' ? v : {}; };
   const kpiSkips = st => { const v = kpiKeep('kpiSkips', st).now; return Array.isArray(v) ? v : []; };
+  // 연결할 때 본 '관련' 계획서 번호를 사업과 함께 적어 두면, 다음 달 같은 계획서의 결과보고에서 그 사업을 먼저 보일 수 있다.
+  const kpiPlans = () => { const v = store.get('kpiPlans', null); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+  function kpiLearn(nos, id, on) {
+    if (!nos || !nos.length) return;
+    const next = {...kpiPlans()};
+    for (const no of nos) {
+      const left = (Array.isArray(next[no]) ? next[no] : []).filter(x => x !== id);
+      delete next[no]; // 다시 넣어 가장 최근 것이 뒤로 가게 한다
+      if (on || left.length) next[no] = on ? [...left, id] : left;
+    }
+    for (const old of Object.keys(next).slice(0, -300)) delete next[old];
+    store.set('kpiPlans', next);
+  }
+  const KPI_WHY = {plan: 'KPI 사업에 적힌 계획서와 같습니다', evidence: '이 달 증빙 칸에 적힌 계획서와 같습니다', mine: '전에 같은 계획서의 결과보고를 연결한 사업입니다'};
   const kpiQueue = st => R.kpiCloseQueue({items: st.data.queue, docs: st.docs, links: kpiLinks(st), skips: kpiSkips(st), myDept: kpiMyDept(), today: today(), deadline: st.data.deadlineDate});
   const kpiPaint = () => { if (S.view === 'kpi') renderMain(); };
 
@@ -118,7 +132,7 @@
     let got = null;
     try { got = await GW.docPreview({docNo: no, exactFallback: true, ...(year ? {year} : {})}); } catch {}
     if (kpiCtx !== st || st.read[no] !== box) return;
-    st.read[no] = got && got.found && got.docNo === no ? {title: got.title, date: String(got.date || '').slice(0, 10), url: got.url || (doc && doc.url) || '', text: String(got.text || ''), ...R.kpiDocMonths(got.text, year || +String(got.date || '').slice(0, 4) || st.data.year, when(doc ? doc.date : got.date))} : {err: true, title: doc ? doc.title : '', url: (doc && doc.url) || ''};
+    st.read[no] = got && got.found && got.docNo === no ? {title: got.title, date: String(got.date || '').slice(0, 10), url: got.url || (doc && doc.url) || '', text: String(got.text || ''), refs: R.kpiRelatedNos(got.text).filter(x => x !== no), ...R.kpiDocMonths(got.text, year || +String(got.date || '').slice(0, 4) || st.data.year, when(doc ? doc.date : got.date))} : {err: true, title: doc ? doc.title : '', url: (doc && doc.url) || ''};
     kpiPaint();
   }
 
@@ -136,15 +150,19 @@
   const kpiOpenBtn = (r, no) => (r && r.url ? `<button type="button" class="btn sm" data-act="rpOpenDoc" data-url="${esc(r.url)}" data-title="${esc(r.title || no)}">원문 열기</button>` : '');
 
   function kpiDocPane(st, doc) {
-    const r = st.read[doc.no] || {busy: true}, items = st.data.queue.filter(x => x.deptName === kpiMyDept() && !x.notApplicable && !['확인완료', '확인요청'].includes(x.status));
-    const list = R.kpiCandidates(doc, items), near = list.filter(x => x.near > 0).slice(0, 5), shown = st.all ? list : near;
-    const rows = shown.map(({item: x}) => `<li><div><b>${esc(x.name)}</b><small>${esc([x.indicator + ' ' + x.indicatorName, '단위 ' + (x.unit || '없음'), '지금 ' + kpiValue(x)].join(' · '))}</small></div><button type="button" class="btn sm" data-act="kpiLink" data-v="${esc(x.id)}" data-no="${esc(doc.no)}" aria-label="${esc(x.name)}에 연결">연결</button></li>`).join('');
+    const r = st.read[doc.no] || {busy: true}, own = st.data.queue.filter(x => x.deptName === kpiMyDept()), items = own.filter(x => !x.notApplicable && !['확인완료', '확인요청'].includes(x.status));
+    // '관련' 번호로 확인된 사업이 있으면 그것만 먼저 보이고, 없을 때만 제목이 가까운 순으로 보인다.
+    const why = R.kpiPlanMatches(r.refs || [], own, kpiPlans()), all = R.kpiCandidates(doc, items), list = [...all.filter(x => why.has(x.item.id)), ...all.filter(x => !why.has(x.item.id))];
+    const sure = list.filter(x => why.has(x.item.id)), near = sure.length ? sure : list.filter(x => x.near > 0).slice(0, 5), shown = st.all ? list : near;
+    const closed = own.filter(x => why.has(x.id) && !items.includes(x));
+    const rows = shown.map(({item: x}) => `<li><div><b>${esc(x.name)}</b><small>${esc([x.indicator + ' ' + x.indicatorName, '단위 ' + (x.unit || '없음'), '지금 ' + kpiValue(x)].join(' · '))}</small>${why.has(x.id) ? `<small class="why">${esc(`${KPI_WHY[why.get(x.id).by]} · ${why.get(x.id).no}`)}</small>` : ''}</div><button type="button" class="btn sm" data-act="kpiLink" data-v="${esc(x.id)}" data-no="${esc(doc.no)}" aria-label="${esc(x.name)}에 연결">연결</button></li>`).join('');
     return `<h2>${esc(doc.title)}</h2><p class="muted">${esc([doc.no, kpiDay(doc.date), doc.who].filter(Boolean).join(' · '))}</p>
       <p class="kc-say${kpiOff(st, r) ? ' warn' : ''}">${esc(kpiMonthNote(st, r))}</p>
       ${r.text ? `<pre class="kc-body" tabindex="0" aria-label="문서 본문">${esc(r.text.slice(0, 4000))}</pre>` : ''}
       <h3>어느 사업의 실적인가요?</h3>
+      ${closed.length ? `<p class="kc-say">${esc(`같은 계획서의 사업 중 ${closed.map(x => `'${x.name}'(${x.notApplicable ? '해당 없음' : x.status})`).join(', ')}은(는) 지금 고칠 수 없어 아래에 없습니다.`)}</p>` : ''}
       ${rows ? `<ul class="kc-pick">${rows}</ul>` : `<p class="muted">${items.length ? '제목으로 짐작할 수 있는 사업이 없습니다. 전체에서 골라 주세요.' : '이 달에 연결할 수 있는 우리 부서 사업이 없습니다.'}</p>`}
-      <div class="acts">${list.length > near.length ? `<button type="button" class="btn sm ghost" data-act="kpiAll">${st.all ? '가까운 것만 보기' : `우리 부서 사업 ${list.length}개 모두 보기`}</button>` : ''}<button type="button" class="btn sm ghost" data-act="kpiSkip" data-v="${esc(doc.id)}">이 달 KPI 실적 아님</button>${kpiOpenBtn({...r, url: r.url || doc.url}, doc.no)}</div>`;
+      <div class="acts">${list.length > near.length ? `<button type="button" class="btn sm ghost" data-act="kpiAll">${st.all ? '먼저 볼 것만 보기' : `우리 부서 사업 ${list.length}개 모두 보기`}</button>` : ''}<button type="button" class="btn sm ghost" data-act="kpiSkip" data-v="${esc(doc.id)}">이 달 KPI 실적 아님</button>${kpiOpenBtn({...r, url: r.url || doc.url}, doc.no)}</div>`;
   }
   function kpiItemPane(st, row) {
     const x = row.item, ind = (st.data.indicators || []).find(i => i.code === x.indicator) || {}, linked = kpiLinks(st)[x.id] || [], had = R.kpiEvidenceNos(x.evidenceNumber);
@@ -214,12 +232,15 @@
     if (kpiCtx !== st || kpiYm(st) !== ym) return;
     const links = kpiLinks(st);
     if (!kpiKeepSet('kpiLinks', st, {...links, [x.id]: [...new Set([...(links[x.id] || []), no])]})) return;
+    kpiLearn(r.refs, x.id, true);
     kpiPick(st, 'i:' + x.id);
   };
   HOME_ACTS.kpiUnlink = (el, v) => {
     const st = kpiState(), no = String(el.dataset.no || ''), links = {...kpiLinks(st)}, left = (links[v] || []).filter(n => n !== no);
     if (left.length) links[v] = left; else delete links[v];
-    if (kpiKeepSet('kpiLinks', st, links)) kpiPick(st, left.length ? 'i:' + v : ((kpiQueue(st).rows.find(r => r.doc && r.doc.no === no) || {}).key || ''));
+    if (!kpiKeepSet('kpiLinks', st, links)) return;
+    kpiLearn((st.read[no] || {}).refs, v, false);
+    kpiPick(st, left.length ? 'i:' + v : ((kpiQueue(st).rows.find(r => r.doc && r.doc.no === no) || {}).key || ''));
   };
   HOME_ACTS.kpiSkip = (el, v) => {
     const st = kpiState(), rows = kpiQueue(st).rows, i = rows.findIndex(r => r.key === 'd:' + v), next = rows[i + 1] || rows[i - 1];
