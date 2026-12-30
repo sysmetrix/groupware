@@ -172,7 +172,63 @@ export async function readEvidenceDocument(docNo, expectedYear, expectedMarker, 
   };
 }
 
+// The GW Assistant only receives the fields it draws, with paths limited to the KPI input screens.
+export function queueReply(data, month) {
+  if (data?.version !== 1 || !Array.isArray(data.queue)) return { code: data?.version === 1 ? "OLD" : "UNAVAILABLE" };
+  if (!Number.isInteger(data.year) || !Number.isInteger(data.month) || (month && data.month !== month) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(data.deadlineDate)) return { code: "UNAVAILABLE" };
+  const text = (value, size = 300) => (value == null ? "" : String(value).slice(0, size));
+  const queue = [];
+  for (const row of data.queue) {
+    let url;
+    try { url = new URL(row.href, KPI); } catch { return { code: "UNAVAILABLE" }; }
+    if (url.origin !== KPI || !["/kpi", "/headcount", "/opinion", "/management"].includes(url.pathname) ||
+        !/^[\w-]{1,64}$/.test(row.id)) return { code: "UNAVAILABLE" };
+    queue.push({
+      id: row.id, dept: text(row.dept, 40), deptName: text(row.deptName, 60), name: text(row.name),
+      indicator: text(row.indicator, 40), indicatorName: text(row.indicatorName), unit: text(row.unit, 10),
+      inputType: text(row.inputType, 40), status: text(row.status, 10), notApplicable: row.notApplicable === true,
+      value: Number.isFinite(row.value) ? row.value : null, evidenceNumber: text(row.evidenceNumber),
+      submittedAt: text(row.submittedAt, 40), rejectReason: text(row.rejectReason, 500), href: url.pathname + url.search,
+    });
+  }
+  return { data: {
+    year: data.year, month: data.month, maxMonth: Number.isInteger(data.maxMonth) ? data.maxMonth : data.month,
+    deadlineDate: data.deadlineDate, locked: data.locked === true, queue,
+    indicators: (Array.isArray(data.indicators) ? data.indicators : []).map((row) => ({
+      code: text(row.code, 40), formula: text(row.formula, 600),
+    })),
+  } };
+}
+
+// Host permission lets this request carry the KPI sign-in without an open KPI tab.
+export async function readQueue(month, windowId) {
+  const query = new URLSearchParams({ queue: "1", ...(month ? { month } : {}) });
+  let code = "UNAVAILABLE";
+  try {
+    const response = await fetch(KPI + "/api/personal/month-close?" + query, {
+      headers: { "x-bwyf-month-close": "1" }, credentials: "include", cache: "no-store", signal: AbortSignal.timeout(20000),
+    });
+    const landed = new URL(response.url);
+    if (response.ok && landed.origin === KPI && !landed.pathname.startsWith("/login")) return queueReply(await response.json(), month);
+    if (response.ok || response.status === 401 || response.status === 403) code = "FORBIDDEN";
+    else code = { MONTH: "MONTH", DISABLED: "DISABLED" }[(await response.json().catch(() => null))?.code] ?? code;
+  } catch { /* An offline or blocked request can still succeed through an open KPI tab. */ }
+  if (code === "MONTH" || code === "DISABLED") return { code };
+  const tabs = await chrome.tabs.query({ url: KPI + "/*", windowId });
+  const tab = tabs.find((item) => !new URL(item.url).pathname.startsWith("/login"));
+  const reply = tab && await chrome.tabs.sendMessage(tab.id, { type: "month-close-read", queue: true, month: month || undefined }, { frameId: 0 }).catch(() => null);
+  return reply?.data ? queueReply(reply.data, month) : { code: reply?.code === "FORBIDDEN" ? "FORBIDDEN" : code };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type === "kpi-close-queue") {
+    const month = message.month ?? 0;
+    if (sender.id !== chrome.runtime.id || !isSite(sender.url, GW) || sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) ||
+        !Number.isInteger(month) || month < 0 || month > 12) return false;
+    readQueue(month, sender.tab.windowId).then(respond, () => respond({ code: "UNAVAILABLE" }));
+    return true;
+  }
   if (message?.type === "month-close-open" && sender.id === chrome.runtime.id && isSite(sender.url, GW) && sender.frameId === 0 && Number.isInteger(sender.tab?.id)) {
     const tabId = sender.tab.id;
     const nonce = crypto.randomUUID();

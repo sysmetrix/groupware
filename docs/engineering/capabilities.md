@@ -181,6 +181,7 @@
 | 실적·현황 | `get_overview`, `get_weekly_summary` |
 | 보고서 작성 | `get_weekly_summary`, `prepare_draft` |
 | 점검·브리핑 | `run_briefing` |
+| KPI 마감 | KPI 실적은 개인 전체판에서 KPI 로그인으로만 읽습니다. 비서 도구와 AI에는 넘기지 않고, 저장은 KPI에서 직접 누릅니다. |
 
 ## 그룹웨어 조회 함수별
 

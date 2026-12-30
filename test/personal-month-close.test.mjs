@@ -23,7 +23,7 @@ function worker(kpiTabs, fixture) {
     chrome: {
       action: { onClicked: { addListener() {} } },
       storage: { session: { get: async (key) => ({ [key]: { nonce: "test-nonce", expires: Date.now() + 60000 } }) } },
-      runtime: { getURL: () => panel, onMessage: { addListener: (fn) => { listener = fn; } } },
+      runtime: { id: "test", getURL: () => panel, onMessage: { addListener: (fn) => { listener = fn; } } },
       scripting: { executeScript: async ({ func, args }) => [{ result: fixture ? await func(...(args ?? [])) : "current-gw" }] },
       tabs: {
         get: async () => ({ url: "https://gw.bwyf.or.kr/", windowId: 1 }),
@@ -47,6 +47,43 @@ test("KPI 세션이 없거나 탭을 구분할 수 없으면 읽지 않는다", 
   assert.equal((await send(multiple.listener, request)).code, "KPI_MULTIPLE");
   assert.equal((await send(multiple.listener, { ...request, kpiTab: 4 })).code, "KPI_CHANGED");
   assert.equal(multiple.calls.length, 0);
+});
+
+const queueRow = { id: "p-1", deptName: "예시부서", name: "예시 사업", status: "미입력", value: null, href: "/kpi?highlight=p-1&month=12" };
+const queueData = { version: 1, year: 2026, month: 12, maxMonth: 12, deadlineDate: "2027-01-23", queue: [queueRow], indicators: [] };
+const gwTab = { id: "test", url: "https://gw.bwyf.or.kr/#/", frameId: 0, tab: { id: 1, windowId: 1 } };
+const queueWorker = (fetch, tabs = [], data) => {
+  const session = worker(tabs, { data, globals: { fetch, URLSearchParams, AbortSignal } });
+  return { ask: (month = 12, sender = gwTab) => send(session.listener, { type: "kpi-close-queue", month }, sender), ...session };
+};
+
+test("KPI 마감 목록은 KPI 탭 없이 읽고, 그룹웨어 화면이 보낸 요청에만 답한다", async () => {
+  const urls = [];
+  const session = queueWorker(async (url, init) => {
+    urls.push([url, init]);
+    return { ok: true, status: 200, url, json: async () => ({ ...queueData, secret: "보내지 않을 값", queue: [{ ...queueRow, memo: "비고 원문" }] }) };
+  });
+  const reply = await session.ask();
+  assert.equal(urls[0][0], "https://bwyf-kpi.vercel.app/api/personal/month-close?queue=1&month=12");
+  assert.equal(urls[0][1].credentials, "include");
+  assert.equal(reply.data.queue[0].value, null, "빈 칸은 0이 아니다");
+  assert.equal("memo" in reply.data.queue[0] || "secret" in reply.data, false);
+  for (const sender of [{ ...gwTab, url: "https://example.org/" }, { ...gwTab, frameId: 3 }, { ...gwTab, id: "other" }]) {
+    assert.equal(session.listener({ type: "kpi-close-queue", month: 12 }, sender, () => {}), false);
+  }
+  assert.equal(urls.length, 1);
+});
+
+test("KPI 마감 목록이 다르거나 로그인이 없으면 이유를 돌려준다", async () => {
+  const answer = (body, over = {}) => async (url) => ({ ok: true, status: 200, url, json: async () => body, ...over });
+  assert.equal((await queueWorker(answer({ version: 1, departments: [] })).ask()).code, "OLD");
+  assert.equal((await queueWorker(answer({ ...queueData, month: 11 })).ask()).code, "UNAVAILABLE");
+  assert.equal((await queueWorker(answer({ ...queueData, queue: [{ ...queueRow, href: "https://example.org/kpi" }] })).ask()).code, "UNAVAILABLE");
+  assert.equal((await queueWorker(answer({ code: "FORBIDDEN" }, { ok: false, status: 403 })).ask()).code, "FORBIDDEN");
+  assert.equal((await queueWorker(answer({}, { url: "https://bwyf-kpi.vercel.app/login" })).ask()).code, "FORBIDDEN");
+  const viaTab = queueWorker(answer({ code: "FORBIDDEN" }, { ok: false, status: 403 }), [tab(2)], queueData);
+  assert.equal((await viaTab.ask()).data.queue.length, 1, "직접 읽지 못하면 열린 KPI 탭으로 읽는다");
+  assert.equal(viaTab.calls[0][1].queue, true);
 });
 
 test("복합 증빙은 동일 접두사를 이어 쓰고 명시된 날짜는 연도로 확인한다", () => {

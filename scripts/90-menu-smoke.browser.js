@@ -14,7 +14,9 @@
     ['calendar', 'resource', '자원 예약', tabSel('resource'), 'aria-selected'], ['calendar', 'gcal', '구글 캘린더', 'button[aria-pressed][data-act="view"][data-v="gcal"]', 'aria-pressed'],
     ['approval', 'mail', '메일', tabSel('mail'), 'aria-selected'], ['approval', 'notifications', '알림', tabSel('notifications'), 'aria-selected'],
     ['approval', 'bbs', '게시판', tabSel('bbs'), 'aria-selected'], ['approval', 'search', '통합검색', tabSel('search'), 'aria-selected'], ['approval', 'docs', '결재문서 찾기', tabSel('docs'), 'aria-selected'], ['approval', 'people', '사람·조직', tabSel('people'), 'aria-selected'],
-    ['monitor', 'overview', '실적·현황', tabSel('overview'), 'aria-selected'], ['monitor', 'report', '보고서 작성', tabSel('report'), 'aria-selected'], ['monitor', 'briefing', '점검·브리핑', tabSel('briefing'), 'aria-selected'], ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
+    ['monitor', 'overview', '실적·현황', tabSel('overview'), 'aria-selected'], ['monitor', 'report', '보고서 작성', tabSel('report'), 'aria-selected'], ['monitor', 'briefing', '점검·브리핑', tabSel('briefing'), 'aria-selected'],
+    // 개인 전체판 확장에서만 있는 탭이다.
+    ...(document.documentElement.getAttribute('data-bwyfgw-kpi-review') === '1' ? [['monitor', 'kpi', 'KPI 마감', tabSel('kpi'), 'aria-selected']] : []), ['settings', 'gsync', '구글 연동', tabSel('gsync'), 'aria-selected'],
   ];
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const checks = [];

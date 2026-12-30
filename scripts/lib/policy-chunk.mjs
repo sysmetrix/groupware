@@ -27,6 +27,8 @@ const STUBS = {
   vOverview: `function vOverview() { return POLCH.ex ? POLCH.ex.vOverview() : lateView(); }`,
   vReport: `function vReport() { return POLCH.ex ? POLCH.ex.vReport() : lateView(S.weekly); }`,
   vBriefing: `function vBriefing() { return POLCH.ex ? POLCH.ex.vBriefing() : lateView(); }`,
+  vKpi: `function vKpi() { return POLCH.ex ? POLCH.ex.vKpi() : lateView(); }`,
+  kpiEnsure: `function kpiEnsure() { if (POLCH.ex) return POLCH.ex.kpiEnsure(); }`,
   reportEnsure: `function reportEnsure() { if (POLCH.ex) return POLCH.ex.reportEnsure(); }`,
   policyHomeHtml: `function policyHomeHtml() { return POLCH.ex ? POLCH.ex.policyHomeHtml() : ''; }`,
   policyHomeKick: `function policyHomeKick() { return POLCH.ex ? POLCH.ex.policyHomeKick() : polChunkLoad().then(() => POLCH.ex.policyHomeKick(), () => {}); }`,
@@ -77,7 +79,7 @@ export function stubSource({exports, acts, needs, usesKey}) {
   const stubs = exports.map(n => STUBS[n] || `function ${n}(...a) { return POLCH.ex ? POLCH.ex.${n}(...a) : undefined; }`);
   const bridge = [...needs, ...(usesKey ? ['__polKey: () => currentKey'] : [])].join(', ');
   return `const POLCH = {sha: '${SHA_TOKEN}', ex: null, p: null, err: '', ingest: null};
-const lateShown = () => ['policy', 'overview', 'report', 'briefing'].includes(S.view);
+const lateShown = () => ['policy', 'overview', 'report', 'briefing', 'kpi'].includes(S.view);
 // 묶음을 받지 못해도 써 둔 보고서 초안은 읽고 복사할 수 있게 보인다(고치기는 화면을 받은 뒤에 한다).
 function lateView(draft) {
   if (!POLCH.err) polChunkLoad().catch(() => {});

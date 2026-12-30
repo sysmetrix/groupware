@@ -38,7 +38,26 @@
     budget: '#/HP/NPC2040/NCC0610', draft: '#/UC/UCA/UCA0000?pageCode=UCA7000', expenseEntry: '#/HP/NPC1030/NCA0020',
   };
   const ROUTE_NAMES = {UD: '메일', UC: '전자결재', UF: '게시판', UE: '일정', HPD0220: '근무시간', HPD0110: '근태신청', HPD0550: '연차 현황', NCC0610: '예산 집행 현황', NCA0020: '지출결의 입력'};
-  const LINKS = {
+  const KPI_DEMO = new URLSearchParams(location.search).get('kpi') || '';
+const KPI_NOW = new Date(Date.now() + 9 * 36e5), KPI_Y = KPI_NOW.getUTCFullYear(), KPI_M = KPI_NOW.getUTCMonth() + 1;
+function kpiDemoDocs() {
+  const d = (id, title, off, line, more = {}) => ({id, no: `${ME.deptName}-${id}`, title, date: at(off, '10:00'), in: false, sent: false, inside: false, form: '일반기안문', who: '정민재', duty: '대리', key: 'k1', task: '사업 운영', from: '', to: '', secret: false, url: LINKS.doc({title}), body: `1. 관련: 내부 계획\n2. 위 사업의 결과를 아래와 같이 보고합니다.\n  가. ${line}\n  나. 장소: 다목적홀\n  다. 참여인원: 24명\n\n(둘러보기용으로 지어낸 본문입니다.)`, ...more});
+  const pm = KPI_M === 1 ? 12 : KPI_M - 1, py = KPI_M === 1 ? KPI_Y - 1 : KPI_Y;
+  return [d('8801', '청소년 정책 워크숍 결과보고', 0, `일시: ${KPI_Y}. ${KPI_M}. 1. 14:00`), d('8802', '마을 진로탐험대 운영 결과보고', 0, `기간: ${py}. ${pm}. 3. ~ ${pm}. 28.`), d('8803', '이용자 만족도 조사 결과 보고', 0, '조사 개요는 붙임과 같음'), d('8804', '참여기구 연합 활동 결과보고', 0, `일시: ${KPI_Y}. ${KPI_M}. 2. 10:00`), d('8805', '자원봉사 교육 운영 계획', 0, `일시: ${KPI_Y}. ${KPI_M}. 20. 10:00`)];
+}
+function kpiDemoQueue(month) {
+  const m = month || KPI_M, next = new Date(Date.UTC(KPI_Y, m, 10)).toISOString().slice(0, 10), out = [];
+  const add = (dept, deptName, name, indicator, indicatorName, unit, status = '미입력', value = null, more = {}) => out.push({id: 'p' + out.length, dept, deptName, name, indicator, indicatorName, unit, inputType: 'numeric', status, notApplicable: false, value, evidenceNumber: '', submittedAt: '', rejectReason: '', href: `/kpi?highlight=p${out.length}&month=${m}`, ...more});
+  const mine = (...a) => add('A', ME.deptName, ...a);
+  mine('청소년 정책 워크숍 운영', '2-2-3', '정책 제안 건수', '건'); mine('마을 진로탐험대', '1-1-2', '프로그램 운영 횟수', '회'); mine('이용자 만족도 조사', '관리-1', '이용자 만족도', '점');
+  mine('참여기구 연합 활동', '0-1', '참여 인원', '명', '반려', 24, {evidenceNumber: `${ME.deptName}-8804`, rejectReason: '참여 인원에 운영진이 포함되어 있습니다. 명단을 확인해 주세요.', href: `/headcount?highlight=p3&month=${m}`});
+  mine('자원봉사 교육', '3-1-4', '교육 수료율', '%', '입력', 92.5, {evidenceNumber: `${ME.deptName}-8805`}); mine('청소년 동아리 지원', '1-2-1', '지원 동아리 수', '건', '입력', 6);
+  const names = ['시설운영팀', '상담복지팀', '활동진흥팀', '미래교육팀'];
+  names.forEach((n, i) => { for (let k = 0; k < 6; k++) { const st = ['미입력', '확인요청', '확인완료', '입력'][(i + k) % 4]; add('B' + i, n, `${n} 예시 사업 ${k + 1}`, `${i + 1}-1-${k + 1}`, '예시 지표', '건', st, st === '미입력' ? null : k + 1, st === '확인요청' ? {submittedAt: new Date(Date.now() - (i * 3 + k + 1) * 864e5).toISOString()} : {}); } });
+  for (const x of out) Object.assign(x, (window.BWYFGW_DEMO_KPI_SAVED || {})[x.id]);
+  return {year: KPI_Y, month: m, maxMonth: KPI_M, deadlineDate: next, locked: false, queue: out, indicators: [{code: '2-2-3', formula: '해당 월에 채택된 정책 제안 건수의 합'}, {code: '0-1', formula: '해당 월 프로그램 참여 인원의 합'}]};
+}
+const LINKS = {
     doc: (doc, kind = '') => pane(doc.title || '결재문서', {myReceipt: '내 접수', deptWaiting: '부서 접수', distWaiting: '배부', sendWaiting: '발송', pending: '결재'}[kind] || '결재문서', {no: doc.docNo || ''}),
     compose: (kind, mail) => pane(mail && mail.subject ? `${kind === 'fw' ? 'FW' : 'Re'}: ${mail.subject}` : '새 메일', {re: '답장 쓰기', reall: '전체 답장', fw: '전달', plain: '새 메일'}[kind] || '메일 쓰기'),
     draft: (formId, name = '') => pane(name || '새 기안', '새 기안'),
@@ -363,6 +382,16 @@
     todoLink: id => '#demo-todo-' + id,
     todoComments: async id => { await wait(80); return {comments: id === 'td906' ? [{id: 'c1', who: '홍길동', dept: '전략기획팀', at: day(-1) + ' 10:12:00', deleted: false, reply: false, mine: true, text: '통계표 초안 올렸습니다.', files: 0}, {id: 'c2', who: '홍담당', dept: '청소년사업팀', at: day(0) + ' 09:03:00', deleted: false, reply: true, mine: false, text: '시설 이용 수치도 넣어 주세요.', files: 0}] : [], more: false}; },
   };
+  // 주소에 ?kpi=1 을 붙이면 개인 전체판에만 있는 'KPI 마감' 탭을 지어낸 자료로 보인다. ?kpi=old 는 KPI 쪽이 아직 목록을 보내지 않을 때다.
+  if (KPI_DEMO) {
+    document.documentElement.setAttribute('data-bwyfgw-kpi-review', '1');
+    window.addEventListener('message', ev => {
+      const m = ev.data;
+      if (ev.source !== window || !m || m.bwyfgw !== 'kpi-close-queue') return;
+      const answer = KPI_DEMO === 'old' ? {code: 'OLD'} : {data: kpiDemoQueue(m.month)};
+      setTimeout(() => window.postMessage({bwyfgw: 'kpi-close-reply', id: m.id, code: '', data: null, ...answer}, location.origin), 150);
+    });
+  }
   window.BWYFGW_DEMO = true;
   window.BWYFGW = Object.freeze({
     version: VERSION, collect, search, ...todoApi,
@@ -430,7 +459,8 @@
       await wait(200); if (page > 1) return {size: 1000, total: 260, docs: []};
       const T = [['k1', '기획일반', ['정민재', '박서준'], ''], ['k2', '경영평가', ['박서준'], '예시시장/예산과'], ['k3', '직원교육', ['이도윤', '최유나'], '예시교육원장/교육팀'], ['k4', '참여기구 운영', ['정민재', '최유나', ME.name], '예시시장/청년청소년과'], ['k5', '진로체험 지원', ['최유나', ME.name], '예시중학교장'], ['k6', '근무상황부(예시)', ['이도윤'], '']], F = ['일반기안문', '', '물품매입 품의', '지출결의서(예시)', '일반기안문', ''];
       const docs = Array.from({length: 260}, (_, i) => { const t = T[i % 6], k = (Math.floor(i / 6) + i) % 6, inn = k === 1 || k === 5, out = k === 4 && !!t[3]; return {id: String(90000 - i), title: `${t[1]} 예시 문서 ${i + 1}`, no: `예시부서-${9000 - i}`, date: at(-Math.floor(i / 3), '10:00').slice(0, 16) + ':00', in: inn && !!t[3], sent: out, inside: false, form: inn && t[3] ? '' : t[0] === 'k6' ? '연차휴가신청서' : F[k] || '일반기안문', who: t[2][i % t[2].length], duty: '대리', key: t[0], task: t[1], from: inn ? t[3] : '', to: out ? (t[3].includes('/') ? t[3].replace('/', '(') + '장)' : t[3]) : '', secret: i % 40 === 7, url: ''}; });
-      return {size: 1000, total: 260, docs};
+      if (KPI_DEMO) docs.unshift(...kpiDemoDocs());
+      return {size: 1000, total: docs.length, docs};
     },
     submittedRange: async (o = {}) => { await wait(); const ok8 = s => /^\d{8}$/.test(String(s || '')); return {from: ok8(o.from) ? o.from : day(-7), to: ok8(o.to) ? o.to : day(0), docs: approval().lists.submitted.docs.map(d => (/완료/.test(d.status) ? {...d, end: d.date.slice(0, 11) + '18:00:00'} : d))}; },
     approvalPage: async (kind, page = 2, opt = {}) => {
@@ -444,7 +474,7 @@
       const names = ['청소년 방과후 아카데미 운영 보고', '자원봉사 활동 확인서 발급 대장', '상반기 사업 평가 결과 보고', '청소년증 발급 현황 보고', '프로그램 참가자 보험 가입']; return {kind, page, total: 41, docs: page > 3 ? [] : names.map((t, i) => doc(kind, `${t} (${page}쪽-${i + 1})`, {drafter: ME.name, drafterDept: ME.deptName, status: '결재완료(팀장)', statusCode: '008', date: at(-20 * page - i)}))}; },
     approvalFallback: async () => ({candidates: [], coverage: {}, complete: false, reason: 'incomplete'}),
     approvalDocument: async () => ({code: 'UNCONFIRMED'}),
-    docPreview: async ({docNo = '', title = ''} = {}) => { await wait(); return {found: true, type: 'doc', docNo, title, form: '일반기안문', date: dash(), drafter: '', dept: '', files: [], snippet: '', text: `1. 관련: ${docNo || '내부 계획'}\n2. ${title} 건에 대하여 아래와 같이 보고합니다.\n  가. 일시: ${md(workday(3))} 14:00\n  나. 장소: 다목적홀\n  다. 소요 예산: 금 1,250,000원\n3. 회신 기한: ${md(workday(3))}까지\n\n(둘러보기용으로 지어낸 본문입니다.)`}; },
+    docPreview: async ({docNo = '', title = ''} = {}) => { await wait(); const kd = KPI_DEMO && kpiDemoDocs().find(d => d.no === docNo); if (kd) return {found: true, docNo, title: kd.title, date: kd.date, url: kd.url, text: kd.body}; return {found: true, type: 'doc', docNo, title, form: '일반기안문', date: dash(), drafter: '', dept: '', files: [], snippet: '', text: `1. 관련: ${docNo || '내부 계획'}\n2. ${title} 건에 대하여 아래와 같이 보고합니다.\n  가. 일시: ${md(workday(3))} 14:00\n  나. 장소: 다목적홀\n  다. 소요 예산: 금 1,250,000원\n3. 회신 기한: ${md(workday(3))}까지\n\n(둘러보기용으로 지어낸 본문입니다.)`}; },
     frequentForms: async () => { await wait(); return [['F100', '일반기안문', 14], ['1007', '지출결의서', 9], ['40', '출장신청서', 6], ['36', '휴가신청서', 5], ['F210', '행사 결과 보고', 3], ['F220', '물품 구입 품의', 2]].map(([formId, name, count]) => { const isHr = /휴가|출장/.test(name), isErp = /지출결의/.test(name); return {formId, name, count, last: at(-count), isHr, isErp, isStandalone: !isHr && !isErp, url: LINKS.draft(formId, name)}; }); },
     sentMail: async () => { await wait(150); return [{uid: 'd-s1', subject: '[협조 요청] 마을실험실 참여자 모집 안내', date: '2026-11-18 16:20', to: '한도윤'}, {uid: 'd-s2', subject: 'RE: 청년 포럼 연사 추천', date: '2026-11-16 10:05', to: '시연 담당자'}]; },
     approvalLines: async () => { await wait(150); const m = (id, name, duty, role) => ({id, name, duty, position: '', role, absent: false, absentName: ''}), me = m(ME.erp, ME.name, '대리', '기안'), a = m('26011', '이도윤', '팀장', '검토'), b = m('26003', '오세린', '센터장', '결재'); return [{name: '기본', members: [me, a, b]}, {name: '대표이사', members: [me, a, {...b, role: '검토'}, m('26001', '한도윤', '대표이사', '결재')]}]; },

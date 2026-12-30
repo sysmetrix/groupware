@@ -6,18 +6,18 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | report | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 11 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 7 | 8 |  | 5 |
-| **home** | 48 | · | 17 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  |  | 2 | 3 |  |
+| **core** | · | 11 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 9 | 8 |  | 5 |
+| **home** | 49 | · | 19 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  |  | 2 | 3 |  |
 | **todo** | 58 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
 | **schedule** | 41 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |  |
-| **attendance** | 44 | 4 |  | 11 | · |  | 5 | 4 | 1 | 2 |  |  |  |  |  |
+| **attendance** | 46 | 4 |  | 11 | · |  | 5 | 4 | 1 | 2 |  |  |  |  |  |
 | **budget** | 44 | 2 | 8 | 1 |  | · | 4 | 16 | 1 | 2 |  |  |  |  |  |
 | **work** | 67 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |  |
-| **drafting** | 25 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |  |
+| **drafting** | 26 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |  |
 | **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |  |
 | **chat** | 50 | 5 | 12 | 10 | 8 | 4 | 21 | 11 | 3 | · | 4 |  |  |  | 2 |
 | **settings** | 46 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  |  | 1 |  |
-| **report** | 36 | 1 | 4 |  |  | 2 | 2 | 3 | 2 | 5 |  | · |  |  |  |
+| **report** | 39 | 1 | 4 |  |  | 2 | 2 | 3 | 2 | 5 |  | · |  |  |  |
 | **policy** | 25 | 2 | 1 |  |  |  |  |  |  |  | 2 |  | · | 1 |  |
 | **outlook** | 11 | 2 |  |  |  |  |  |  |  |  |  |  | 3 | · |  |
 | **monitor** | 29 | 1 | 5 | 2 |  | 1 |  |  | 1 | 3 |  |  |  |  | · |
@@ -26,27 +26,27 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1153: 다른 영역 604, 같은 영역 다른 파일 435, 같은 파일 69, 조각 밖 45.
+전체 1168: 다른 영역 613, 같은 영역 다른 파일 441, 같은 파일 69, 조각 밖 45.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 195 | 122 | 59 | 2 | 12 |
-| home | 70 | 57 | 9 | 1 | 3 |
+| core | 196 | 122 | 60 | 2 | 12 |
+| home | 78 | 61 | 13 | 1 | 3 |
 | todo | 148 | 49 | 85 | 11 | 3 |
 | schedule | 34 | 31 | 2 | 1 | 0 |
-| attendance | 88 | 36 | 51 | 0 | 1 |
-| budget | 98 | 52 | 33 | 13 | 0 |
+| attendance | 89 | 37 | 51 | 0 | 1 |
+| budget | 100 | 54 | 33 | 13 | 0 |
 | work | 78 | 40 | 24 | 7 | 7 |
-| drafting | 39 | 21 | 11 | 3 | 4 |
+| drafting | 40 | 22 | 11 | 3 | 4 |
 | safety | 24 | 9 | 0 | 15 | 0 |
 | chat | 189 | 87 | 85 | 15 | 2 |
 | settings | 45 | 36 | 5 | 1 | 3 |
-| report | 37 | 34 | 3 | 0 | 0 |
+| report | 39 | 35 | 4 | 0 | 0 |
 | policy | 89 | 15 | 68 | 0 | 6 |
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 12 | 10 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (210)
+## 뼈대(core)가 기능 영역을 부르는 곳 (212)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -115,11 +115,13 @@
 | `polMemoInput` | policy/modes.js | core/events.js |
 | `polSecChange` | policy/modes.js | core/events.js |
 | `vPolicy` | policy/modes.js | core/views.js |
+| `kpiEnsure` | report/kpi-close.js | core/views.js |
 | `reportEditorSync` | report/report-state.js | core/events.js |
 | `reportEnsure` | report/report-state.js | core/views.js |
 | `reportState` | report/report-state.js | core/events.js |
 | `reportStatus` | report/report-state.js | core/events.js |
 | `vBriefing` | report/report-check.js | core/views.js |
+| `vKpi` | report/kpi-close.js | core/views.js |
 | `vOverview` | report/report-dash.js | core/views.js |
 | `vReport` | report/report-editor.js | core/views.js |
 | `allowed` | safety/governance.js | core/changelog.js, core/overlays.js, core/views.js |
@@ -313,14 +315,14 @@
 | `focusBar` | todo/hide-snooze-undo.js | work |
 | `focusNext` | todo/hide-snooze-undo.js | core |
 | `focusPrev` | todo/hide-snooze-undo.js | core |
-| `hide` | todo/hide-snooze-undo.js | core |
+| `hide` | todo/hide-snooze-undo.js | core, home |
 | `homeLiveHtml` | todo/river.js | home |
 | `homeLiveRefresh` | todo/river.js | home |
 | `markDoneKeys` | todo/hide-snooze-undo.js | chat, core |
 | `onTodoVisible` | todo/todo-handlers.js | core |
 | `personalHomeDue` | todo/todo-views.js | chat, core, home |
 | `personalTodoIncomplete` | todo/todo-views.js | home |
-| `pushUndo` | todo/hide-snooze-undo.js | budget, core, settings |
+| `pushUndo` | todo/hide-snooze-undo.js | budget, core, home, settings |
 | `resetQueueMarks` | todo/hide-snooze-undo.js | settings |
 | `riverTick` | todo/river.js | core |
 | `riverWait` | todo/river.js | core |
@@ -683,15 +685,17 @@
 
 ### report: 흐름·보고의 실적·현황, 보고서 작성, 점검·브리핑 및 홈 브리핑 출력
 
-공개 이름 7개.
+공개 이름 9개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
+| `kpiEnsure` | report/kpi-close.js | core |
 | `reportEditorSync` | report/report-state.js | core |
 | `reportEnsure` | report/report-state.js | core |
 | `reportState` | report/report-state.js | core |
 | `reportStatus` | report/report-state.js | core |
 | `vBriefing` | report/report-check.js | core |
+| `vKpi` | report/kpi-close.js | core |
 | `vOverview` | report/report-dash.js | core |
 | `vReport` | report/report-editor.js | core |
 
