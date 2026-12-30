@@ -223,7 +223,7 @@
     // 잠자기에서 깬 직후처럼 마지막 확인이 오래됐으면 그 사이 거둬들였거나 취소했을 수 있다. 다음 확인(5분 안) 뒤에 바꾼다.
     const seen = typeof updKnown === 'function' ? updKnown() : null;
     if (seen && Date.now() - seen.at > 20 * 60e3) return false;
-    if ((S.pane && S.pane.dirty) || (typeof updDraft === 'function' && updDraft())) return false;
+    if ((S.pane && S.pane.dirty) || (typeof updDraft === 'function' && updDraft()) || (typeof favBoxHold === 'function' && favBoxHold())) return false;
     const back = typeof updBack === 'function' && R.compareVersions(u.version, VERSION) < 0;
     // 이 탭에서 시도한 묶음들. 두 버전 사이를 오갈 수 있어 마지막 하나가 아니라 최근 10개를 기억한다.
     let tried = []; try { tried = (sessionStorage.getItem(UPDATE_META) || '').split(',').filter(Boolean); } catch {}

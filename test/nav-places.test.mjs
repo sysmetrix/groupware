@@ -7,6 +7,7 @@ const src = files.map(f => readFileSync(new URL(f.replaceAll('\\', '/'), base), 
 
 // 화면 안의 눌림 버튼(segBar)을 새로 만들면 여기에 적는다: 뒤로 가기로 돌아올 화면이면 등록한 메뉴 이름, 아니면 이유.
 const SEG = {
+  favHowAll: '즐겨찾기 관리 창의 설정(화면을 옮기지 않는다)',
   bMode: 'budget', bmView: 'budget', budgetTab: 'budget', todoSrc: 'today', monPick: 'monitor', monMode: 'monitor', gcalMode: 'gcal', resSel: 'resource', boardBy: 'board', tdView: 'mytodo', mailFilter: 'mail', dfMode: 'docs', kpiMonth: 'kpi', rpScope: 'overview', rpTemplate: 'report', rpEdMode: 'report',
   bmMineSort: '정렬', area: '거르기', calLayer: '거르기', tdFilter: '거르기', apStatus: '거르기', bbsUnread: '거르기', mailReceiptAll: '거르기', polGrant: '거르기', polGrantArea: '거르기', trSel: '거르기', dpSpan: '거르기', rvZoom: '배율', wkPreset: '거르기', rpAuditRange: '거르기',
 };

@@ -1097,19 +1097,23 @@ function favTabUrl(raw) {
   if (typeof raw !== 'string' || raw.length > 2000) return '';
   try { const u = new URL(raw); return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.href : ''; } catch (e) { return ''; }
 }
-async function favTabOpen(url, from) {
+// v1.286 win = {w, h}: 새 탭 대신 주소줄 없는 새 창. 기억은 따로 한다(같은 주소를 탭으로 연 것과 섞이지 않게).
+async function favTabOpen(url, from, win) {
+  const key = win ? 'win ' + url : url;
   const ss = sessStore();
   let map = {};
   try { map = (ss && (await ss.get(FAV_TABS))[FAV_TABS]) || {}; } catch (e) { /* 기억을 못 읽으면 새로 연다 */ }
-  if (Object.hasOwn(map, url)) {
+  if (Object.hasOwn(map, key)) {
     try {
-      const t = await chrome.tabs.update(map[url], {active: true});
+      const t = await chrome.tabs.update(map[key], {active: true});
       if (t && t.windowId !== undefined && (!from || t.windowId !== from.windowId) && chrome.windows) await chrome.windows.update(t.windowId, {focused: true});
       return {ok: true, reused: true};
     } catch (e) { /* 닫힌 탭 */ }
   }
-  const tab = await chrome.tabs.create(Object.assign({url, active: true}, from && from.id !== undefined ? {windowId: from.windowId, index: from.index + 1, openerTabId: from.id} : {}));
-  try { if (ss) await ss.set({[FAV_TABS]: Object.fromEntries([...Object.entries(map).filter(([k]) => k !== url).slice(-59), [url, tab.id]])}); } catch (e) { /* 다음에 새로 열릴 뿐이다 */ }
+  const size = (v, d, max) => Math.round(Math.min(max, Math.max(320, Number(v) || d)));
+  const tab = win ? (await chrome.windows.create({url, type: 'popup', focused: true, width: size(win.w, 1200, 2400), height: size(win.h, 860, 1600)})).tabs[0]
+    : await chrome.tabs.create(Object.assign({url, active: true}, from && from.id !== undefined ? {windowId: from.windowId, index: from.index + 1, openerTabId: from.id} : {}));
+  try { if (ss) await ss.set({[FAV_TABS]: Object.fromEntries([...Object.entries(map).filter(([k]) => k !== key).slice(-59), [key, tab.id]])}); } catch (e) { /* 다음에 새로 열릴 뿐이다 */ }
   return {ok: true, reused: false};
 }
 function handleFavPort(port) {
@@ -1119,7 +1123,7 @@ function handleFavPort(port) {
     const url = favTabUrl(msg && msg.url), from = port.sender && port.sender.tab;
     favQ = favQ.then(async () => {
       let r = {ok: false, error: 'bad-url'};
-      if (url) { try { r = await favTabOpen(url, from); } catch (e) { r = {ok: false, error: 'failed'}; } }
+      if (url) { try { r = await favTabOpen(url, from, msg.win === true ? {w: msg.w, h: msg.h} : null); } catch (e) { r = {ok: false, error: 'failed'}; } }
       if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, r)); } catch (e) { /* ignore */ } }
     });
   });
