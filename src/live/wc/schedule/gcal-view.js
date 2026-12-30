@@ -1,11 +1,11 @@
 // GW 비서 · 구글 캘린더를 비서 화면으로 그리기 (v1.218)
 // 예전에는 구글 퍼가기 화면(iframe)을 그대로 끼워 넣어, 누를 수도 거를 수도 찾을 수도 없었다. 이제 확장이 그 화면에서 읽은 일정으로 월·주·목록을 직접 그린다.
 // - 읽기: 보이지 않는 구글 창 하나로 한 달을 한 번에 읽는다(새 탭 없음). 칸의 '일정 N개'와 읽은 수가 다르면 그 날을 알린다.
-// - 읽은 일정은 저장하지 않는다. 이 탭이 열려 있는 동안만 쓴다. 새 일정은 이 화면에서 바로 저장하고(new-event.js), 고치기·지우기는 구글 화면에서 사용자가 한다.
+// - 읽은 일정은 저장하지 않는다. 이 탭이 열려 있는 동안만 쓴다. 새 일정·고치기·지우기는 사용자가 누른 한 건만 이 화면에서 바로 한다(new-event.js). 참석자가 있는 일정은 구글 화면에서 한다.
 // - 확장이 예전 판이거나 읽지 못하면 예전처럼 구글 원본 화면(schedule/gcal.js)을 보인다.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
 
-  const GV = {owner: '', m: {}, wait: [], run: null, until: 0, bound: false, fresh: []}, GV_TTL = 10 * 60000;
+  const GV = {owner: '', m: {}, wait: [], run: null, until: 0, bound: false, fresh: [], del: ''}, GV_TTL = 10 * 60000;
   const gvHasBridge = () => document.documentElement.getAttribute('data-bwyfgw-gcal-month') === '1';
   const gvUsable = () => allowed('googleCalendar') && gvHasBridge() && !!String(gcalCfg().email || '').trim();
   const gvOwner = () => currentKey + '|' + gsyncScope(gcalCfg());
@@ -68,7 +68,7 @@
       else if (r.denied && !own) s.err = GV_ERR.denied;
       else {
         for (const e of d.events) { const c = R.gviewCalOf(e, cals); e.cid = c ? c.id : ''; e.color = c && gcalColorOk(c.color) ? c.color : '#9aa0a6'; if (c && c.name) e.cal = c.name; e.due = /^\[마감\]\s*\S/.test(e.title); e.ro = !e.eid || /holiday/.test(e.calKey); }
-        s.data = {events: d.events, missing: d.missing, denied: !!r.denied, settled: r.settled !== false};
+        s.data = {raw: d.events, events: d.events, missing: d.missing, denied: !!r.denied, settled: r.settled !== false};
         gvFreshMix(mk);
       }
     }
@@ -82,24 +82,75 @@
     const s = GV.m[mk], days = R.gviewGridDays(mk); if (!s || !s.data) return;
     GV.fresh = GV.fresh.filter(x => Date.now() - x.at < 180000);
     s.data.events = s.data.events.filter(e => !e.fresh);
+    const more = x => { if (x.again++ < 3) setTimeout(() => { if (GV.m[mk] === s && GV.fresh.includes(x)) { gvLoad(mk, true); gvPaint(); } }, 6000); }; // 구글이 퍼가기 화면에 늦게 올리는 때가 있다
     for (const x of GV.fresh) {
+      if (x.hide) { // 방금 고치거나 지운 일정: 옛 모습이 다시 읽히면 감춘다
+        const stale = s.data.events.filter(e => e.eid === x.hide && !(x.ev && R.gviewTwins([e], x.ev).length));
+        if (stale.length) { s.data.events = s.data.events.filter(e => !stale.includes(e)); more(x); }
+        if (!x.ev) continue;
+      }
       if (x.ev.start > days[days.length - 1] || R.gviewLastDay(x.ev) < days[0]) continue;
       const real = R.gviewTwins(s.data.events, x.ev).find(e => !(x.old || []).includes(e.eid)), st = gvState();
-      if (real) { if (st.ev === x.ev.key) st.ev = real.key; continue; }
+      if (real) { if (st.ev === x.ev.key) st.ev = real.key; if (x.hide) Object.assign(real, {place: x.ev.place, title: x.ev.title, due: x.ev.due}); continue; }
       s.data.events = R.gviewSort([...s.data.events, x.ev]);
-      if (x.again++ < 3) setTimeout(() => { if (GV.m[mk] === s && GV.fresh.includes(x)) { gvLoad(mk, true); gvPaint(); } }, 6000); // 구글이 퍼가기 화면에 늦게 올리는 때가 있다
+      more(x);
     }
   }
-  const gvMonthsOf = e => { const out = [], z = e.end.slice(0, 6); for (let d = e.start.slice(0, 6) + '01'; d.slice(0, 6) <= z && out.length < 12; d = R.gviewShiftMonth(d, 1)) out.push(d.slice(0, 6)); return out; };
   // 저장하기 전에 이미 있던 같은 일정의 주소표. 그 달을 읽어 두지 않았으면 null(모름).
   const gvTwinIds = (f, cid) => { const ev = R.gviewSaved(f, {id: cid}), s = gvSlot(ev.start.slice(0, 6)); return s && s.data && !s.data.missing.includes(ev.start) ? R.gviewTwins(s.data.events, ev).map(e => e.eid) : null; };
   function gvAddSaved(f, cid, show = true, old = null) {
     const c = gcalList(gcalCfg()).find(x => x.id === cid) || {id: cid}, ev = {...R.gviewSaved(f, c), color: gcalColorOk(c.color) ? c.color : '#9aa0a6', fresh: true};
     GV.fresh.push({ev, old, at: Date.now(), again: 0});
-    for (const mk of new Set([...gvMonthsOf(ev), gvMk()])) if (gvSlot(mk)) { gvFreshMix(mk); gvLoad(mk, true); }
+    gvRefresh(ev);
     if (show && S.view === 'gcal' && !gvState().q.trim()) { gvGo(ev.start); gvPick(ev.start, ev.key); } else gvPaint();
     return ev;
   }
+  // 앞뒤 달의 칸에도 보이는 일정이 있으므로, 읽어 둔 달 가운데 그 날이 들어 있는 달을 모두 새로 맞춘다.
+  function gvRefresh(...evs) { for (const mk of new Set([gvMk(), ...Object.keys(gvCache()).filter(k => { const d = R.gviewGridDays(k); return evs.some(e => e.start <= d[d.length - 1] && R.gviewLastDay(e) >= d[0]); })])) if (gvSlot(mk)) { gvFreshMix(mk); gvLoad(mk, true); } }
+  // 고치거나 지운 일정을 달력에 바로 반영한다. was: 고치기 전의 일정, f: 고친 내용(지웠으면 null). 캘린더를 옮기면 주소표가 바뀌므로 다시 읽을 때까지 고치기 단추를 감춘다.
+  function gvAddEdited(was, f, cid, show = true) {
+    const c = f && (gcalList(gcalCfg()).find(x => x.id === cid) || {id: cid, name: was.cal}), stay = f && (!was.cid || was.cid === cid), base = f && R.gviewSaved(f, c), dot = f && (stay ? was.color : c.color);
+    const ev = f && {...base, color: gcalColorOk(dot) ? dot : '#9aa0a6', fresh: true, ...(stay ? {eid: was.eid, calKey: was.calKey, cal: was.cal, cid: was.cid, ro: false, key: was.eid + '|' + base.start + base.from} : {})};
+    GV.fresh = GV.fresh.filter(x => x.hide !== was.eid && !(x.ev && R.gviewTwins([was], x.ev).length)); // 방금 넣은 옛 모습이 되살아나지 않게
+    GV.fresh.push({ev, hide: was.eid, at: Date.now(), again: 0});
+    gvRefresh(was, ...(ev ? [ev] : []));
+    const st = gvState();
+    if (ev && show && S.view === 'gcal' && !st.q.trim()) { gvGo(ev.start); gvPick(ev.start, ev.key); } else { if (!ev && st.ev === was.key) st.ev = ''; gvPaint(); }
+  }
+  // 고치기·지우기의 답을 받지 못했을 때 그 달을 다시 읽어 확인한다. true 됐음, false 그대로임, null 모름.
+  async function gvCheckEdited(was, f, cid, old = null) {
+    const ev = f && R.gviewSaved(f, {id: cid}), mk = (ev || was).start.slice(0, 6);
+    for (const pause of [0, 4000, 8000]) {
+      if (pause) await new Promise(r => setTimeout(r, pause));
+      gvLoad(mk, true);
+      for (let i = 0; i < 160 && (gvSlot(mk) || {}).busy; i++) await new Promise(r => setTimeout(r, 250));
+      const s = gvSlot(mk);
+      if (!s || s.busy || s.err || !s.data || s.data.denied || !s.data.settled || s.data.missing.includes((ev || was).start)) return null;
+      if (!ev) { if (!s.data.raw.some(e => e.eid === was.eid)) return true; continue; } // 화면에서 감춘 것이 아니라 구글에서 읽은 그대로를 본다
+      if (R.gviewTwins([was], ev).length) return null; // 장소·메모만 고친 것은 달력으로 구분할 수 없다
+      const now = R.gviewTwins(s.data.raw, ev).map(e => e.eid);
+      if (now.includes(was.eid)) return true;
+      if (was.cid !== cid && now.some(x => !(old || []).includes(x))) return old ? true : null; // 옮겼으면 주소표가 새것이어야 한다
+    }
+    return false;
+  }
+  async function gvDelete(was) {
+    if (GV.del) { toast('앞의 일정을 지우고 있습니다. 끝난 뒤 다시 눌러 주세요.'); return; }
+    const one = gvOne(was), owner = gvOwner(), name = gvName(was.title);
+    if (!await askConfirm('일정을 지울까요?', `“${name}”\n${gvWhen(was)} · ${was.cal}${one ? '\n\n반복 일정입니다. 이 날짜의 한 건만 지웁니다.' : ''}`, '삭제', true)) return;
+    GV.del = was.eid; gvPaint();
+    let r = await gcalEdit('delete', was.eid, {one, form: {title: was.title, start: was.start, end: was.end, from: was.from, to: was.to || was.from, allDay: was.allDay}});
+    if (r.error === 'unsure' && gvOwner() === owner) { const gone = await gvCheckEdited(was, null, was.cid); r = gone ? {ok: true} : {ok: false, error: gone === false ? 'missing' : 'unsure'}; }
+    GV.del = '';
+    const same = gvOwner() === owner;
+    if (r.ok || r.error === 'gone') { if (same) gvAddEdited(was, null, was.cid); toast(r.ok ? `“${name}” 일정을 지웠습니다. 잘못 지웠으면 구글 캘린더 휴지통에서 되돌릴 수 있습니다.` : `“${name}” 일정은 이미 구글에서 지워져 있어 달력에서 뺐습니다.`); return; }
+    logError('gcal.del', r.error + (Array.isArray(r.bad) && r.bad.length ? ':' + r.bad.join(',').slice(0, 60) : ''));
+    if (same && r.error === 'form') gvLoad(was.start.slice(0, 6), true);
+    toast(r.error === 'unsure' ? `“${name}” 일정이 지워졌는지 확인하지 못했습니다. 구글 캘린더에서 확인해 주세요.` : `“${name}” 일정을 지우지 못했습니다. ${r.error === 'form' ? '그사이 구글에서 내용이 바뀐 것 같아 달력을 다시 읽습니다. 확인한 뒤 다시 눌러 주세요.' : geditText(r, '지우지')}`);
+    if (same && !['login', 'busy', 'no-extension'].includes(r.error)) { root.querySelector('.toast')?.insertAdjacentHTML('beforeend', `<button data-act="gvEdit" data-v="${esc(was.eid)}">구글에서 열기</button>`); toastHold(); }
+    gvPaint();
+  }
+  const gvOne = e => /_\d{8}(T\d{6}Z)?$/.test(R.gviewEid(e.eid).id); // 반복 일정의 한 건은 주소표 끝에 원래 날짜가 붙는다
   // 저장 답을 받지 못했을 때 구글을 다시 읽어 새로 생긴 그 일정이 있는지 본다. true 있음, false 없음, null 모름. 구글이 늦게 올리는 때가 있어 25초쯤 되풀이해 본다.
   async function gvCheckSaved(f, cid, old = null) {
     const ev = R.gviewSaved(f, {id: cid}), mk = ev.start.slice(0, 6);
@@ -202,7 +253,7 @@
     const item = e => {
       const on = st.ev === e.key, text = `${e.title}\n${gvWhen(e)}${e.place ? '\n장소: ' + e.place : ''}`;
       return `<div class="gv-item${on ? ' on' : ''}${gvPast(e) ? ' past' : ''}" style="--gc:${e.color}"><button type="button" class="gv-item-h" data-act="gvEv" data-k="${esc(e.key)}" data-v="${d}" aria-expanded="${on}"><span class="gv-item-t">${e.due ? GV_DUE : ''}${esc(gvName(e.title))}</span><span class="muted">${e.allDay ? '종일' : e.end > e.start ? esc(gvWhen(e)) : esc(gvTime(e))} · ${esc(e.cal)}${e.place && !on ? ` · ${esc(e.place)}` : ''}</span>${clash[e.key] ? `<span class="gv-clash" title="${esc(clash[e.key].join(', '))}"><b>겹침</b><span>${esc(clash[e.key][0])}</span>${clash[e.key].length > 1 ? `외 ${clash[e.key].length - 1}건` : ''}</span>` : ''}</button>
-        ${on ? `<dl class="gv-dl-info"><dt>일시</dt><dd>${esc(gvWhen(e))}</dd>${e.place ? `<dt>장소</dt><dd>${esc(e.place)}</dd>` : ''}<dt>캘린더</dt><dd>${esc(e.cal)}</dd></dl><div class="acts">${e.ro ? '' : `<button type="button" class="btn sm primary" data-act="gvEdit" data-v="${esc(e.eid)}">${ic('ext')}구글에서 열어 수정</button>`}${e.ro ? '' : `<button type="button" class="btn sm" data-act="gvTodo" data-k="${esc(e.key)}">할 일로 추가</button><button type="button" class="btn sm" data-act="gvToGw" data-k="${esc(e.key)}">그룹웨어에도 등록</button>`}<button type="button" class="btn sm" data-act="copy" data-v="${esc(text)}">복사</button></div>` : ''}</div>`;
+        ${on ? `<dl class="gv-dl-info"><dt>일시</dt><dd>${esc(gvWhen(e))}</dd>${e.place ? `<dt>장소</dt><dd>${esc(e.place)}</dd>` : ''}<dt>캘린더</dt><dd>${esc(e.cal)}</dd></dl><div class="acts">${e.ro ? '' : gcalCanEdit() ? `<button type="button" class="btn sm primary" data-act="gvChange" data-k="${esc(e.key)}"${GV.del === e.eid ? ' disabled' : ''}>수정</button><button type="button" class="btn sm" data-act="gvDelete" data-k="${esc(e.key)}"${GV.del ? ' disabled' : ''}>${GV.del === e.eid ? '<span class="spin"></span> 지우는 중' : '삭제'}</button>` : `<button type="button" class="btn sm primary" data-act="gvEdit" data-v="${esc(e.eid)}">${ic('ext')}구글에서 열어 수정</button>`}${e.ro ? '' : `<button type="button" class="btn sm" data-act="gvTodo" data-k="${esc(e.key)}">할 일로 추가</button><button type="button" class="btn sm" data-act="gvToGw" data-k="${esc(e.key)}">그룹웨어에도 등록</button>`}<button type="button" class="btn sm" data-act="copy" data-v="${esc(text)}">복사</button>${e.ro || !gcalCanEdit() ? '' : `<button type="button" class="btn sm ghost" data-act="gvEdit" data-v="${esc(e.eid)}">${ic('ext')}구글에서 열기</button>`}</div>` : ''}</div>`;
     };
     return `<aside class="box cal-day gv-day" aria-label="${gvMd(d)} 일정"><div class="cal-day-head"><div><h2>${gvMd(d)} (${WD[dow]})${n === 0 ? ' <span class="bdg info">오늘</span>' : ''}</h2><span class="muted">일정 ${l.length}건${hidden ? ` · 숨긴 캘린더에 ${hidden}건` : ''}</span></div><button type="button" class="btn sm" data-act="gcalNew" data-v="${d}">${ic('plus')}이 날 새 일정</button>${allowed('resource') ? `<button type="button" class="btn sm" data-act="calReserve" data-v="${d}">자원 예약</button>` : ''}<button type="button" class="btn sm ghost" data-act="gvDay" data-v="" aria-label="날짜 상세 닫기">닫기</button></div>
       ${l.length ? `<div class="gv-items">${l.map(item).join('')}</div>` : `<p class="muted">${known ? hidden ? '표시 중인 캘린더에는 일정이 없습니다.' : '이 날은 일정이 없습니다.' : (gvSlot(gvMk()) || {}).data ? '이 날의 일정을 다 읽지 못했습니다. 일정이 더 있을 수 있습니다.' : '일정을 조회 중입니다.'}</p>`}
@@ -236,7 +287,7 @@
         <label class="gv-q"><span class="vh">일정 찾기</span>${ic('search')}<input id="gcalQ" type="search" value="${esc(st.q)}" placeholder="제목·장소로 찾기" autocomplete="off"></label></div>
       <div class="gv-sub"><span id="gvStat" class="muted" role="status">${gvStatHtml(mk)}</span>${mode === 'MONTH' && !st.q.trim() ? `<label class="chk"><input type="checkbox" data-act="gvWrap" ${c.wrap ? 'checked' : ''}> 긴 제목 모두 보기</label>` : ''}</div>
       <div id="gvBody">${gvBody()}</div>
-      <p class="muted gv-foot">${gcalCanAdd() ? '새 일정은 이 화면에서 바로 저장됩니다. ' : ''}고치거나 지우는 일은 구글 화면에서 하고, 돌아오면 자동으로 다시 읽습니다. <button type="button" class="btn sm ghost" data-act="gvEmbed" data-v="1">구글 원본 화면으로 보기</button></p>`;
+      <p class="muted gv-foot">${gcalCanEdit() ? '새 일정, 수정, 삭제가 이 화면에서 바로 됩니다. 참석자가 있는 일정은 구글 화면에서 고칩니다.' : `${gcalCanAdd() ? '새 일정은 이 화면에서 바로 저장됩니다. ' : ''}고치거나 지우는 일은 구글 화면에서 하고, 돌아오면 자동으로 다시 읽습니다.`} <button type="button" class="btn sm ghost" data-act="gvEmbed" data-v="1">구글 원본 화면으로 보기</button></p>`;
   }
   // 글자를 넣는 동안에는 목록만 바꾼다(입력칸을 다시 그리면 한글 조합이 끊긴다).
   function gcalFindInput(t, composing) { gvState().q = t.value; if (composing) return; const b = $('#gvBody'); if (b) b.innerHTML = gvBody(); }
