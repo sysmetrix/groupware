@@ -16,6 +16,7 @@
         "homeLiveTick",
         "homeNowMin",
         "homeInfoKick",
+        "homeEditKey",
         "homePartialRefresh",
         "homeReplaceHtml",
         "refreshQueue",
