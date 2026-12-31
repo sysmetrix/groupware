@@ -75,6 +75,7 @@
     const el = e.target, k = el.dataset && el.dataset.rc;
     if (!k || k === 'file' || !rcMine()) return;
     if (k === 'paste') return; // 붙여넣기는 rcPaste, 손으로 적은 것은 칸을 벗어날 때 읽는다
+    delete $('#overlay').firstElementChild.dataset.touched; // 적는 즉시 저장하므로 닫을 때 '사라집니다'라고 묻지 않는다
     if (k === 'subject' || k === 'body') { RC.form[k][RC.kind] = el.value; rcSave(); return; }
     RC.form[k] = el.value; rcSave();
     if (k === 'cap') rcDraw(); else rcDrawMail();
