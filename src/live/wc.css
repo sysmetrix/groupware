@@ -4430,13 +4430,6 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 }
 @media (prefers-reduced-motion:reduce){#wc.navhide>#nav{transition:none;transform:none}}
 /* v1.282 홈 화면 레이아웃 커스텀: 4영역 자유 배치 · 열 비율 · 프리셋 · 드래그 앤 드롭 */
-.wc .hm-edit-bar{margin:8px 0 14px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:var(--soft);display:grid;gap:10px}
-.wc .hm-edit-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-.wc .hm-edit-g{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.wc .hm-edit-k{font-size:12px;font-weight:700;color:var(--muted);margin-right:4px}
-.wc .hm-edit-a{margin-left:auto;display:flex;align-items:center;gap:6px}
-.wc .hm-edit-hid{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}
-.wc .hm-edit-hint{margin:0;font-size:12px;line-height:1.5}
 .wc .hm-custom-grid{grid-template-areas:"main rail"}
 .wc .hm-custom-grid.hm-ratio-wide-left{grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr)}
 .wc .hm-custom-grid.hm-ratio-equal{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -4447,28 +4440,37 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 .wc #hm.hm-custom #hmDash{display:flex;flex-direction:column;align-items:stretch}
 .wc .hm-zone-top{margin-bottom:14px}
 .wc .hm-zone-bottom{margin-top:18px}
-.wc .hm-edit .hm-zone{padding:10px;border:1px dashed var(--line2);border-radius:12px;background:var(--bg);min-height:76px;transition:border-color var(--t1),background var(--t1)}
-.wc .hm-edit .hm-zone.hm-drop-zone{border-color:var(--accent);background:var(--hl)}
-.wc .hm-zone-h{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 8px;letter-spacing:0}
-.wc .hm-zone-empty{padding:18px 12px;border-radius:8px;text-align:center;font-size:13px;color:var(--muted);background:var(--card)}
-.wc .hm-slot.edit{position:relative;margin-bottom:12px;padding:8px;border:1px solid var(--line2);border-radius:8px;background:var(--card);transition:opacity var(--t1),box-shadow var(--t1)}
-.wc .hm-slot.edit:last-child{margin-bottom:0}
-.wc .hm-slot.edit.hm-dragging{opacity:.45}
-.wc .hm-slot.edit.hm-drop-before{box-shadow:0 -3px 0 0 var(--accent)}
-.wc .hm-slot.edit.hm-drop-after{box-shadow:0 3px 0 0 var(--accent)}
-.wc .hm-slot-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px -8px 8px;padding:6px 8px;border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;background:var(--soft);cursor:grab;user-select:none}
-.wc .hm-slot-bar:active{cursor:grabbing}
+/* v1.288 홈 화면 배치판: 카드 이름만 놓고 끌어 옮긴다. 한 화면에 다 들어온다. */
+.wc .hm-board{display:grid;gap:10px;max-width:880px;margin-top:6px}
+.wc .hm-board:focus{outline:none}
+.wc .hm-board-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.wc .hm-edit-g{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.wc .hm-edit-k{font-size:12px;font-weight:700;color:var(--muted);margin-right:4px}
+.wc .hm-edit-a{margin-left:auto;display:flex;align-items:center;gap:6px}
+.wc .hm-edit-hint{margin:0;font-size:12px;line-height:1.5}
+.wc .hm-board-cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.wc .hm-board-equal{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wc .hm-board-wide-right{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.wc .hm-board-single{grid-template-columns:minmax(0,1fr)}
+.wc .hm-bin{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px;border:1px dashed var(--line2);border-radius:12px}
+.wc .hm-bin-hidden{flex-direction:row;flex-wrap:wrap;background:var(--soft)}
+.wc .hm-bin-hidden .hm-zone-h{width:100%}
+.wc .hm-bin.hm-drop-zone{border-color:var(--accent);background:var(--hl)}
+.wc .hm-zone-h{font-size:12px;font-weight:700;color:var(--muted)}
+.wc .hm-zone-empty{padding:6px;font-size:12px;text-align:center;color:var(--muted)}
+.wc .hm-chip{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 6px 4px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--card);cursor:grab;user-select:none;transition:opacity var(--t1),box-shadow var(--t1)}
+.wc .hm-chip:active{cursor:grabbing}
+.wc .hm-chip b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;color:var(--fg)}
+.wc .hm-chip.hm-dragging{opacity:.45}
+.wc .hm-chip.hm-drop-before{box-shadow:0 -3px 0 0 var(--accent)}
+.wc .hm-chip.hm-drop-after{box-shadow:0 3px 0 0 var(--accent)}
 .wc .hm-grip{font-size:14px;color:var(--muted);line-height:1}
-.wc .hm-slot-bar b{font-size:13px;font-weight:700;color:var(--fg)}
-.wc .hm-req{font-size:12px;color:var(--muted);padding:1px 6px;border-radius:4px;background:var(--bg)}
-.wc .hm-slot-ctl{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:3px}
-.wc .hm-sz{display:inline-flex;gap:2px;margin:0 2px}
-.wc .hm-sb{min-width:24px;height:24px;padding:0 6px;border:1px solid var(--line2);border-radius:4px;background:var(--card);color:var(--fg-secondary);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
-.wc .hm-sb:hover:not(:disabled){border-color:var(--accent);color:var(--fg)}
-.wc .hm-sb.on{background:var(--pri);border-color:var(--pri);color:var(--pri-fg)}
-.wc .hm-sb:disabled{opacity:.35;cursor:default}
-.wc .hm-sb-hide:hover{border-color:var(--hi);color:var(--hi)}
-.wc .hm-slot-empty{padding:12px;font-size:13px;text-align:center}
+.wc .hm-req{font-size:12px;color:var(--muted);padding:0 6px}
+.wc .hm-sb{min-width:24px;height:26px;padding:0 8px;border:1px solid var(--line2);border-radius:4px;background:var(--card);color:var(--fg-secondary);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.wc .hm-sb:hover{border-color:var(--accent);color:var(--fg)}
+@media (max-width:700px){.wc .hm-board-cols{grid-template-columns:minmax(0,1fr)}}
+/* 배치를 바꾼 홈: 같은 열의 카드 사이를 띄우고 선으로 나눈다(붙어 보이던 것). 내용이 없는 카드는 자리를 만들지 않는다. */
+.wc .hm-custom .hm-zone>.hm-slot:has(>*>*)~.hm-slot:has(>*>*){margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
 
 /* v1.287 메뉴 숫자 단축키 번호: 펼친 메뉴는 줄 끝, 좁은 메뉴는 왼쪽 위(오른쪽 위는 건수), 휴대폰 아래 탭에서는 숨긴다. */
 #wc nav a .hk{flex:none;min-width:12px;margin-left:auto;color:var(--muted);font-size:12px;font-weight:500;line-height:1;text-align:center;font-variant-numeric:tabular-nums}

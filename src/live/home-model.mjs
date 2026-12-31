@@ -444,16 +444,16 @@ export function homeTimedQuestion(nowMin, wh, workday = true) {
 
 // ---- v1.282.0 홈 화면 레이아웃 커스텀(순수 함수) ------------------------------------------------
 export const HOME_LAYOUT_ZONES = ['top', 'left', 'right', 'bottom'];
-export const HOME_LAYOUT_RATIOS = [['wide-left', '좌 넓게'], ['equal', '반반'], ['wide-right', '우 넓게'], ['single', '1단 집중']];
+export const HOME_LAYOUT_RATIOS = [['wide-left', '왼쪽 넓게'], ['equal', '같게'], ['wide-right', '오른쪽 넓게'], ['single', '한 열']];
 /** [id, 표시 이름, 필수 여부(true면 숨김 불가, 이동은 가능)] */
 export const HOME_LAYOUT_WIDGETS = [
-  ['live', '업무 현황', false],
+  ['live', '예정 일정 · 내 결재', false],
   ['first', '우선 처리 업무', true],
   ['core', '오늘 현황', true],
-  ['signals', '유의 사항', false],
-  ['budget', '사업별 예산 집행률', false],
+  ['signals', '메일 · 유의 사항', false],
+  ['budget', '예산 집행률', false],
   ['today', '근태 · 자원 일정', false],
-  ['leave', '잔여 연차 현황', false],
+  ['leave', '잔여 연차', false],
   ['weather', '날씨', false],
   ['news', '관련 뉴스', false],
   ['policy', '정책 동향', false],
@@ -462,14 +462,14 @@ export const HOME_LAYOUT_WIDGETS = [
 export const HOME_LAYOUT_DEFAULT = Object.freeze({
   ratio: 'wide-left',
   top: Object.freeze(['live']),
-  left: Object.freeze(['first', 'core', 'signals', 'budget', 'chat']),
+  left: Object.freeze(['first', 'core', 'signals', 'budget', 'chat', 'policy']),
   right: Object.freeze(['today', 'leave', 'weather', 'news']),
-  bottom: Object.freeze(['policy']),
+  bottom: Object.freeze([]),
 });
 export const HOME_LAYOUT_PRESETS = Object.freeze({
   default: {label: '기본', layout: HOME_LAYOUT_DEFAULT},
   schedule: {label: '일정 중심', layout: {ratio: 'equal', top: ['today', 'live'], left: ['first', 'core', 'signals', 'chat'], right: ['leave', 'budget', 'weather', 'news'], bottom: ['policy']}},
-  focus: {label: '1단 집중', layout: {ratio: 'single', top: ['first', 'core', 'today', 'live', 'signals', 'budget', 'leave', 'weather', 'news', 'policy', 'chat'], left: [], right: [], bottom: []}},
+  focus: {label: '한 열', layout: {ratio: 'single', top: ['first', 'core', 'today', 'live', 'signals', 'budget', 'leave', 'weather', 'news', 'policy', 'chat'], left: [], right: [], bottom: []}},
 });
 const hmoWidgetSet = new Set(HOME_LAYOUT_WIDGETS.map(w => w[0]));
 const hmoRatioSet = new Set(HOME_LAYOUT_RATIOS.map(r => r[0]));
@@ -525,6 +525,16 @@ export function homeLayoutStep(raw, id, dir = 1) {
     return cur;
   }
   return cur;
+}
+/** 화면에 보이는 카드 기준으로 위(-1)·아래(+1) 한 칸. 구역 끝이면 이웃 구역(위→왼쪽→오른쪽→아래)으로 넘어간다. */
+export function homeLayoutNudge(raw, id, dir, hidden = []) {
+  const cur = homeLayoutClean(raw), d = dir < 0 ? -1 : 1, off = new Set(hidden);
+  const zi = HOME_LAYOUT_ZONES.findIndex(z => cur[z].includes(id));
+  if (zi < 0) return cur;
+  const zone = HOME_LAYOUT_ZONES[zi], seen = cur[zone].filter(x => x === id || !off.has(x)), other = seen[seen.indexOf(id) + d];
+  if (other) return homeLayoutMove(cur, id, zone, cur[zone].indexOf(other) + (d > 0 ? 1 : 0));
+  const next = HOME_LAYOUT_ZONES[zi + d];
+  return next ? homeLayoutMove(cur, id, next, d > 0 ? 0 : null) : cur;
 }
 export function homeLayoutPreset(name) {
   const p = HOME_LAYOUT_PRESETS[name];

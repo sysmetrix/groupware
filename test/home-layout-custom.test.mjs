@@ -95,21 +95,22 @@ test('홈 화면 배치 편집: 기본 배치는 기존 구조 유지, 편집 �
   ctx.api.HOME_ACTS.homeEditToggle();
   assert.equal(rerendered, 1);
   const editHtml = ctx.api.vHome();
-  assert.match(editHtml, /class="hm-edit-bar"/);
+  assert.match(editHtml, /class="hm-board"/);
+  assert.doesNotMatch(editHtml, /hm3-grid|편집 완료/); // 실제 카드 대신 이름만 놓인 배치판, [완료]는 하나
   assert.match(editHtml, /data-act="homePreset" data-v="schedule"/);
   assert.match(editHtml, /data-act="homeRatio" data-v="equal"/);
-  assert.match(editHtml, /data-act="homeWidgetShow" data-v="chat">\+ 비서에게 묻기</);
+  assert.match(editHtml, /data-act="homeWidgetShow" data-v="chat" aria-label="비서에게 묻기 보이기"/);
   assert.match(editHtml, /draggable="true"/);
 
   // 3) 위젯 영역 이동(weather → top) 및 열 비율 변경(equal) + 되돌리기
-  ctx.api.HOME_ACTS.homeWidgetZone(null, 'weather:top');
-  assert.ok(mem.get('homeLayout').top.includes('weather'));
-  ctx.api.HOME_ACTS.homeRatio(null, 'equal');
-  assert.equal(mem.get('homeLayout').ratio, 'equal');
-  assert.match(ctx.api.vHome(), /hm-ratio-equal/);
+  ctx.api.HOME_ACTS.homePreset(null, 'schedule');
+  assert.ok(mem.get('homeLayout').top.includes('today'));
+  ctx.api.HOME_ACTS.homeRatio(null, 'wide-right');
+  assert.equal(mem.get('homeLayout').ratio, 'wide-right');
+  assert.match(ctx.api.vHome(), /hm-board-wide-right/);
 
   ctx.api.HOME_ACTS.homeLayoutUndo();
-  assert.equal(mem.get('homeLayout').ratio, 'wide-left');
+  assert.equal(mem.get('homeLayout').ratio, 'equal');
 
   // 4) 위젯 숨기기 / 복원 (필수 위젯 first는 숨길 수 없음)
   ctx.api.HOME_ACTS.homeWidgetHide(null, 'first');
@@ -123,7 +124,7 @@ test('홈 화면 배치 편집: 기본 배치는 기존 구조 유지, 편집 �
   // 5) 프리셋 적용 후 기본으로 복원
   ctx.api.HOME_ACTS.homePreset(null, 'focus');
   assert.equal(mem.get('homeLayout').ratio, 'single');
-  ctx.api.HOME_ACTS.homeLayoutReset();
+  ctx.api.HOME_ACTS.homePreset(null, 'default');
   assert.equal(hm.homeLayoutIsDefault(mem.get('homeLayout')), true);
 });
 
@@ -142,10 +143,19 @@ test('홈 화면 배치 편집: 배치가 달라지면 부분 갱신을 거절�
     homeData = () => ({}); homeHeadHtml = () => ''; homeReplaceHtml = () => {}; homeInfoKick = () => {};
     this.api = {HOME_ACTS, homePartialRefresh, draw: () => { homeDrawn = homeLayoutSig(); }};`, ctx);
   const {api} = ctx;
-  for (const [name, arg] of [['homeEditToggle'], ['homePreset', 'schedule'], ['homeRatio', 'wide-right'], ['homeWidgetZone', 'weather:top'], ['homeWidgetHide', 'news'], ['homeWidgetShow', 'news'], ['homeLayoutUndo'], ['homeLayoutReset'], ['homeEditToggle']]) {
+  for (const [name, arg] of [['homeEditToggle'], ['homePreset', 'schedule'], ['homeRatio', 'wide-right'], ['homeWidgetHide', 'news'], ['homeWidgetShow', 'news'], ['homeLayoutUndo'], ['homePreset', 'default'], ['homeEditToggle']]) {
     api.draw();
     assert.equal(api.homePartialRefresh(), true, `${name} 전: 같은 배치는 부분 갱신`);
     api.HOME_ACTS[name](null, arg);
     assert.equal(api.homePartialRefresh(), false, `${name} 뒤: 다시 그려야 함`);
   }
+});
+
+test('방향키 한 칸(homeLayoutNudge): 숨긴 카드는 건너뛰고, 구역 끝에서는 이웃 구역으로 넘어간다', () => {
+  const base = hm.homeLayoutClean(null);
+  assert.deepEqual(hm.homeLayoutNudge(base, 'core', -1).left.slice(0, 2), ['core', 'first']);
+  assert.deepEqual(hm.homeLayoutNudge(base, 'first', 1, ['core']).left.slice(0, 3), ['core', 'signals', 'first']);
+  assert.ok(hm.homeLayoutNudge(base, 'first', -1).top.includes('first'));
+  assert.equal(hm.homeLayoutNudge(base, 'today', -1).left.at(-1), 'today');
+  assert.deepEqual(hm.homeLayoutNudge(base, 'live', -1), base);
 });
