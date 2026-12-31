@@ -294,9 +294,11 @@
   }
 
   // ---- v1.282.0 홈 화면 레이아웃 커스텀(드래그·프리셋·열 비율·숨김 복원) ------------------------
-  let homeEditMode = false, homeLayoutUndo = [], homeDndBound = false, homeDragId = '';
+  let homeEditMode = false, homeLayoutUndo = [], homeDndBound = false, homeDragId = '', homeDrawn = '';
   const homeLayoutNow = () => (typeof R.homeLayoutClean === 'function' ? R.homeLayoutClean(typeof store === 'object' && store ? store.get('homeLayout', null) : null) : null);
   const homeLayoutCustom = lay => !!(lay && typeof R.homeLayoutIsDefault === 'function' && !R.homeLayoutIsDefault(lay));
+  // 구역 배치를 정하는 값. 마지막으로 통째로 그린 때와 다르면 부분 갱신으로는 반영할 수 없다. v1.286.1
+  const homeLayoutSig = () => JSON.stringify([homeEditMode, homeLayoutNow(), (S.settings && S.settings.homeHide) || []]);
   function homeLayoutSave(next, pushUndo = true) {
     if (typeof store !== 'object' || !store || typeof R.homeLayoutClean !== 'function') return;
     if (pushUndo) { homeLayoutUndo.push(homeLayoutNow()); if (homeLayoutUndo.length > 20) homeLayoutUndo.shift(); }
@@ -418,6 +420,7 @@
     homeInfoKick();
     homeLayoutBindDnd();
     const lay = homeLayoutNow();
+    homeDrawn = homeLayoutSig();
     if (!homeEditMode && !homeLayoutCustom(lay)) {
       const railOffAll = ['today', 'resources', 'leave', 'weather', 'news'].every(x => hmOff(x));
       const chatOff = typeof chatOnHome === 'function' ? !chatOnHome() : hmOff('chat');
@@ -486,6 +489,7 @@
     if (S.view === 'home' && typeof nameBlindKick === 'function') nameBlindKick();
     const head = $('#hmHead'), hm = $('#hm');
     if (S.view !== 'home' || !head || !hm) return false;
+    if (homeDrawn && homeDrawn !== homeLayoutSig()) return false; // 편집 켬·끔, 위젯 이동·숨김은 홈을 통째로 다시 그린다
     if (typeof chatOnHome === 'function' && !!$('.hm3-chat') !== chatOnHome()) return false; // 대화창이 새로 보이거나 닫힐 때는 자리부터 다시 만들어야 하므로 홈을 통째로 그린다
     const d = homeData();
     if (!hm.classList.contains('hmx-still')) hm.classList.add('hmx-still');

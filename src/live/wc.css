@@ -4443,6 +4443,8 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 .wc .hm-custom-grid.hm-ratio-wide-right{grid-template-columns:minmax(280px,1fr) minmax(0,1.4fr)}
 .wc .hm-custom-grid.hm-ratio-single,.wc .hm-custom-grid.solo{grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "rail"}
 @container (max-width:900px){.wc .hm-custom-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"main" "rail"}}
+/* 상단·하단 구역으로 옮긴 근태·자원 일정은 한 열로 폭을 다 쓴다(기본 자리 밖에서는 2열 격자가 걸려 절반만 찼다). v1.286.1 */
+.wc #hm.hm-custom #hmDash{display:flex;flex-direction:column;align-items:stretch}
 .wc .hm-zone-top{margin-bottom:14px}
 .wc .hm-zone-bottom{margin-top:18px}
 .wc .hm-edit .hm-zone{padding:10px;border:1px dashed var(--line2);border-radius:12px;background:var(--bg);min-height:76px;transition:border-color var(--t1),background var(--t1)}

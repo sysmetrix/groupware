@@ -126,3 +126,26 @@ test('홈 화면 배치 편집: 기본 배치는 기존 구조 유지, 편집 �
   ctx.api.HOME_ACTS.homeLayoutReset();
   assert.equal(hm.homeLayoutIsDefault(mem.get('homeLayout')), true);
 });
+
+// renderMain 은 홈이 이미 있으면 homePartialRefresh 만 부른다. 배치를 바꾼 뒤에는 false 를 돌려 통째로 다시 그려야 한다(v1.282~v1.286 에서 편집 화면이 안 열리던 회귀).
+test('홈 화면 배치 편집: 배치가 달라지면 부분 갱신을 거절해 통째로 다시 그린다', () => {
+  const src = fs.readFileSync(new URL('../src/live/wc/home/home-view.js', import.meta.url), 'utf8');
+  const mem = new Map(), S = {view: 'home', settings: {}};
+  const el = {classList: {contains: () => true, add() {}}};
+  const ctx = {
+    S, R: {...hm}, store: {get: (k, d) => (mem.has(k) ? mem.get(k) : d), set: (k, v) => mem.set(k, v)},
+    $: sel => (sel === '#hm' || sel === '#hmHead' ? el : null), root: {addEventListener() {}},
+    renderMain() {}, saveLocal() {}, toast() {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(src + `
+    homeData = () => ({}); homeHeadHtml = () => ''; homeReplaceHtml = () => {}; homeInfoKick = () => {};
+    this.api = {HOME_ACTS, homePartialRefresh, draw: () => { homeDrawn = homeLayoutSig(); }};`, ctx);
+  const {api} = ctx;
+  for (const [name, arg] of [['homeEditToggle'], ['homePreset', 'schedule'], ['homeRatio', 'wide-right'], ['homeWidgetZone', 'weather:top'], ['homeWidgetHide', 'news'], ['homeWidgetShow', 'news'], ['homeLayoutUndo'], ['homeLayoutReset'], ['homeEditToggle']]) {
+    api.draw();
+    assert.equal(api.homePartialRefresh(), true, `${name} 전: 같은 배치는 부분 갱신`);
+    api.HOME_ACTS[name](null, arg);
+    assert.equal(api.homePartialRefresh(), false, `${name} 뒤: 다시 그려야 함`);
+  }
+});
