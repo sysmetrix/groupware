@@ -58,7 +58,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
 
 ${typeof natLine === 'function' ? natLine('mytodo') : ''}
 <div id="batch">${batchBar()}</div>
-<div id="qlist">${queueRows()}</div>`;
+<div id="qlist">${queueRows()}</div>${S.settings.singleKeyShortcuts !== false && src !== 'mine' && mine.length ? '<p class="keyline muted" aria-label="할 일 단축키">그룹웨어 업무 줄에서 <kbd>J</kbd><kbd>K</kbd> 이동 · <kbd>Enter</kbd> 열기 · <kbd>E</kbd> 완료 · <kbd>S</kbd> 익일 재표시 · <kbd>X</kbd> 숨기기 · <kbd>T</kbd> 내 할 일 추가</p>' : ''}`;
   }
 
   // 렌더링과 방향키·범위 선택이 같은 순서와 조건을 사용한다.
@@ -178,7 +178,9 @@ ${typeof natLine === 'function' ? natLine('mytodo') : ''}
     const count = $('#todayPersonalCount'); if (count) count.textContent = todayPersonalLabel(todayPersonal());
     const l = $('#qlist'), active = root.activeElement, id = active?.dataset.id, act = active?.dataset.act;
     const restore = l?.contains(active) && id && ['tdSel', 'tdToggle', 'tdLater'].includes(act);
+    const rowK = l?.contains(active) ? active.closest?.('.row[data-k]')?.dataset.k : '';
     if (l) l.innerHTML = queueRows();
+    if (rowK && !restore) [...l.querySelectorAll('.row[data-k]')].find(r => r.dataset.k === rowK)?.focus({preventScroll: true});
     { const fs = $('#focusSlot'); if (fs) htmlSet(fs, focusBtnHtml()); }
     const b = $('#batch'); if (b) b.innerHTML = batchBar();
     if (restore) {

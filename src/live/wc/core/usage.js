@@ -174,6 +174,8 @@
       <h3 class="u-m-14px-0-4px u-fs-14px">시작 시간</h3>
       <div class="u-overflow-auto"><table class="u-w-100p u-border-collapse-collapse u-fs-13px"><thead><tr>${R.USAGE_START_HEAD.map((h, i) => `<th scope="col" class="u-ws-nowrap${i ? ' u-ta-right' : ''}" style="padding:5px 4px${i ? '' : ';text-align:left'}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.starts.map(r => `<tr class="u-border-top-1px-solid-var-line">${R.usageStartCells(r).map((c, i) => `<td class="u-ws-nowrap${i ? ' u-ta-right' : ''}" style="padding:5px 4px">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <div class="muted u-mt-6px">${esc(R.USAGE_START_NOTE)}</div>
+      <h3 class="u-m-14px-0-4px u-fs-14px">단축키 사용</h3>
+      <div class="muted">${esc(s.keys)}</div>
       <h3 class="u-m-14px-0-4px u-fs-14px">많이 연 화면</h3>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>${list(s.views, viewLabel)}</tbody></table>
       ${s.unusedViews.length ? `<div class="muted u-mt-6px">한 번도 열지 않은 화면: ${esc(s.unusedViews.map(viewLabel).join(', '))}</div>` : ''}

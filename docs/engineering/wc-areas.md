@@ -26,11 +26,11 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1183: 다른 영역 617, 같은 영역 다른 파일 452, 같은 파일 69, 조각 밖 45.
+전체 1187: 다른 영역 617, 같은 영역 다른 파일 456, 같은 파일 69, 조각 밖 45.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 208 | 123 | 71 | 2 | 12 |
+| core | 212 | 123 | 75 | 2 | 12 |
 | home | 78 | 61 | 13 | 1 | 3 |
 | todo | 149 | 50 | 85 | 11 | 3 |
 | schedule | 34 | 31 | 2 | 1 | 0 |
@@ -257,7 +257,7 @@
 | `runSearch` | work/search-board.js | core/overlays.js, core/views.js |
 | `searchFromInputs` | work/search-board.js | core/timers-keys.js |
 | `searchSetKeyword` | work/search-board.js | core/views.js |
-| `selectAction` | work/detail-pane.js | core/overlays.js, core/views.js |
+| `selectAction` | work/detail-pane.js | core/overlays.js |
 | `vApproval` | work/approval-mail.js | core/views.js |
 | `vBbs` | work/boards.js | core/views.js |
 | `vDocs` | work/docs.js | core/views.js |
@@ -815,7 +815,7 @@
 | `S.notLoadedTries` | core |  |  | 1 |
 | `S.open` | core |  |  | 10 |
 | `S.outlook` | outlook |  |  | 1 |
-| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, report, safety, schedule, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 10 |
+| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, report, safety, schedule, todo, work | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 11 |
 | `S.pane` | core | attendance, budget, chat, drafting, todo, work | 오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다 | 9 |
 | `S.pay` | drafting |  |  | 1 |
 | `S.pendingReanalyze` | core |  |  | 1 |

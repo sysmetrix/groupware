@@ -9,7 +9,7 @@
   // 메뉴 맨 아래(설정 밑)에 단추 하나만 둔다(2026-12-29 사용자 결정: 링크를 늘어놓지 않는다). 목록은 누르면 옆에 뜬다.
   function favNavHtml() {
     const n = favList().length;
-    return `<a role="button" tabindex="0" class="fav-star${typeof favBoxOn === 'function' && favBoxOn() ? ' on' : ''}" data-act="${n ? 'favMenu' : 'favManage'}" data-v="fav" data-name="즐겨찾기" data-key="0" aria-keyshortcuts="Alt+0" data-note="${n ? `${n}개` : '자주 쓰는 웹서비스를 추가합니다'}" aria-haspopup="${n ? 'menu' : 'dialog'}" aria-label="${n ? `즐겨찾기 ${n}개` : '즐겨찾기 추가'}">${ic('star')}<span class="lb">즐겨찾기</span><span class="hk" aria-hidden="true">0</span></a>`;
+    return `<a role="button" tabindex="0" class="fav-star${typeof favBoxOn === 'function' && favBoxOn() ? ' on' : ''}" data-act="${n ? 'favMenu' : 'favManage'}" data-v="fav" data-name="즐겨찾기" data-key="0" aria-keyshortcuts="Alt+0" data-note="${n ? `${n}개` : '자주 쓰는 웹서비스를 추가합니다'}" aria-haspopup="${n ? 'menu' : 'dialog'}" aria-label="${n ? `즐겨찾기 ${n}개` : '즐겨찾기 추가'}">${ic('star')}<span class="lb">즐겨찾기</span>${S.settings.singleKeyShortcuts !== false ? '<span class="hk" aria-hidden="true">0</span>' : ''}</a>`;
   }
   // 단추 한 칸도 들어가지 않는 낮은 화면과 휴대폰에서는 머리줄의 별로 옮긴다(fav-head). 메뉴에 스크롤을 만들지 않는다.
   function favFit() {
@@ -45,7 +45,7 @@
   }
   const FAV_HOW_IC = {tab: 'ext', win: 'expand', in: 'side'}, favHowName = how => R.FAV_HOWS.find(x => x[0] === how)[1];
   function favMenuHtml() {
-    return `<div class="menu fav-menu" role="menu" data-stop="1" aria-label="즐겨찾기"><div class="mh">즐겨찾기</div>${favList().map((f, i) => favLink(f, 'mi', (i < 9 ? `<kbd class="fav-k" aria-hidden="true">${i + 1}</kbd>` : '') + ic(FAV_HOW_IC[R.favOpenAs(f)]), `role="menuitem" ${i < 9 ? `aria-keyshortcuts="${i + 1}"` : ''} title="${esc(`${R.favHost(f.url)} · ${favHowName(R.favOpenAs(f))}에서 열기`)}"`)).join('')}<div class="mi" role="menuitem" data-act="favManage">${ic('gear')}추가·관리</div></div>`;
+    return `<div class="menu fav-menu" role="menu" data-stop="1" aria-label="즐겨찾기"><div class="mh">즐겨찾기</div>${favList().map((f, i) => favLink(f, 'mi', (i < 9 && S.settings.singleKeyShortcuts !== false ? `<kbd class="fav-k" aria-hidden="true">${i + 1}</kbd>` : '') + ic(FAV_HOW_IC[R.favOpenAs(f)]), `role="menuitem" ${i < 9 && S.settings.singleKeyShortcuts !== false ? `aria-keyshortcuts="${i + 1}"` : ''} title="${esc(`${R.favHost(f.url)} · ${favHowName(R.favOpenAs(f))}에서 열기`)}"`)).join('')}<div class="mi" role="menuitem" data-act="favManage">${ic('gear')}추가·관리</div></div>`;
   }
   // ---- 관리 창 ----
   const favField = (id, label, value, holder, max) => `<label class="fav-f">${esc(label)}<input class="inp" id="${esc(id)}" value="${esc(value)}" placeholder="${esc(holder)}" ${max ? `maxlength="${Number(max)}"` : 'inputmode="url"'} autocomplete="off" spellcheck="false"></label>`;
@@ -162,3 +162,49 @@
     favPaint(`기본 즐겨찾기 ${n}개를 넣었습니다.${n < add.length ? ` ${R.FAV_MAX}개까지만 담을 수 있습니다.` : ''}${bad}`, {err: !!bad, focus: '[data-act="favEdit"]'});
   };
   HOME_ACTS.favUndo = () => { undo(); $('#favUrl')?.focus(); };
+  // ---------- 왼쪽 메뉴 순서·숨기기 ----------
+  function navEditRows() {
+    const nm = R.navMenuModel(S.settings), label = id => (VIEWS.find(v => v.id === id) || {label: id}).label;
+    const no = id => { const i = nm.ids.indexOf(id); return i >= 0 && i < 9 ? `<kbd class="fav-k">${i + 1}</kbd>` : '<kbd class="fav-k off">–</kbd>'; };
+    const fixed = id => `<li class="nve-fix">${no(id)}<b>${esc(label(id))}</b><small class="muted">고정</small></li>`;
+    const row = (id, i) => {
+      const off = nm.hidden.includes(id), b = (d, text, name, stop) => `<button type="button" class="btn sm ghost" data-act="navMove" data-v="${esc(id)}" data-d="${d}" ${stop ? 'aria-disabled="true"' : ''} aria-label="${esc(label(id) + ' ' + name)}">${text}</button>`;
+      return `<li class="${off ? 'off' : ''}">${no(id)}<b>${esc(label(id))}</b><span class="nve-b">${b(-1, '↑', '위로', !i)}${b(1, '↓', '아래로', i === nm.order.length - 1)}<button type="button" class="btn sm${off ? '' : ' on'}" data-act="navShow" data-v="${esc(id)}" aria-pressed="${!off}" aria-label="${esc(label(id) + ' 메뉴에 보이기')}">${off ? '숨김' : '보임'}</button></span></li>`;
+    };
+    return fixed('home') + nm.order.map(row).join('') + fixed('settings');
+  }
+  function navEditOpen() {
+    closeOverlay();
+    // 검색·명령에서 연 경우 닫은 뒤 초점이 검색칸으로 돌아가면 숫자 키가 글자로 들어간다. 그때는 돌려보내지 않는다.
+    if (root.activeElement?.id === 'gsearch') root.activeElement.blur();
+    lastOverlayFocus = root.activeElement;
+    S.paletteOpen = true; S.menuOpen = ''; S.helpOpen = false;
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg nve-dlg" data-stop="1" role="dialog" aria-label="왼쪽 메뉴 순서·숨기기"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2>왼쪽 메뉴 순서·숨기기</h2>
+<p class="muted">숫자 단축키는 여기 순서를 따라갑니다. 숨긴 화면은 검색·명령(Ctrl+K)으로 열 수 있습니다.</p>
+<ul id="navRows" class="nve-rows">${navEditRows()}</ul>
+<div class="acts"><button type="button" class="btn sm ghost" data-act="navDefault">처음 순서로</button><button type="button" class="btn sm primary" data-act="closeHelp">닫기</button></div></div></div>`;
+    setTimeout(() => $('#navRows button:not([aria-disabled="true"])')?.focus(), 30);
+  }
+  function navEditSave(order, hidden, focus) {
+    // 처음 순서와 같으면 저장하지 않는다(설정의 '변경됨' 표시가 남지 않게).
+    if (order.join() === R.NAV_MOVABLE.join()) delete S.settings.navOrder; else S.settings.navOrder = order;
+    if (hidden.length) S.settings.navHidden = hidden; else delete S.settings.navHidden;
+    if (!saveLocal()) toast('이 브라우저에 저장하지 못했습니다. 저장 공간을 확인하세요.');
+    renderNav();
+    const rows = $('#navRows');
+    if (rows) { rows.innerHTML = navEditRows(); (rows.querySelector(focus) || rows.querySelector('button'))?.focus({preventScroll: true}); }
+    if (S.view === 'settings') renderMain(); // 설정의 '바꾼 설정' 표시를 맞춘다
+  }
+  HOME_ACTS.navEdit = () => navEditOpen();
+  HOME_ACTS.navMove = (el, v) => {
+    if (el.getAttribute('aria-disabled') === 'true') return;
+    const nm = R.navMenuModel(S.settings), d = Number(el.dataset.d), at = nm.order.indexOf(v), to = at + d;
+    if (at < 0 || to < 0 || to >= nm.order.length) return;
+    const order = [...nm.order]; [order[at], order[to]] = [order[to], order[at]];
+    navEditSave(order, nm.hidden, `[data-act="navMove"][data-v="${v}"][data-d="${d}"]`);
+  };
+  HOME_ACTS.navShow = (el, v) => {
+    const nm = R.navMenuModel(S.settings); if (!R.NAV_MOVABLE.includes(v)) return;
+    navEditSave(nm.order, nm.hidden.includes(v) ? nm.hidden.filter(x => x !== v) : [...nm.hidden, v], `[data-act="navShow"][data-v="${v}"]`);
+  };
+  HOME_ACTS.navDefault = () => navEditSave([...R.NAV_MOVABLE], [], '[data-act="navShow"]');

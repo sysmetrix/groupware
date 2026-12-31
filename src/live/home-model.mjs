@@ -419,6 +419,20 @@ export function homeLeaveGap(lv, year = '') {
   return {gap, undated, other: Math.abs(other) < 0.001 ? 0 : other, partial: Number.isFinite(Number(lv.usedCount)) && Number(lv.usedCount) > lv.history.length};
 }
 
+// ---- 왼쪽 메뉴 순서·숨기기와 숫자·G 단축키 ----
+/** 기본 순서(VIEWS 앞 9개와 같다). 홈은 맨 위, 설정은 맨 아래에 고정이고 나머지는 옮기거나 숨길 수 있다. */
+export const NAV_MENU = ['home', 'monitor', 'today', 'calendar', 'attendance', 'budget', 'approval', 'policy', 'settings'];
+export const NAV_MOVABLE = NAV_MENU.slice(1, -1);
+/** 저장한 순서·숨김을 적용한다. ids 는 화면에 보이는 순서이며 숫자 단축키가 이 순서를 따른다. 모르는 id 는 버리고 새로 생긴 메뉴는 뒤에 붙는다. */
+export function navMenuModel(st = {}) {
+  const saved = Array.isArray(st.navOrder) ? st.navOrder.filter((v, i, a) => NAV_MOVABLE.includes(v) && a.indexOf(v) === i) : [];
+  const order = [...saved, ...NAV_MOVABLE.filter(v => !saved.includes(v))];
+  const hidden = NAV_MOVABLE.filter(v => Array.isArray(st.navHidden) && st.navHidden.includes(v));
+  return {order, hidden, ids: ['home', ...order.filter(v => !hidden.includes(v)), 'settings'], custom: hidden.length > 0 || order.join() !== NAV_MOVABLE.join()};
+}
+/** G 를 누른 다음 글자(e.code)로 여는 번호 없는 화면. */
+export const NAV_GO = {KeyM: 'mail', KeyN: 'notifications', KeyB: 'bbs', KeyD: 'docs', KeyP: 'people', KeyS: 'search', KeyT: 'mytodo', KeyL: 'board', KeyR: 'resource', KeyC: 'gcal', KeyY: 'gsync', KeyO: 'overview', KeyW: 'report', KeyV: 'briefing', KeyK: 'kpi'};
+
 // ---- v1.53.0 개인화: 시작 화면·홈 구성·근무시간 -------------------------------------------------
 export const HOME_START_VIEWS = ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'last'];
 /** 홈에서 끌 수 있는 구역. 먼저 할 일과 오늘 현황은 홈의 뼈대라 끌 수 없다. */

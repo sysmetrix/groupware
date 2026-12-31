@@ -188,6 +188,10 @@ export const USAGE_JOURNEYS = [
 ];
 
 /** 기간 요약: 날짜 범위, 쓴 날 수, 종류별 합계(많은 순), 자주 하는 일별 횟수, 한 번도 안 쓴 화면. */
+/** 단축키를 실제로 쓰는지 보는 횟수(wc/core/timers-keys.js 가 센다). */
+export const USAGE_KEY_ACTS = [['keyNum', '메뉴 번호'], ['keyGo', 'G 이동'], ['keyPal', 'Ctrl+K'], ['keyTodo', '할 일 처리 키']];
+export const usageKeyLine = act => USAGE_KEY_ACTS.map(([k, label]) => `${label} ${(act && act[k]) || 0}회`).join(' · ');
+
 export function usageSummary(log, {now = Date.now(), days = 28, views = []} = {}) {
   const cur = usageNormalize(log);
   const to = usageDay(now), from = usageDay(Number(now) - (Math.max(1, days) - 1) * 86400000);
@@ -210,7 +214,7 @@ export function usageSummary(log, {now = Date.now(), days = 28, views = []} = {}
   const toolErrTotal = Object.entries(tools).filter(([k]) => k.endsWith(':err')).reduce((a, [, v]) => a + v, 0);
   return {
     from, to, days, activeDays,
-    views: rank(sum.view), acts: rank(sum.act), tools: rank(tools),
+    views: rank(sum.view), acts: rank(sum.act), keys: usageKeyLine(sum.act), tools: rank(tools),
     toolErrors: rank(Object.fromEntries(Object.entries(tools).filter(([k]) => k.endsWith(':err')))),
     chat: {local: total(sum.tool), ai: total(sum.toolAi)},
     roi: {confirmOk, confirmCancel, confirmRate: confirmTotal ? Math.round((confirmOk / confirmTotal) * 100) : null, toolErrTotal},
@@ -256,6 +260,9 @@ export function usageReport(log, {now = Date.now(), days = 28, views = [], versi
     ...s.starts.map(r => `| ${usageStartCells(r).join(' | ')} |`),
     '',
     USAGE_START_NOTE,
+    '',
+    '## 단축키 사용',
+    s.keys,
     '',
     '## 화면',
     table(s.views),
