@@ -35,3 +35,14 @@ test('화면은 계정 전환이나 신규 검색 뒤 늦게 오는 결과를 �
  vm.createContext(ctx);vm.runInContext(text+'\nthis.api={dfState,dfResources,dfResourcesRun};',ctx);
  const rs=ctx.api.dfResources();rs.selected=['indexDoc'];rs.kw='운영';const run=ctx.api.dfResourcesRun();user='B';ctx.S.docs=null;resolve({groups:{doc:{items:[{type:'doc',docId:'1',title:'운영'}],total:1}}});await run;assert.equal(ctx.S.docs,null);
 });
+
+test('전체 건수가 없는 빈 응답은 전체 확인으로 표시하지 않는다',async()=>{
+ const g=await R.dfFetchSource({binderDocs:async()=>({total:null,docs:[]})},{id:'binder',key:'abc'},q);
+ assert.equal(g.partial,true);assert.equal(g.more,false);assert.equal(g.total,null);
+});
+test('출처 조회가 나중에 실패하면 이전 목록을 비우고 재검색해야 한다',async()=>{
+ const text=readFileSync(new URL('../src/live/wc/work/docs.js',import.meta.url),'utf8');let calls=0;
+ const GW={search:async()=>{calls++;if(calls>1)throw new Error('권한 확인 실패');return {groups:{doc:{items:[{type:'doc',docId:'1',title:'운영'}],total:2}}}}};
+ const ctx={R,console,Date,Math,Set,Map,JSON,S:{view:'docs',raw:{principal:{deptName:'시험'}},userKey:'A'},GW,currentKey:'A',getUserKey:()=> 'A',periodFrom:()=>'',store:{get:(_k,d)=>d,set:()=>{}},$:()=>null,renderMain:()=>{},toast:()=>{},go:()=>{},esc:s=>String(s),hl:s=>String(s),ic:()=>'',segBar:()=>'',pgh:()=>''};
+ vm.createContext(ctx);vm.runInContext(text+'\nthis.api={dfResources,dfResourcesRun};',ctx);const rs=ctx.api.dfResources();rs.selected=['indexDoc'];rs.kw='운영';await ctx.api.dfResourcesRun();assert.equal(rs.groups[0].items.length,1);await ctx.api.dfResourcesRun('indexDoc');assert.equal(rs.groups[0].items.length,0);assert.match(rs.groups[0].error,/권한/);
+});
