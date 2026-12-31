@@ -286,7 +286,8 @@ test('v1.108 업무 종류: 낱말로 종류를 짐작하고 이미 쓰는 사�
   const c = T.tdTitleFix('보고서(가나다) 초안', biz); assert.equal(c.same, true);
 });
 test('v1.108 업무 종류: 사업별 개수·진행 단계·빠진 단계', () => {
-  const L = [{biz: '2026년 소셜리빙랩', kind: '계획서', done: true}, {biz: '소셜리빙랩', kind: '구매', done: false}, {biz: '2026 소셜리빙랩', kind: '보고서', done: false}, {biz: '진로교실', kind: '보고서', done: false}, {biz: '', kind: '', done: false}];
+  const y = new Date(Date.now() + 9 * 36e5).getUTCFullYear(); // 올해를 붙인 사업만 연도 없는 사업과 하나다(해가 바뀌어도 통과)
+  const L = [{biz: `${y}년 소셜리빙랩`, kind: '계획서', done: true}, {biz: '소셜리빙랩', kind: '구매', done: false}, {biz: `${y} 소셜리빙랩`, kind: '보고서', done: false}, {biz: '진로교실', kind: '보고서', done: false}, {biz: '', kind: '', done: false}];
   const list = T.tdBizList(L);
   assert.deepEqual(list.map(x => x.n), [3, 1], '연도·띄어쓰기만 다른 같은 사업은 하나로 센다');
   assert.deepEqual(T.tdKindCounts(L), {'': 1, 보고서: 2, 계획서: 1, 구매: 1, 지급: 0, 제작: 0, 요청: 0, 제출: 0, 회의: 0});
