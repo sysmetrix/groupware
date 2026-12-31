@@ -72,7 +72,9 @@
   function todoRoutePaint(map, view, sel = '') {
     if (!map || !view) return; map.trView = view; map.trSel = sel;
     if (!map.monOn) { map.monOn = true; if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (map.isConnected) todoRoutePaint(map, map.trView, map.trSel); }).observe(map); }
-    const svg = map.querySelector('svg'), w = svg.parentNode.clientWidth, {flows, pos, max, high, gap} = view, key = [w, high, sel, flows.map(f => f.docId + f.at + f.path.join()).join()].join('|'); if (!w || svg.monKey === key) return; svg.monKey = key;
+    const svg = map.querySelector('svg'), w = svg.parentNode.clientWidth, {pos, max, high, gap} = view, seen = new Set(),
+      // 결재 중은 한 건에 한 줄, 종결 문서는 같은 길을 한 줄로 합친다. 건수만큼 겹치면 진행 중인 결재선이 여러 개인 것처럼 보인다(v1.287).
+      flows = view.flows.filter(f => f.going || (!seen.has(f.path.join()) && seen.add(f.path.join()))), key = [w, high, sel, flows.map(f => f.docId + f.at + f.path.join()).join()].join('|'); if (!w || svg.monKey === key) return; svg.monKey = key;
     svg.setAttribute('width', w); svg.setAttribute('height', high); const n = flows.length, X = p => 60 + (w - 120) * pos[p].x / max, Y = (p, i) => high / 2 - 22 + pos[p].y * gap + (i - (n - 1) / 2) * Math.min(5, 44 / n), out = [];
     [...flows].reverse().forEach((f, r) => { const i = n - 1 - r, ids = [...f.path, 'end'], cut = f.going ? f.at : ids.length; for (let k = 1; k < ids.length; k++) { const a = X(ids[k - 1]), b = X(ids[k]), c = Y(ids[k - 1], i), e = Y(ids[k], i), d = `M${a} ${c}C${(a + b) / 2} ${c} ${(a + b) / 2} ${e} ${b} ${e}`, cls = !f.going ? 'was' : k < cut ? 'ok' : k === cut ? 'cur' : 'next', dim = todoRouteOn(f, sel) ? '' : ' dim'; out.push(`<path class="${cls}${dim}" d="${d}"/>`); if (cls === 'cur' && !dim) out.push(`<path class="lit${f.slow ? ' slow' : ''}" pathLength="1" style="--d:-${(i * 0.61 % 3).toFixed(2)}s" d="${d}"/>`); } });
     svg.innerHTML = out.join('');

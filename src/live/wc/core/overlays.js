@@ -231,7 +231,7 @@
 <p class="help-lead">필요한 일을 고르고, 자료를 확인한 뒤 처리하세요.</p>
 <p class="help-actions"><a class="btn primary" href="https://sysmetrix.github.io/groupware/guide.html" target="_blank" rel="noopener">화면으로 보는 안내서 열기</a><span class="muted">설치 · 첫 사용 · 업무별 따라 하기</span></p>
 <section class="help-section" aria-labelledby="help-start"><h3 id="help-start">빠르게 시작</h3><div class="help-cards">
-<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>숫자 1–9를 눌러 메뉴를 열거나 왼쪽에서 선택</p></div></div>
+<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>왼쪽 메뉴에 적힌 숫자를 누르거나 클릭</p></div></div>
 <div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창에 낱말이나 명령을 쓰고 ↑↓로 골라 Enter</p></div></div>
 <div class="help-card"><span class="help-num">3</span><div><b>원본 확인</b><p>문서·메일을 열고 그룹웨어 원문과 첨부 확인</p></div></div>
 <div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>보류·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
@@ -251,8 +251,9 @@
 <div class="help-key"><kbd>Shift</kbd><kbd>/</kbd><span>도움말 열기</span></div>
 <div class="help-key"><kbd>/</kbd><span>검색</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>K</kbd><span>명령 찾기</span></div>
 <div class="help-key"><kbd>Shift</kbd><kbd>D</kbd><span>화면 밝기 전환</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>Z</kbd><span>마지막 동작 되돌리기</span></div>
+<div class="help-key"><kbd>0</kbd><span>즐겨찾기(목록에서 1–9)</span></div>
 <div class="help-key"><kbd>Alt</kbd><kbd>&#96;</kbd><span>GW 비서 열기·닫기</span></div><div class="help-key"><kbd>N</kbd><span>홈의 이름 가리기·보이기</span></div>
-</div><p class="help-note">한글 입력 중에도 열기·닫기 단축키가 동작합니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다.</p></section>
+</div><p class="help-note">메뉴 번호: ${VIEWS.slice(0, 9).map((v, i) => `${i + 1} ${esc(v.label)}`).join(' · ')}. 입력칸 밖에서 누르며, 한 글자 단축키를 꺼 두면 Alt와 함께 누릅니다.</p><p class="help-note">한글 입력 중에도 열기·닫기 단축키가 동작합니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다.</p></section>
 <p class="help-actions"><button class="btn primary" data-act="closeHelp">닫기</button><span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
 
   }

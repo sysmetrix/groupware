@@ -9,7 +9,7 @@
   // 메뉴 맨 아래(설정 밑)에 단추 하나만 둔다(2026-12-29 사용자 결정: 링크를 늘어놓지 않는다). 목록은 누르면 옆에 뜬다.
   function favNavHtml() {
     const n = favList().length;
-    return `<a role="button" tabindex="0" class="fav-star${typeof favBoxOn === 'function' && favBoxOn() ? ' on' : ''}" data-act="${n ? 'favMenu' : 'favManage'}" data-v="fav" data-name="즐겨찾기" data-note="${n ? `${n}개` : '자주 쓰는 웹서비스를 추가합니다'}" aria-haspopup="${n ? 'menu' : 'dialog'}" aria-label="${n ? `즐겨찾기 ${n}개` : '즐겨찾기 추가'}">${ic('star')}<span class="lb">즐겨찾기</span></a>`;
+    return `<a role="button" tabindex="0" class="fav-star${typeof favBoxOn === 'function' && favBoxOn() ? ' on' : ''}" data-act="${n ? 'favMenu' : 'favManage'}" data-v="fav" data-name="즐겨찾기" data-key="0" aria-keyshortcuts="Alt+0" data-note="${n ? `${n}개` : '자주 쓰는 웹서비스를 추가합니다'}" aria-haspopup="${n ? 'menu' : 'dialog'}" aria-label="${n ? `즐겨찾기 ${n}개` : '즐겨찾기 추가'}">${ic('star')}<span class="lb">즐겨찾기</span><span class="hk" aria-hidden="true">0</span></a>`;
   }
   // 단추 한 칸도 들어가지 않는 낮은 화면과 휴대폰에서는 머리줄의 별로 옮긴다(fav-head). 메뉴에 스크롤을 만들지 않는다.
   function favFit() {
@@ -45,7 +45,7 @@
   }
   const FAV_HOW_IC = {tab: 'ext', win: 'expand', in: 'side'}, favHowName = how => R.FAV_HOWS.find(x => x[0] === how)[1];
   function favMenuHtml() {
-    return `<div class="menu fav-menu" role="menu" data-stop="1" aria-label="즐겨찾기"><div class="mh">즐겨찾기</div>${favList().map(f => favLink(f, 'mi', ic(FAV_HOW_IC[R.favOpenAs(f)]), `role="menuitem" title="${esc(`${R.favHost(f.url)} · ${favHowName(R.favOpenAs(f))}에서 열기`)}"`)).join('')}<div class="mi" role="menuitem" data-act="favManage">${ic('gear')}추가·관리</div></div>`;
+    return `<div class="menu fav-menu" role="menu" data-stop="1" aria-label="즐겨찾기"><div class="mh">즐겨찾기</div>${favList().map((f, i) => favLink(f, 'mi', (i < 9 ? `<kbd class="fav-k" aria-hidden="true">${i + 1}</kbd>` : '') + ic(FAV_HOW_IC[R.favOpenAs(f)]), `role="menuitem" ${i < 9 ? `aria-keyshortcuts="${i + 1}"` : ''} title="${esc(`${R.favHost(f.url)} · ${favHowName(R.favOpenAs(f))}에서 열기`)}"`)).join('')}<div class="mi" role="menuitem" data-act="favManage">${ic('gear')}추가·관리</div></div>`;
   }
   // ---- 관리 창 ----
   const favField = (id, label, value, holder, max) => `<label class="fav-f">${esc(label)}<input class="inp" id="${esc(id)}" value="${esc(value)}" placeholder="${esc(holder)}" ${max ? `maxlength="${Number(max)}"` : 'inputmode="url"'} autocomplete="off" spellcheck="false"></label>`;

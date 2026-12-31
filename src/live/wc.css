@@ -4259,7 +4259,7 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 .wc .mf-n.cur::before{background:var(--bg);border:2.5px solid var(--accent);width:13px;height:13px;left:0;margin-top:-6.5px;box-sizing:border-box}.wc .mf-n.next::before{background:var(--bg);border:1.5px solid var(--line2);box-sizing:border-box}.wc .mf-n.next span{color:var(--muted)}.wc .mf-w.next{background:none;border-top:2px dotted var(--line2);opacity:1;height:0}.wc span.mf-n{cursor:default}.wc .mf-n.cur span{font-weight:700;color:var(--fg)}
 .wc .mf-route .mf-now::before{display:none}.wc .mf-route .mf-now{padding-left:10px}.wc .mf-route .mf-c{padding-right:96px}.wc .mf-t small.muted{color:var(--muted)}.wc .mf-route .late .mf-now b{color:var(--fg)}.wc .mf-route .late .mf-now b:not(.vh)::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--hi)}
 .wc .mr-b{position:relative;margin:4px 0 22px}.wc .mr-b svg{position:absolute;inset:0;overflow:visible}.wc .mr-b path{fill:none;stroke-linecap:round;transition:opacity .18s}.wc .mr-b path.dim{opacity:.12}
-.wc .mr-b path.was{stroke:var(--fg);stroke-opacity:.17;stroke-width:1.4}.wc .mr-b path.ok{stroke:var(--accent);stroke-opacity:.55;stroke-width:1.8}.wc .mr-b path.cur{stroke:var(--accent);stroke-opacity:.26;stroke-width:1.8}.wc .mr-b path.next{stroke:var(--fg);stroke-opacity:.3;stroke-width:1.4;stroke-dasharray:1 6}
+.wc .mr-b path.was{stroke:var(--fg);stroke-opacity:.3;stroke-width:1.4;stroke-dasharray:2 5}.wc .mr-b path.ok{stroke:var(--accent);stroke-opacity:.55;stroke-width:1.8}.wc .mr-b path.cur{stroke:var(--accent);stroke-opacity:.26;stroke-width:1.8}.wc .mr-b path.next{stroke:var(--fg);stroke-opacity:.3;stroke-width:1.4;stroke-dasharray:1 6}
 .wc .mr-b path.lit{stroke:var(--accent);stroke-width:3;stroke-dasharray:.14 1.2;animation:mrGo 2.8s linear infinite;animation-delay:var(--d,0s)}.wc .mr-b path.lit.slow{animation-duration:9s}@keyframes mrGo{from{stroke-dashoffset:.14}to{stroke-dashoffset:-1.06}}
 .wc .mr-p{position:absolute;left:calc(60px + (100% - 120px)*var(--x));width:min(150px,calc((100% - 120px)/var(--n,1) - 8px));margin-top:-50px;transform:translateX(-50%);padding:0;border:0;background:none;color:var(--fg);font:inherit;text-align:center;cursor:pointer;display:grid;justify-items:center}
 .wc .mr-p i{position:relative;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--bg);border:1.5px solid var(--line2);box-sizing:border-box;font-style:normal;font-size:16px;font-weight:700;transition:border-color .18s,background .18s}.wc .mr-p:hover i,.wc .mr-p.pick i{border-color:var(--accent);background:var(--accent-soft)}.wc .mr-p:focus-visible{outline:0}.wc .mr-p:focus-visible i{outline:2px solid var(--accent);outline-offset:3px}
@@ -4469,3 +4469,11 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 .wc .hm-sb:disabled{opacity:.35;cursor:default}
 .wc .hm-sb-hide:hover{border-color:var(--hi);color:var(--hi)}
 .wc .hm-slot-empty{padding:12px;font-size:13px;text-align:center}
+
+/* v1.287 메뉴 숫자 단축키 번호: 펼친 메뉴는 줄 끝, 좁은 메뉴는 왼쪽 위(오른쪽 위는 건수), 휴대폰 아래 탭에서는 숨긴다. */
+#wc nav a .hk{flex:none;min-width:12px;margin-left:auto;color:var(--muted);font-size:12px;font-weight:500;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+#wc nav a .n+.hk{margin-left:0}
+#wc.navmini nav a .hk{position:absolute;top:4px;left:5px;margin:0}
+@media(max-width:900px){#wc nav a .hk{position:absolute;top:4px;left:5px;margin:0}}
+@media(max-width:480px){#wc.nopane>#nav a .hk{display:none}}
+#wc .fav-menu .fav-k{flex:none;min-width:20px;padding:1px 6px;border-radius:8px;background:var(--soft);color:var(--muted);font:inherit;font-size:12px;text-align:center}
