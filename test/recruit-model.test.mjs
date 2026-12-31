@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {rcTable, rcTime, rcApplicants, rcSelect, rcMatch, rcLetter} from '../src/live/recruit-model.mjs';
 
 const CSV = `\uFEFFSubmission ID,Submitted at,부서명,이름,연락처,이메일 주소,개인정보 수집·이용 동의
-c,2026-12-18 05:00:00,가나센터,다길동,010,c@example.com,"동의합니다, 확인"
-a,2026-12-16 05:00:00,가나센터,가길동,010,a@example.com,동의
-b,2026-12-17 05:00:00,다라부,나길동,010,b@example.com,동의
-a2,2026-12-19 05:00:00,가나센터,가길동,010,a2@example.com,동의`;
+c,2026-12-18 05:00:00,가나센터,다길동,013,c@example.com,"동의합니다, 확인"
+a,2026-12-16 05:00:00,가나센터,가길동,011,a@example.com,동의
+b,2026-12-17 05:00:00,다라부,나길동,012,b@example.com,동의
+a2,2026-12-19 05:00:00,가나센터,가길동,011,a2@example.com,동의`;
 
 test('CSV의 따옴표 칸과 탭 붙여넣기를 읽는다', () => {
   assert.deepEqual(rcTable('이름,비고\n가,"쉼표, 따옴표 ""안"""'), [['이름', '비고'], ['가', '쉼표, 따옴표 "안"']]);
@@ -26,6 +26,13 @@ test('명단은 신청 순으로 세우고, 다시 신청한 사람은 처음 �
   assert.deepEqual(r.list.map(p => p.name), ['가길동', '나길동', '다길동']);
   assert.equal(r.list[0].email, 'a2@example.com');
   assert.deepEqual(r.merged, ['가길동']);
+});
+
+test('연락처와 메일이 모두 다르면 동명이인으로 따로 둔다', () => {
+  const r = rcApplicants('이름,이메일\n가길동,a@example.com\n가길동,b@example.com\n가길동,A@example.com');
+  assert.deepEqual(r.list.map(p => p.email), ['A@example.com', 'b@example.com']);
+  assert.equal(new Set(r.list.map(p => p.key)).size, 2);
+  assert.ok(r.notes.some(n => n.includes('확인하세요')));
 });
 
 test('제목 줄이 없으면 이유를 알린다', () => {
@@ -57,6 +64,8 @@ test('직원 메일 대조: 같음, 다름, 동명이인, 없음', () => {
   assert.equal(rcMatch(p, [hit('마바부', 'k@example.com')]).state, 'dept');
   assert.equal(rcMatch(p, [hit('마바부', 'k@example.com'), hit('사아부', 'j@example.com')]).state, 'many');
   assert.equal(rcMatch(p, []).state, 'none');
+  assert.equal(rcMatch(p, [hit('가나센터2팀', 'k@example.com')]).state, 'dept');
+  assert.equal(rcMatch(p, Array.from({length: 50}, () => hit('가나센터', 'k@example.com'))).state, 'many');
 });
 
 test('안내 문안은 적은 항목만 번호를 매기고 행사명을 본문에 되풀이하지 않는다', () => {

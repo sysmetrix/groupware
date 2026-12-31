@@ -1,12 +1,12 @@
 // GW 비서 · 모집 선정 안내 (v1.288). 신청 명단(CSV·붙여넣기) → 선정·대기 → 안내 메일 창 채우기. 보내기·임시저장은 직접 누른다.
 // 명단은 이 브라우저의 사용자별 저장소(recruit)에만 두고 AI로 보내지 않는다. 계산은 recruit-model.mjs.
 // Fragment of boot() in workcenter.browser.js; assembled by scripts/live-build.mjs.
-  const RC = {owner: '', form: null, kind: 'sel', status: '', run: 0};
+  const RC = {owner: '', form: null, kind: 'sel', status: '', run: 0, load: 0, write: 0};
   const RC_FIELDS = [['title', '행사명', '예: 2027년 직원 AI 교육'], ['cap', '정원', '비우면 전원 선정'], ['when', '일시', '예: 1. 27.(수) ~ 28.(목) 종일'], ['where', '장소', ''], ['ask', '문의', '예: 전략기획부 (내선 000)']];
   const RC_AREAS = [['prep', '사전 준비 (한 줄에 하나)'], ['care', '유의사항 (한 줄에 하나)']];
   const rcBlank = () => ({title: '', cap: '', when: '', where: '', ask: '', prep: '', care: '', list: [], picks: {}, matches: {}, use: {}, merged: [], notes: [], subject: {}, body: {}});
   const rcMine = () => RC.owner === currentKey && currentKey === getUserKey();
-  const rcSave = () => { if (rcMine() && RC.form) store.set('recruit', RC.form); };
+  const rcSave = () => { if (rcMine() && RC.form && !store.set('recruit', RC.form)) toast('모집 명단을 저장하지 못했습니다. 창을 닫기 전에 메일을 만드세요.'); };
   const rcRows = () => R.rcSelect(RC.form.list, RC.form.cap, RC.form.picks);
   const rcAddr = p => (RC.form.use[p.key] && RC.form.matches[p.key]?.email) || p.email;
   const rcPeople = kind => rcRows().rows.filter(p => (kind === 'wait') !== p.sel);
@@ -18,7 +18,9 @@
   }
   function rcOpen() {
     if (currentKey !== getUserKey()) { toast('계정이 변경되었습니다. 새로고침 후 다시 여세요.'); return; }
-    if (RC.owner !== currentKey) { Object.assign(RC, {owner: currentKey, form: {...rcBlank(), ...store.get('recruit', {})}, kind: 'sel', status: ''}); RC.run++; }
+    if (RC.owner !== currentKey) Object.assign(RC, {owner: currentKey, kind: 'sel'});
+    // 열 때마다 저장본을 읽는다(설정의 전체 삭제, 다른 탭에서 바꾼 내용). 진행 중이던 대조·파일 읽기는 버린다.
+    Object.assign(RC, {form: {...rcBlank(), ...store.get('recruit', {})}, status: ''}); RC.run++; RC.load++;
     closeOverlay();
     S.paletteOpen = true;
     const F = RC.form;
@@ -86,10 +88,11 @@
     const el = e.target;
     if (el.dataset?.rc === 'paste') { if (el.value.trim()) rcLoad(el.value); return; }
     if (el.dataset?.rc !== 'file' || !el.files?.[0]) return;
-    const file = el.files[0];
+    const file = el.files[0], owner = currentKey, F = RC.form, seq = ++RC.load;
     el.value = '';
     if (file.size > 1024 * 1024) { RC.status = '1MB가 넘는 파일은 읽지 않습니다. 신청 명단 CSV인지 확인하세요.'; toast(RC.status); return; }
     const bytes = await file.arrayBuffer();
+    if (seq !== RC.load || owner !== currentKey || RC.form !== F) return; // 그 사이 다른 명단을 넣었거나 계정·창이 바뀌었다
     let text = '';
     try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); } catch { text = new TextDecoder('euc-kr').decode(bytes); } // 엑셀에서 저장한 CSV는 EUC-KR일 수 있다
     rcLoad(text);
@@ -98,7 +101,14 @@
     if (!rcMine()) return;
     const r = R.rcApplicants(text);
     if (r.error) { toast(r.error); RC.status = r.error; rcDraw(); return; }
-    Object.assign(RC.form, {list: r.list, merged: r.merged, notes: r.notes, matches: {}, use: {}});
+    RC.load++;
+    const keys = new Set(r.list.map(p => p.key)), F = RC.form;
+    // 같은 모집을 다시 내려받으면 이전 신청자가 모두 들어 있다. 아니면 새 모집으로 보고 손으로 바꾼 선정·문안을 지운다.
+    if (F.list.length && !F.list.every(p => keys.has(p.key))) {
+      if ([F.picks, F.subject, F.body].some(o => Object.keys(o).length)) toast('새 명단으로 보고, 손으로 바꾼 선정과 문안은 지웠습니다.');
+      Object.assign(F, {picks: {}, subject: {}, body: {}});
+    }
+    Object.assign(F, {list: r.list, merged: r.merged, notes: r.notes, matches: {}, use: {}});
     const paste = $('#overlay .rc-paste'); if (paste) paste.value = '';
     RC.status = ''; rcSave(); rcDraw(); rcCheck();
   }
@@ -111,34 +121,37 @@
       RC.status = `직원 메일 대조 중 ${i + 1}/${todo.length}`;
       const line = $('#rcStatus'); if (line) line.textContent = RC.status;
       try {
-        const g = (await GW.search(todo[i].name, {types: ['person'], pageSize: 50})).groups?.person;
+        const g = (await GW.search(todo[i].name, {types: ['person'], pageSize: R.RC_HITS})).groups?.person;
         if (!live()) return;
         if (!g || g.error || !Array.isArray(g.items)) throw new Error('직원 검색 결과 없음');
         F.matches[todo[i].key] = R.rcMatch(todo[i], g.items);
       } catch { if (!live()) return; failed++; }
     }
     RC.status = failed ? `${failed}명은 직원 검색을 하지 못해 대조하지 않았습니다.` : '직원 메일 대조를 마쳤습니다.';
+    if (todo.length && !store.get('recruit', null)) return; // 대조하는 동안 전체 삭제했으면 되살리지 않는다
     rcSave(); rcDraw();
   }
   async function rcCompose() {
     if (!rcMine()) return;
-    const to = rcTo(), mail = rcLetterNow();
+    const to = rcTo(), mail = rcLetterNow(), owner = currentKey, seq = ++RC.write;
+    const stale = url => seq !== RC.write || owner !== currentKey || S.pane.url !== url; // 다시 눌렀거나 화면·계정이 바뀌면 넣지 않는다
     if (!to.length) { toast('받는 사람이 없습니다.'); return; }
     const url = location.origin + '/#/popup?popType=Y&callComp=UDAP001&mailKind=link&to=' + encodeURIComponent(to.join(',')) + '&subject=' + encodeURIComponent(mail.subject);
     closeOverlay();
     if (!openUrl(url, {title: '안내 메일 쓰기'})) return;
     const body = await waitMailEditorSettled(url);
-    if (S.pane.url !== url) return;
+    if (stale(url)) return;
     if (!body) { copyText(mail.body); toast('본문을 넣지 못해 복사해 두었습니다. 메일 본문에 붙여 넣으세요.'); return; }
     const html = mail.body.split('\n').map(l => (l ? `<p>${esc(l).replace(/^ /, '&nbsp;')}</p>` : '<p><br></p>')).join('');
-    const put = () => {
+    const put = fresh => {
       const now = mailEditorBody($('#frame iframe')?.contentDocument);
       if (!now) return false;
+      if (fresh) now.querySelector('[data-bwyfgw-tpl]')?.remove();
       if (!now.querySelector('[data-bwyfgw-tpl]')) { now.insertAdjacentHTML('afterbegin', `<div data-bwyfgw-tpl="1">${html}<p><br></p></div>`); now.dispatchEvent(new Event('input', {bubbles: true})); }
       return true;
     };
-    let ok = put();
-    if (ok) { await new Promise(r => setTimeout(r, 900)); if (S.pane.url !== url) return; ok = put(); } // 그룹웨어가 본문을 뒤늦게 다시 채우면 한 번 더 넣는다
+    let ok = put(true);
+    if (ok) { await new Promise(r => setTimeout(r, 900)); if (stale(url)) return; ok = put(false); } // 그룹웨어가 본문을 뒤늦게 다시 채우면 한 번 더 넣는다
     if (!ok) { copyText(mail.body); toast('본문을 넣지 못해 복사해 두었습니다. 메일 본문에 붙여 넣으세요.'); return; }
     const frame = $('#frame iframe'); if (frame) markPaneDirty(frame);
     clearDirtyWhenGone(doc => !!mailEditorBody(doc));

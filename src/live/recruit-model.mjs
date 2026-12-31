@@ -41,22 +41,29 @@ export const rcMailOk = v => RC_MAIL_RE.test(String(v || ''));
 
 /**
  * 신청 명단 글을 사람 목록으로. {list:[{key,name,dept,email}], merged:[이름], notes:[안내], error}
- * 같은 부서·이름이 두 번 신청하면 순번은 처음 신청, 내용은 나중 신청을 쓴다. 모두 시각을 읽으면 신청 순, 아니면 적힌 순서.
+ * 같은 부서·이름에 메일이나 연락처까지 같으면 다시 신청한 것으로 본다(순번은 처음, 내용은 나중 신청). 그 밖에는 동명이인일 수 있어 따로 둔다.
+ * 모두 시각을 읽으면 신청 순, 아니면 적힌 순서.
  */
 export function rcApplicants(text) {
   const rows = rcTable(text), head = (rows.shift() || []).map(rcFlat);
   const col = re => head.findIndex(h => re.test(h));
   const iName = col(/^(이름|성명|성함|name)/i), iMail = col(/메일|e-?mail/i), iDept = col(/부서|소속|기관/), iAt = col(/^(submittedat|제출(일|시|시각)|신청(일|시|시각)|타임스탬프|timestamp)/i);
+  const iTel = col(/연락처|전화|휴대/);
   if (iName < 0 || iMail < 0) return {list: [], merged: [], notes: [], error: "첫 줄에 '이름'과 '이메일' 제목이 있는 표를 넣어 주세요."};
-  const by = new Map(), merged = [], notes = [];
+  const by = new Map(), merged = [], twins = new Set(), notes = [];
   let noTime = 0, noName = 0;
   rows.forEach((r, order) => {
     const name = String(r[iName] || '').trim().slice(0, 40);
     if (!name) { noName++; return; }
     const dept = String(iDept < 0 ? '' : r[iDept] || '').trim().slice(0, 60), email = String(r[iMail] || '').trim().slice(0, 120);
-    const at = iAt < 0 ? null : rcTime(r[iAt]), key = rcFlat(dept) + '|' + rcFlat(name), had = by.get(key);
+    const at = iAt < 0 ? null : rcTime(r[iAt]), base = rcFlat(dept) + '|' + rcFlat(name), tel = String(iTel < 0 ? '' : r[iTel] || '').replace(/\D/g, '');
+    const had = [...by.values()].find(p => p.base === base && ((email && p.email.toLowerCase() === email.toLowerCase()) || (tel && p.tel === tel)));
     if (at === null) noTime++;
-    if (!had) { by.set(key, {key, name, dept, email, at, last: at, order}); return; }
+    if (!had) {
+      let key = base;
+      if (by.has(key)) { twins.add(name); key = base + '|' + (email.toLowerCase() || order); while (by.has(key)) key += '+'; }
+      by.set(key, {key, base, tel, name, dept, email, at, last: at, order}); return;
+    }
     merged.push(name);
     const newer = at !== null && had.last !== null ? at >= had.last : true;
     if (newer) { had.email = email || had.email; had.last = at; }
@@ -65,6 +72,7 @@ export function rcApplicants(text) {
   const list = [...by.values()];
   if (list.length && !noTime) list.sort((a, b) => a.at - b.at || a.order - b.order);
   else if (list.length) notes.push('신청 시각을 읽지 못한 줄이 있어 표에 적힌 순서대로 순번을 매겼습니다.');
+  if (twins.size) notes.push(`같은 부서·이름이 따로 있습니다(${[...twins].join(', ')}). 같은 사람인지 확인하세요.`);
   if (noName) notes.push(`이름이 없는 ${noName}줄은 뺐습니다.`);
   const bad = list.filter(p => !rcMailOk(p.email)).length;
   if (bad) notes.push(`메일 주소를 확인할 사람이 ${bad}명 있습니다.`);
@@ -84,15 +92,16 @@ export function rcSelect(list, capacity, picks = {}) {
   return {rows, selected, waiting: rows.length - selected, over: cap ? Math.max(0, selected - cap) : 0};
 }
 
+export const RC_HITS = 50;
 /** 직원 검색 결과와 대조. {state: 'same'|'differs'|'many'|'dept'|'none', email: 그룹웨어 주소} */
 export function rcMatch(person, hits) {
   const named = (hits || []).filter(h => rcFlat(h.name) === rcFlat(person.name) && rcMailOk(h.email));
   if (!named.length) return {state: 'none', email: ''};
   const mine = String(person.email || '').toLowerCase(), exact = named.find(h => h.email.toLowerCase() === mine);
   if (exact) return {state: 'same', email: exact.email};
-  const dept = rcFlat(person.dept), inDept = named.filter(h => { const d = rcFlat(h.dept); return dept && d && (d.includes(dept) || dept.includes(d)); });
+  const dept = rcFlat(person.dept), inDept = named.filter(h => dept && rcFlat(h.dept) === dept);
   const pool = [...new Set((inDept.length ? inDept : named).map(h => h.email))];
-  if (pool.length > 1) return {state: 'many', email: ''};
+  if (pool.length > 1 || (hits || []).length >= RC_HITS) return {state: 'many', email: ''}; // 검색 결과가 잘렸으면 다른 동명이인이 있을 수 있다
   return {state: inDept.length ? 'differs' : 'dept', email: pool[0]};
 }
 

@@ -19,7 +19,7 @@
   function recScreenNow() {
     if (!S.pane.url || !recFrameDocNow()) return null;
     let at = ''; try { at = recFrameDocNow().location.href.replace(/^[^#]*/, '').split('?')[0]; } catch {}
-    return {at, title: rNorm(($('#paneName') || {}).textContent).slice(0, 80) || '그룹웨어 화면', url: S.pane.url, again: !!(S.sel && S.sel.type === 'frame')};
+    return {at, title: rNorm(($('#paneName') || {}).textContent).slice(0, 80) || '그룹웨어 화면', url: S.pane.url.replace(/([?&](?:to|subject)=)[^&]*/g, '$1'), again: !!(S.sel && S.sel.type === 'frame')}; // 메일 받는 사람·제목은 기록에 남기지 않는다
   }
   const recWhen = t => new Date(t).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false});
   const recNames = m => [...new Set(m.steps.filter(s => s.type === 'confirm' && s.nextAction).map(s => R.rcTargetName(s.nextAction)).filter(Boolean))];
