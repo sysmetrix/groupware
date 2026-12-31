@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rcTable, rcTime, rcApplicants, rcSelect, rcMatch, rcLetter, rcNotice, rcTodos, rcReplies, rcDay} from '../src/live/recruit-model.mjs';
+import {rcTable, rcTime, rcApplicants, rcSelect, rcMatch, rcLetter, rcNotice, rcTodos, rcReplies, rcDay, rcMerge} from '../src/live/recruit-model.mjs';
 
 const CSV = `\uFEFFSubmission ID,Submitted at,부서명,이름,연락처,이메일 주소,개인정보 수집·이용 동의
 c,2026-12-18 05:00:00,가나센터,다길동,013,c@example.com,"동의합니다, 확인"
@@ -154,4 +154,10 @@ test('미이수자 안내는 마감일과 선수과목 줄만 싣는다', () => 
   const r = rcLetter({title: '가나', preDue: '2031-01-26', prep: '선수과목 이수\n노트북'}, 'remind', '가나부');
   assert.match(r.subject, /선수과목 이수 확인 요청$/);
   assert.ok(r.body.includes('1. 26.(일)까지') && r.body.includes(' - 선수과목 이수') && !r.body.includes('노트북'));
+});
+
+test('명단이 있는 같은 모집이면 늘린 정원처럼 이미 적은 값을 지키고, 빈 칸만 채운다', () => {
+  const info = {title: '가나', cap: '20', where: '가나센터'};
+  assert.deepEqual(rcMerge({title: '가나', cap: '24', where: ''}, info, true), {apply: {title: '가나', where: '가나센터'}, held: ['cap']});
+  assert.deepEqual(rcMerge({cap: '24'}, info, false), {apply: info, held: []});
 });

@@ -178,11 +178,13 @@
     const other = !!RC.form.title && !!info.title && info.title !== RC.form.title;
     // 다른 모집의 게시글이면 이전 정원·장소·마감이 섞이지 않게 모집 정보를 비우고 채운다.
     if (other) { const blank = rcBlank(); for (const [k] of [...RC_FIELDS, ...RC_AREAS, ...RC_DATES]) RC.form[k] = blank[k]; Object.assign(RC.form, {subject: {}, body: {}}); RC.gen++; }
-    Object.assign(RC.form, info);
+    const {apply, held} = R.rcMerge(RC.form, info, !other && RC.form.list.length > 0);
+    Object.assign(RC.form, apply);
     for (const [k] of [...RC_FIELDS, ...RC_AREAS, ...RC_DATES]) { const el = $(`#overlay [data-rc="${k}"]`); if (el) el.value = RC.form[k]; }
     const paste = $('#overlay .rc-notice'); if (paste) paste.value = '';
     rcSave(); rcDraw(); rcDrawTodo();
-    toast(`게시글에서 ${keys.length}개 칸을 채웠습니다. 값을 확인하세요.${other && RC.form.list.length ? ' 이전 모집의 명단이 남아 있으니 새 명단을 넣으세요.' : ''}`);
+    const names = held.map(k => [...RC_FIELDS, ...RC_AREAS, ...RC_DATES].find(f => f[0] === k)?.[1].replace(/ \(.*\)$/, '') || k).join(', ');
+    toast(`게시글에서 ${Object.keys(apply).length}개 칸을 채웠습니다. 값을 확인하세요.${held.length ? ` 이미 적은 ${names}은(는) 그대로 두었습니다.` : ''}${other && RC.form.list.length ? ' 이전 모집의 명단이 남아 있으니 새 명단을 넣으세요.' : ''}`);
   }
   // 처리 창에 열어 둔 게시글의 글(안쪽 틀 포함)
   function rcFrameText(doc, depth = 0) {
