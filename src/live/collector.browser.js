@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.290.1';
+  const VERSION = '1.291.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -1729,18 +1729,44 @@
     }));
   }
   const count = v => (v === null || v === undefined || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v)); // 건수를 주지 않으면 0이 아니라 null
-  // 우리 부서 기록물철(연도 > 단위업무 > 철)을 한 줄 목록으로 편다.
-  async function binderTree() {
-    const c = context(), d = await call('/ea/ea029A01', {groupSeq: c.groupSeq, langCode: c.langCode, compSeq: c.compSeq, selectDeptId: '', searchType: 'dept'}, {timeoutMs: 20000});
-    if (!Array.isArray(d?.list)) throw new GwError('BAD_RESPONSE', '기록물철 목록 형식을 확인할 수 없습니다.');
-    const out = [], walk = (list, group) => { for (const n of arr(list)) { if (n.gbn === 'a' && n.aiKeyCode) out.push({key: str(n.aiKeyCode, 40), name: str(n.labelText, 80), group, year: str(n.aiStopYear, 4)}); else walk(n.children, n.gbn === 'w' ? str(n.labelText, 60) : group); } };
-    walk(d.list, '');
+  // 원본 화면의 부서철/공유철만 조회한다. 공유 대상 부서는 현재 세션에서만 가져온다.
+  async function binderTree({scope = 'dept'} = {}) {
+    if (scope !== 'dept' && scope !== 'share') throw new GwError('BAD_QUERY', '기록물철 조회 범위를 확인하세요.');
+    const c = context();
+    if (scope === 'share' && !str(c.deptSeq, 40)) throw new GwError('BAD_QUERY', '현재 부서 정보를 확인할 수 없습니다.');
+    const d = await call('/ea/ea029A01', {groupSeq: c.groupSeq, langCode: c.langCode, compSeq: c.compSeq, selectDeptId: scope === 'share' ? c.deptSeq : '', searchType: scope}, {timeoutMs: 20000});
+    const badResponse = () => new GwError('BAD_RESPONSE', '기록물철 목록 형식을 확인할 수 없습니다.');
+    if (!Array.isArray(d?.list)) throw badResponse();
+    const out = [];
+    let visited = 0;
+    const walk = (list, group = '', year = '', dept = '', depth = 0) => {
+      if (list == null) return;
+      if (!Array.isArray(list) || depth > 40) throw badResponse();
+      for (const n of list) {
+        if (!n || typeof n !== 'object' || Array.isArray(n) || ++visited > 20000) throw badResponse();
+        const nextGroup = n.gbn === 'w' || n.gbn === 'sw' ? str(n.labelText, 60) : group;
+        const nextYear = str(n.aiStopYear, 4) || (n.gbn === 'y' && /^\d{4}$/.test(str(n.labelText, 20)) ? str(n.labelText, 4) : year);
+        // 부서 이름은 서버의 부서 노드에 있을 때만 표시한다. ID나 세션 이름으로 추정하지 않는다.
+        const nextDept = n.gbn === 't' ? str(n.labelText, 80).replace(/\s*\(\d+\)\s*$/, '').trim() : dept;
+        if ((n.gbn === 'a' || n.gbn === 'sa') && n.aiKeyCode) {
+          out.push({key: str(n.aiKeyCode, 40), name: str(n.labelText, 80), group: nextGroup, year: nextYear, scope, ...(nextDept ? {dept: nextDept} : {}), ...(scope === 'share' && n.deptSeq ? {sourceDept: str(n.deptSeq, 40)} : {}), ...(scope === 'share' && n.wiKey ? {workKey: str(n.wiKey, 40)} : {})});
+        } else walk(n.children, nextGroup, nextYear, nextDept, depth + 1);
+      }
+    };
+    walk(d.list);
     return out;
   }
   // 철 하나의 문서(등록일 최신순). 기간을 비우면 그 철 전체다(2026-12-25 화면 건수와 대조).
-  async function binderDocs({key = '', page = 1, size = 100} = {}) {
-    if (!/^[\w-]{3,40}$/.test(String(key))) throw new GwError('BAD_QUERY', '기록물철을 고르세요.');
-    const d = await call('/ea/ea033A06', {...approvalBase(context(), '', '', Math.min(Math.max(+size || 100, 1), 100)), page: String(Math.max(+page || 1, 1)), nMenuID: '11004200', pageCode: 'UCA4030', sTiName: '', tiname: '', tiName: '', sOwner: '', sDrafter: '', sDrafterUser: '', draftUserName: '', docFlag: '', searchLastEmp: '', periodPicker: 'riRegDate', sortField: 'riRegDate', searchAiKeyCode: String(key)}, {timeoutMs: 20000});
+  async function binderDocs({key = '', scope = 'dept', page = 1, size = 100} = {}) {
+    if (!/^[\w-]{3,40}$/.test(String(key)) || !['dept', 'share'].includes(scope)) throw new GwError('BAD_QUERY', '기록물철을 고르세요.');
+    let shared = {};
+    if (scope === 'share') {
+      // 현재 계정의 공유철 목록에서 다시 찾아 권한이 회수된 철의 오래된 키를 사용하지 않는다.
+      const folder = (await binderTree({scope: 'share'})).find(b => b.key === String(key));
+      if (!folder || !folder.sourceDept || !folder.workKey || !/^\d{4}$/.test(folder.year)) throw new GwError('BAD_QUERY', '공유받은 기록물철을 다시 확인하세요.');
+      shared = {searchType: 'sa', deptSeq: folder.sourceDept, searchAiKeyCodeList: [], searchWiKey: folder.workKey, searchStopYear: folder.year};
+    }
+    const d = await call('/ea/ea033A06', {...approvalBase(context(), '', '', Math.min(Math.max(+size || 100, 1), 100)), ...shared, page: String(Math.max(+page || 1, 1)), nMenuID: '11004200', pageCode: 'UCA4030', sTiName: '', tiname: '', tiName: '', sOwner: '', sDrafter: '', sDrafterUser: '', draftUserName: '', docFlag: '', searchLastEmp: '', periodPicker: 'riRegDate', sortField: 'riRegDate', searchAiKeyCode: String(key)}, {timeoutMs: 20000});
     if (!Array.isArray(d?.list)) throw new GwError('BAD_RESPONSE', '기록물철 문서 목록 형식을 확인할 수 없습니다.');
     return {total: count(d.totalCount), docs: d.list.map(r => ({...toDoc(r, 'departmentDocs'), reg: str(r.riRegDate, 25)}))};
   }
