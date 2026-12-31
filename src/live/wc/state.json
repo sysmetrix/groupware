@@ -220,7 +220,8 @@
         "report",
         "safety",
         "schedule",
-        "todo"
+        "todo",
+        "work"
       ],
       "why": "덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다"
     },
