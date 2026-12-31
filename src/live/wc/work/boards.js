@@ -57,7 +57,7 @@
   // 지금 고른 게시판의 원래 화면. 메뉴 번호를 모르면 게시판 첫 화면을 연다.
   const bbsRoute = () => { const b = (BBS.list || []).find(x => x.no === BBS.no) || (BBS.list || [])[0]; return b && /^\w{4,40}$/.test(b.menu || '') ? `#/UF/UFA/UFA0000?specialLnb=Y&moduleCode=UF&menuCode=${b.menu}&pageCode=UFA3000` : GW.routes.board || GW.routes.notice; };
   function vBbs() {
-    const tools = `<button class="btn sm" data-act="bbsReload" ${BBS.busy ? 'disabled' : ''}>${ic('refresh')}다시 조회</button>`;
+    const tools = `<button class="btn sm" data-act="rcOpen" title="신청 명단에서 선정·대기를 정하고 안내 메일을 채웁니다">${ic('mail')}모집 선정 안내</button><button class="btn sm" data-act="bbsReload" ${BBS.busy ? 'disabled' : ''}>${ic('refresh')}다시 조회</button>`;
     if (!wbLive()) return pgh('결재·메일') + '<div class="box warn">계정이 변경되었습니다. 새로고침 후 확인하세요.</div>';
     if (typeof GW.boardList !== 'function') return pgh('결재·메일') + '<div class="box warn">이 화면의 그룹웨어 연결에 게시판 조회가 없습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.</div>';
     const mine = BBS.owner === currentKey;

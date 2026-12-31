@@ -202,7 +202,10 @@
   { const w = $$('#dpWeeks [data-act="dpWeek"]'), b = w[w.length - 2], was = text($('#dpInfo .dp-s')); click(b); await wait(250); check('한 주를 고르면 그 주의 수로 바뀜', text($('#dpInfo .dp-s')) !== was && !!$('#dpWeeks [aria-pressed="true"][data-act="dpWeek"]'), text($('#dpInfo .dp-s'))); click($('#dpWeeks .btn[data-act="dpWeek"][data-v=""]')); await wait(200); }
   click($('[data-act="monMode"][data-v=""]')); await until(() => $$('#monCols .mon-n').length > 12, 4000); await wait(300); check('내 업무로 돌아오면 지도가 다시 보임', $$('#monWire path').length > 0 && !$('#dpMap'));
   // 흐름·보고 통합 탭(v1.265): 실적·현황 → 보고서 담기 → 보고서 작성 → 점검·브리핑
-  click($('.vtabs [data-act="view"][data-v="overview"]')); await until(() => $('#rpTrH') && $$('#main [data-act="rpBasketToggle"]').length > 0, 5000);
+  click($('.vtabs [data-act="view"][data-v="overview"]')); await until(() => $('#rpTrH'), 5000);
+  // 해·달이 막 바뀌면 기본 기간(이번 달)에 문서가 없다. 그때는 지난달로 본다.
+  if (!$('#main [data-act="rpBasketToggle"]')) click($$('#main [data-act="wkPreset"]').find(x => text(x) === '지난달'));
+  await until(() => $$('#main [data-act="rpBasketToggle"]').length > 0, 5000);
   check('실적·현황: 기간 추이·사업 비중·목록이 그려지고 깨진 값 없음', text($('#main h1')) === '흐름·보고' && !!$('#rpTrH') && !!$('#rpPrH') && !BAD.test(text(main())), text($('#main .ov-line')));
   click($('#main [data-act="rpBasketToggle"]')); await wait(200);
   check('실적·현황에서 항목을 담으면 보고서 만들기 단추가 뜸', !!$('[data-act="rpMakeFromBasket"]'));

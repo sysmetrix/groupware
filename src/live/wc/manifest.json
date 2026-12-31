@@ -116,6 +116,7 @@
     "work/actions.js",
     "work/mail-tools.js",
     "work/native-tools.js",
+    "work/recruit.js",
     "home/actions.js",
     "chat/actions.js",
     "settings/actions.js",
