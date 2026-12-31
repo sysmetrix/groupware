@@ -165,6 +165,15 @@ export function rcNotice(text) {
   return out;
 }
 
+/** 게시글에서 읽은 값 중 넣을 것. keep(같은 모집의 명단이 있음)이면 이미 적은 칸은 지키고 다른 칸 이름을 held 로 돌려준다(늘린 정원이 되돌아가지 않게). */
+export function rcMerge(form, info, keep) {
+  const apply = {}, held = [];
+  for (const [k, v] of Object.entries(info || {})) {
+    if (keep && String(form?.[k] || '') && form[k] !== v) held.push(k); else apply[k] = v;
+  }
+  return {apply, held};
+}
+
 /** 모집 일정에서 만들 할 일. 지난 날은 빼고, 주말이면 미리 할 일은 앞 금요일, 뒤에 할 일은 다음 월요일로 옮긴다. */
 export function rcTodos(form, today = '') {
   const f = form || {}, title = String(f.title || '').trim();
