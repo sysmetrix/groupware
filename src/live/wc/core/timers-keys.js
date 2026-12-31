@@ -97,6 +97,7 @@
   // G 다음 글자: 번호 없는 화면으로 바로 간다. G 를 누르면 고를 수 있는 글자를 잠깐 보인다(4초, 다른 글자·Esc·클릭이면 닫힌다).
   let goUntil = 0, goTimer = 0;
   function goClose() { goUntil = 0; clearTimeout(goTimer); $('#goHint')?.remove(); }
+  const goPending = () => goUntil > 0;
   function goStart() {
     goClose(); closeOverlay();
     const rows = Object.entries(R.NAV_GO).filter(([, id]) => viewAvailable(id)).map(([code, id]) => { const v = VIEWS.find(x => x.id === id); return v ? `<button type="button" data-act="view" data-v="${esc(id)}"><kbd>${esc(code.slice(3))}</kbd><span>${esc(v.label)}</span></button>` : ''; }).join('');
@@ -135,8 +136,9 @@
     if (e.key === 'Escape' && $('#overlay .rpt-review')) { const top = t.closest?.('[role="dialog"], dialog[open]'); if (top && !top.classList.contains('rpt-review') && !(typeof dpIsOpen === 'function' && dpIsOpen())) return; }
     e.stopPropagation(); // keep groupware shortcuts from firing behind the work center
     if (e.isComposing || e.keyCode === 229) return;
-    if (goUntil && e.key === 'Escape') { e.preventDefault(); goClose(); return; }
-    if (goUntil && (typing || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.key === 'Enter')) goClose();
+    const going = typeof goPending === 'function' && goPending(); // G 를 누르고 다음 글자를 기다리는 중
+    if (going && e.key === 'Escape') { e.preventDefault(); goClose(); return; }
+    if (going && (typing || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.key === 'Enter')) goClose();
     if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpKey(e); return; } // 날짜 달력이 열려 있으면 달력이 키를 먼저 받는다(57번 조각)
     if (typeof homeEditKey === 'function' && homeEditKey(e)) return; // 홈 화면 배치 편집 중의 방향키·Esc
     if (e.key === 'Tab') {
@@ -241,7 +243,7 @@
     const c = e.code;
     // 숫자 패드는 NumLock이 켜져 있을 때만, Alt 없이(Alt+숫자 패드는 특수 문자 입력이다).
     const num = /^Digit\d$/.test(c) || (!e.altKey && /^Numpad\d$/.test(c) && /^\d$/.test(e.key)) ? Number(c.slice(-1)) : -1;
-    if (goUntil && e.key !== 'Shift') { e.preventDefault(); goFinish(c); return; }
+    if (going && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab' && e.key !== 'Enter' && e.key !== 'Shift') { e.preventDefault(); goFinish(c); return; }
     if (typeof favBoxOn === 'function' && favBoxOn() && num < 0 && !/^(KeyH|KeyD|KeyG|Slash|BracketLeft)$/.test(c)) return; // 덮인 화면의 목록을 보지 못한 채 처리하지 않게
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (c === 'KeyH') { e.preventDefault(); goHome(); return; }

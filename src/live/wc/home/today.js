@@ -58,7 +58,7 @@ ${src === 'all' && typeof todoGwOk === 'function' && todoGwOk() ? `<div class="b
 
 ${typeof natLine === 'function' ? natLine('mytodo') : ''}
 <div id="batch">${batchBar()}</div>
-<div id="qlist">${queueRows()}</div>${S.settings.singleKeyShortcuts !== false && src !== 'mine' && mine.length ? '<p class="keyline muted" aria-label="할 일 단축키">그룹웨어 업무 줄에서 <kbd>J</kbd><kbd>K</kbd> 이동 · <kbd>Enter</kbd> 열기 · <kbd>E</kbd> 완료 · <kbd>S</kbd> 익일 재표시 · <kbd>X</kbd> 숨기기 · <kbd>T</kbd> 내 할 일 추가</p>' : ''}`;
+<div id="qlist">${queueRows()}</div>${S.settings?.singleKeyShortcuts !== false && src !== 'mine' && mine.length ? '<p class="keyline muted" aria-label="할 일 단축키">그룹웨어 업무 줄에서 <kbd>J</kbd><kbd>K</kbd> 이동 · <kbd>Enter</kbd> 열기 · <kbd>E</kbd> 완료 · <kbd>S</kbd> 익일 재표시 · <kbd>X</kbd> 숨기기 · <kbd>T</kbd> 내 할 일 추가</p>' : ''}`;
   }
 
   // 렌더링과 방향키·범위 선택이 같은 순서와 조건을 사용한다.
