@@ -46,3 +46,8 @@ test('출처 조회가 나중에 실패하면 이전 목록을 비우고 재검�
  const ctx={R,console,Date,Math,Set,Map,JSON,S:{view:'docs',raw:{principal:{deptName:'시험'}},userKey:'A'},GW,currentKey:'A',getUserKey:()=> 'A',periodFrom:()=>'',store:{get:(_k,d)=>d,set:()=>{}},$:()=>null,renderMain:()=>{},toast:()=>{},go:()=>{},esc:s=>String(s),hl:s=>String(s),ic:()=>'',segBar:()=>'',pgh:()=>''};
  vm.createContext(ctx);vm.runInContext(text+'\nthis.api={dfResources,dfResourcesRun};',ctx);const rs=ctx.api.dfResources();rs.selected=['indexDoc'];rs.kw='운영';await ctx.api.dfResourcesRun();assert.equal(rs.groups[0].items.length,1);await ctx.api.dfResourcesRun('indexDoc');assert.equal(rs.groups[0].items.length,0);assert.match(rs.groups[0].error,/권한/);
 });
+
+test('메일은 보관함과 메일 번호를 함께 식별하고 색인만 조회한다',async()=>{
+ const opt=[];const api={search:async (_kw,o)=>{opt.push(o);return {groups:{mail:{total:1,items:[{type:'mail',uid:'42',box:'INBOX',subject:'운영 안내'}]}}}}};
+ const r=await R.dfFetchSource(api,{id:'indexMail'},q);assert.equal(opt[0].types[0],'mail');assert.equal(r.items.length,1);assert.equal(R.dfResourceKey(r.items[0]),'mail:INBOX:42');assert.notEqual(R.dfResourceKey({...r.items[0],box:'SENT'}),R.dfResourceKey(r.items[0]));assert.equal(R.dfResourceKey({...r.items[0],box:''}),'');
+});

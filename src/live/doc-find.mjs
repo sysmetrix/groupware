@@ -97,9 +97,9 @@ export function dfKeywords(list, n = 8) {
 }
 
 /** 자료 통합의 출처. 역할 이름 대신 서버가 현재 계정에 돌려준 목록만 사용한다. */
-export const DF_SOURCES = [['indexDoc', '결재 색인'], ['departmentDocs', '부서문서함'], ['submitted', '내 상신문서'], ['viewing', '열람문서'], ['indexBoard', '게시판·자료실 색인'], ['indexFile', '첨부파일 색인'], ['binder', '선택한 기록물철'], ['board', '선택한 게시판']];
+export const DF_SOURCES = [['indexDoc', '결재 색인'], ['departmentDocs', '부서문서함'], ['submitted', '내 상신문서'], ['viewing', '열람문서'], ['indexBoard', '게시판·자료실 색인'], ['indexFile', '첨부파일 색인'], ['indexMail', '메일 색인'], ['binder', '선택한 기록물철'], ['board', '선택한 게시판']];
 export const dfSourceName = id => DF_SOURCES.find(([k]) => k === id)?.[1] || '자료';
-export const dfResourceKey = x => x?.type === 'doc' && x.docId ? `doc:${x.docId}` : x?.type === 'board' && x.id && x.cat ? `board:${x.cat}:${x.id}` : x?.type === 'file' && x.fileId ? `file:${x.fileId}` : '';
+export const dfResourceKey = x => x?.type === 'doc' && x.docId ? `doc:${x.docId}` : x?.type === 'board' && x.id && x.cat ? `board:${x.cat}:${x.id}` : x?.type === 'file' && x.fileId ? `file:${x.fileId}` : x?.type === 'mail' && x.uid && x.box ? `mail:${x.box}:${x.uid}` : '';
 /** 번호나 제목이 같다는 이유로 합치지 않는다. 원본 ID가 같을 때 출처만 모은다. */
 export function dfMergeResources(groups) {
   const out = new Map();
@@ -120,8 +120,8 @@ export async function dfFetchSource(api, source, query) {
   const {id, key = '', no = '', scope: binderScope = 'dept'} = source, {kw, page = 1, from = '', to = ''} = query, size = 50;
   const label = source.label || dfSourceName(id);
   let items, raw, total = null, local = false, scope = '';
-  if (['indexDoc', 'indexBoard', 'indexFile'].includes(id)) {
-    const type = {indexDoc: 'doc', indexBoard: 'board', indexFile: 'file'}[id];
+  if (['indexDoc', 'indexBoard', 'indexFile', 'indexMail'].includes(id)) {
+    const type = {indexDoc: 'doc', indexBoard: 'board', indexFile: 'file', indexMail: 'mail'}[id];
     const g = query.indexGroups?.[type] || (await api.search(kw, {types: [type], pageSize: size, page, from, to}))?.groups?.[type];
     if (!g || g.error || !Array.isArray(g.items)) throw new Error(g?.message || '검색 응답을 확인하지 못했습니다.');
     raw = g.items; items = raw.map(x => ({...x, ...(type === 'doc' || type === 'board' ? {files: Array.isArray(x.files) ? x.files : []} : {})})); total = g.reliableTotal === undefined ? g.total : g.reliableTotal;
@@ -152,6 +152,6 @@ export async function dfFetchSource(api, source, query) {
   } else throw new Error('지원하지 않는 자료 출처입니다.');
   const n = total !== null && total !== undefined && String(total).trim() !== '' ? Number(total) : NaN;
   total = Number.isSafeInteger(n) && n >= raw.length ? n : null;
-  const unidentified = raw.filter(x => !dfResourceKey({...x, type: id === 'indexFile' ? 'file' : id === 'board' || id === 'indexBoard' ? 'board' : 'doc', cat: x.cat || no})).length;
+  const unidentified = raw.filter(x => !dfResourceKey({...x, type: id === 'indexMail' ? 'mail' : id === 'indexFile' ? 'file' : id === 'board' || id === 'indexBoard' ? 'board' : 'doc', cat: x.cat || no})).length;
   return {id, label, items, total, local, scope, page, scanned: raw.length, unidentified, more: raw.length > 0 && (total == null || (page - 1) * size + raw.length < total), partial: unidentified > 0 || raw.length === 0 && (total == null || total > (page - 1) * size), fingerprint: raw.map(x => x.docId || x.id || x.fileId || '').join('|')};
 }
