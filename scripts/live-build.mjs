@@ -108,7 +108,8 @@ export const MAX_POLICY_CHUNK_BYTES = 500 * 1024;
 // 2264KB(v1.256.0, 2026-12-27, 2240KB에서 상향: 사용자 요청 '일정표를 인터랙티브하게', '움직이는 화면을 초기에', '홈도 움직이게' - 끌어서 넘기고 확대하는 시간 띠와 홈의 지금 흐름(todo/river.js)·자리 계산·CSS 약 +11KB. 옛 일정표 표와 CSS는 지웠다. 올린 뒤 여유는 약 15KB).
 // 2272KB(v1.259.0, 2026-12-27, 2264KB에서 상향: 조회 실패·센 범위·기준 시각을 사실대로 보이는 코드와 결재 목록 유지가 약 +13KB. 안 쓰는 CSS와 함수는 먼저 지웠다).
 // 2296KB(v1.265.0, 2026-12-28, 2272KB에서 상향: 사용자 지시 '보고 메뉴 전면 재개편 및 업무 흐름 통합' - report-model.mjs, 개조식 HWPX·다중 시트 XLSX(doc-export.mjs), wc/report/* 5조각, AI 다듬기(teamReportPolish), 홈 브리핑 출력·CSS. 옛 정적 차트(core/charts.js)와 iframe 브리핑은 제거했다. v1.263~v1.264 누적 후 2272KB를 약 4KB 초과해 최소 상향, 여유 약 20KB).
-export const MAX_SHIPPED_BUNDLE_BYTES = 2296 * 1024;
+// 2320KB(v1.290.0, 2027-01-01, 2296KB에서 상향: 모집 선정 안내(recruit-model.mjs, wc/work/recruit.js — 게시글 채우기·선정·안내 메일·마감 할 일·이수 확인)와 v1.289 메뉴 순서·숨기기. 지연 묶음도 500KB 상한까지 여유가 없어 본 번들에 둔다).
+export const MAX_SHIPPED_BUNDLE_BYTES = 2320 * 1024;
 export const EXTRA_MODULES = ['recruit-model.mjs', 'draft-model.mjs', 'draft-table.mjs', 'tool-share.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'fav-model.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'flow-model.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'monitor-model.mjs', 'route-model.mjs', 'report-model.mjs', 'kpi-close-model.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
 const CSS_MARK = "'/*@WC_CSS@*/'";
