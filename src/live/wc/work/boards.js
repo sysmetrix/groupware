@@ -75,20 +75,26 @@
   }
 
   // ----- 기록물철별 문서 (결재문서 찾기 화면 안) -----
-  const BND = {owner: '', tree: null, busy: false, err: '', year: '', key: '', docs: [], loaded: false, total: 0, page: 0, dBusy: false, dErr: '', seq: 0, dseq: 0};
-  function bndEnsure() { if (S.view === 'docs' && dfState().mode === 'binder' && wbLive() && !BND.busy && (BND.owner !== currentKey || (!BND.tree && !BND.err))) bndLoad(); }
+  const BND = {scope: 'dept', owner: '', tree: null, busy: false, err: '', year: '', key: '', docs: [], loaded: false, total: 0, page: 0, dBusy: false, dErr: '', seq: 0, dseq: 0};
+  function bndEnsure() { if (S.view === 'docs' && dfState().mode === 'binder' && wbLive() && (BND.owner !== currentKey || (!BND.busy && !BND.tree && !BND.err))) bndLoad(); }
   async function bndLoad() {
     if (!wbLive()) return;
-    const owner = currentKey, seq = ++BND.seq;
+    const owner = currentKey, scope = BND.scope || 'dept', seq = ++BND.seq;
     BND.dseq++;
-    Object.assign(BND, {owner, tree: null, busy: true, err: '', year: '', key: '', docs: [], loaded: false, total: 0, page: 0, dBusy: false, dErr: ''});
+    Object.assign(BND, {owner, scope, tree: null, busy: true, err: '', year: '', key: '', docs: [], loaded: false, total: 0, page: 0, more: false, dBusy: false, dErr: ''});
     if (S.view === 'docs') renderMain();
-    const ok = () => seq === BND.seq && owner === currentKey && wbLive();
-    try { const t = await GW.binderTree(); if (ok()) { BND.tree = t; const ys = [...new Set(t.map(b => b.year))].sort().reverse(), now = today().slice(0, 4); BND.year = ys.includes(now) ? now : ys[0] || ''; } } catch (e) { if (ok()) BND.err = wbErr(e); }
+    const ok = () => seq === BND.seq && owner === currentKey && scope === BND.scope && wbLive();
+    try { const t = await GW.binderTree({scope: BND.scope || 'dept'}); if (ok()) { BND.tree = t; const ys = [...new Set(t.map(b => b.year))].sort().reverse(), now = today().slice(0, 4); BND.year = ys.includes(now) ? now : ys[0] || ''; } } catch (e) { if (ok()) BND.err = wbErr(e); }
     if (seq !== BND.seq) return;
     BND.busy = false;
     if (S.view === 'docs') renderMain();
     bndWant();
+  }
+  // 범위는 문서 목록 거르기다. 명시적으로 바꿀 때만 이전 철과 대화의 예약 선택을 버린다.
+  function bndScope(scope) {
+    if (!wbLive() || !['dept', 'share'].includes(scope) || scope === (BND.scope || 'dept')) return;
+    BND.scope = scope; BND.want = '';
+    return bndLoad();
   }
   function bndPick(key) { BND.dseq++; Object.assign(BND, {key: String(key || ''), docs: [], loaded: false, total: 0, page: 0, dBusy: false, dErr: ''}); if (BND.key) bndDocs(); else renderMain(); }
   // 대화에서 기록물철 화면(key가 있으면 그 철)을 연다. 목록을 읽는 중이면 다 읽은 뒤 고른다.
@@ -99,7 +105,7 @@
     bndWant();
   }
   function bndWant() {
-    if (!BND.want || BND.owner !== currentKey || !BND.tree) return;
+    if (!wbLive() || !BND.want || BND.owner !== currentKey || !BND.tree) return;
     const b = BND.tree.find(x => x.key === BND.want); BND.want = '';
     if (!b) { toast('그 기록물철을 목록에서 찾지 못했습니다.'); return; }
     BND.year = b.year; bndPick(b.key);
@@ -107,12 +113,12 @@
   function bndYear(y) { BND.year = y; bndPick(''); $('#dfBndYear')?.focus(); }
   async function bndDocs() {
     if (!wbLive() || !BND.key) return;
-    const owner = currentKey, seq = ++BND.dseq, key = BND.key, page = BND.page + 1;
+    const owner = currentKey, scope = BND.scope || 'dept', seq = ++BND.dseq, key = BND.key, page = BND.page + 1;
     BND.dBusy = true; BND.dErr = '';
     if (S.view === 'docs') renderMain();
-    const ok = () => seq === BND.dseq && owner === currentKey && wbLive();
+    const ok = () => seq === BND.dseq && owner === currentKey && scope === (BND.scope || 'dept') && key === BND.key && wbLive();
     try {
-      const r = await GW.binderDocs({key, page});
+      const r = await GW.binderDocs({key, page, scope});
       if (ok()) { const had = new Set(BND.docs.map(d => d.docId)); BND.docs = [...BND.docs, ...r.docs.filter(d => !had.has(d.docId))]; BND.page = page; BND.loaded = true; BND.total = r.total; BND.more = wbMore(r.total, BND.docs.length, r.docs.length); }
     } catch (e) { if (ok()) BND.dErr = wbErr(e); }
     if (seq !== BND.dseq) return;
@@ -128,13 +134,17 @@
   function bndHtml() {
     if (!wbLive()) return '<div class="box warn">계정이 변경되었습니다. 새로고침 후 확인하세요.</div>';
     if (typeof GW.binderTree !== 'function') return '<div class="box warn">이 화면의 그룹웨어 연결에 기록물철 조회가 없습니다. 그룹웨어를 새로고침한 뒤 다시 열어 주세요.</div>';
-    if (BND.owner === currentKey && BND.err) return `<div class="box errb" role="alert">기록물철 목록을 조회하지 못했습니다: ${esc(BND.err)} <button class="btn sm" data-act="bndReload">다시 시도</button></div>`;
-    if (BND.owner !== currentKey || !BND.tree) return '<p class="muted" role="status"><span class="spin"></span> 기록물철 목록을 조회 중입니다…</p>';
-    if (!BND.tree.length) return '<div class="list"><div class="empty"><b>우리 부서 기록물철이 없습니다</b></div></div>';
+    const scope = BND.scope || 'dept', scopes = `<div class="bar" role="group" aria-label="기록물철 조회 범위">${[['dept', '우리 부서'], ['share', '공유받은 철']].map(([k, label]) => `<button type="button" class="chip${scope === k ? ' on' : ''}" aria-pressed="${scope === k}" data-act="bndScope" data-v="${esc(k)}">${esc(label)}</button>`).join('')}</div>`;
+    if (BND.owner === currentKey && BND.err) return `${scopes}<div class="box errb" role="alert">기록물철 목록을 조회하지 못했습니다: ${esc(BND.err)} <button class="btn sm" data-act="bndReload">다시 시도</button></div>`;
+    if (BND.owner !== currentKey || !BND.tree) return `${scopes}<p class="muted" role="status"><span class="spin"></span> 기록물철 목록을 조회 중입니다…</p>`;
+    if (!BND.tree.length) return `${scopes}<div class="list"><div class="empty"><b>${scope === 'share' ? '공유받은 기록물철이 없습니다' : '우리 부서 기록물철이 없습니다'}</b></div></div>`;
     const years = [...new Set(BND.tree.map(b => b.year))].sort().reverse(), list = BND.tree.filter(b => b.year === BND.year), cur = list.find(b => b.key === BND.key), groups = new Map();
-    for (const b of list) groups.set(b.group || '기타', [...(groups.get(b.group || '기타') || []), b]);
+    for (const b of list) {
+      const group = b.group || '기타', g = scope === 'share' && b.dept && !group.includes(b.dept) ? `${b.dept} · ${group}` : group;
+      groups.set(g, [...(groups.get(g) || []), b]);
+    }
     const pick = [...groups].map(([g, l]) => `<div class="bnd-g"><span class="bbs-gt">${esc(g)}</span><span class="bnd-l">${l.map(b => `<button type="button" class="chip${b.key === BND.key ? ' on' : ''}" aria-pressed="${b.key === BND.key}" data-act="bndPick" data-v="${esc(b.key)}">${esc(b.name)}</button>`).join('')}</span></div>`).join('');
     const row = d => `<div class="row lean" role="listitem" tabindex="0" data-act="openUrl" data-url="${esc(d.url)}" data-title="${esc(d.title)}"><span class="bdg tag">${esc(d.flag === '접수문서' ? '접수' : d.flag === '생산문서' ? '생산' : '확인 불가')}</span><div class="mn"><span class="t">${esc(d.title || '(제목 없음)')}</span><span class="what">${esc([d.docNo, d.flag === '접수문서' ? d.sender : d.drafter].filter(Boolean).join(' · '))}</span></div>${d.attachments ? `<span class="bdg tag">${ic('clip')}${esc(d.attachments)}</span>` : ''}<span class="w">${esc(bndDay(d).slice(2).replace(/-/g, '.'))}</span></div>`;
     const docs = !cur ? '<p class="muted">기록물철을 고르면 그 철의 문서가 최신순으로 나옵니다.</p>' : `<div class="bar u-mt-12px"><h2 class="u-m-0">${esc(cur.name)} <span class="muted u-fs-12px">${!BND.loaded ? '' : BND.total == null ? `${BND.docs.length}건 확인 · 전체 건수 확인 불가` : `${esc(BND.total)}건${BND.docs.length < BND.total ? ` 중 ${BND.docs.length}건` : ''}`}</span></h2>${BND.docs.length ? `<button class="btn sm" data-act="bndCsv">${ic('down')}목록 CSV 저장</button>` : ''}</div>${BND.dErr ? `<div class="box errb" role="alert">문서를 조회하지 못했습니다: ${esc(BND.dErr)} <button class="btn sm" data-act="bndMore">다시 시도</button></div>` : ''}${BND.docs.length ? `<div class="list" role="list">${BND.docs.map(row).join('')}</div>` : BND.dBusy ? '<p class="muted" role="status"><span class="spin"></span> 문서를 읽는 중입니다…</p>' : BND.loaded ? `<div class="list"><div class="empty"><b>${BND.total === 0 ? '이 철에 등록된 문서가 없습니다' : '문서를 확인하지 못했습니다'}</b></div></div>` : ''}${BND.loaded && BND.more ? `<div class="acts ap-end"><button class="btn sm" data-act="bndMore" ${BND.dBusy ? 'disabled' : ''}>${BND.dBusy ? '<span class="spin"></span> 불러오는 중' : `더 불러오기 (${BND.docs.length}/${BND.total == null ? '전체 확인 불가' : esc(BND.total)})`}</button></div>` : ''}`;
-    return `<section class="card2 bnd-pick" aria-label="기록물철 고르기"><div class="bar"><select class="f" id="dfBndYear" aria-label="연도">${years.map(y => `<option value="${esc(y)}" ${y === BND.year ? 'selected' : ''}>${esc(y || '연도 없음')}${y ? '년' : ''}</option>`).join('')}</select><span class="muted">${esc(typeof myDept === 'function' ? myDept() : '')} 기록물철 ${list.length}개</span></div>${pick}</section>${docs}<p class="muted">줄을 누르면 그룹웨어 원본이 열립니다. 문서 열람 기록이 남을 수 있습니다.</p>`;
+    return `<section class="card2 bnd-pick" aria-label="기록물철 고르기">${scopes}<div class="bar"><select class="f" id="dfBndYear" aria-label="연도">${years.map(y => `<option value="${esc(y)}" ${y === BND.year ? 'selected' : ''}>${esc(y || '연도 없음')}${y ? '년' : ''}</option>`).join('')}</select><span class="muted">${esc(scope === 'share' ? '공유받은' : typeof myDept === 'function' ? myDept() : '')} 기록물철 ${list.length}개</span></div>${pick}</section>${docs}<p class="muted">줄을 누르면 그룹웨어 원본이 열립니다. 문서 열람 기록이 남을 수 있습니다.</p>`;
   }

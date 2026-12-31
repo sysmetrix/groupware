@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import * as R from '../src/live/doc-find.mjs';
+
+const q = {kw:'운영', page:1, from:'20260101', to:'20261231'};
+test('출처별 결과는 확인된 식별자만 병합하고 원본 주소와 출처를 보존한다', () => {
+ const a={type:'doc',docId:'1',title:'운영 계획',url:'index',files:[],text:'발췌'};
+ const b={type:'doc',docId:'1',title:'다른 표시',url:'native',tiKeyCode:'2',unread:true};
+ const c={type:'doc',docId:'2',title:'운영 계획',url:'other'};
+ const list=R.dfMergeResources([{label:'색인',items:[a,c]},{label:'열람',items:[b]},{label:'오류',items:[{type:'doc',title:'식별자 없음'}]}]);
+ assert.equal(list.length,2);assert.equal(list[0].url,'native');assert.equal(list[0].unread,true);assert.deepEqual(list[0].sources,['색인','열람']);assert.equal(list[1].docId,'2');
+});
+test('문서함 조회는 서버 검색과 최대 3년, 열람은 불러온 목록만 검색',async()=>{
+ const calls=[];const api={approvalPage:async (...args)=>{calls.push(args);return {reliableTotal:80,from:'20260101',to:'20261231',docs:[{docId:'1',title:'운영 계획',drafterDept:'사업팀'},{docId:'2',title:'다른 문서'}]}}};
+ const dep=await R.dfFetchSource(api,{id:'departmentDocs'},q);assert.equal(calls[0][0],'departmentDocs');assert.equal(calls[0][2].query,'운영');assert.equal(calls[0][2].from,'2026-01-01');assert.equal(dep.items.length,2);assert.equal(dep.more,true);
+ const viewing=await R.dfFetchSource(api,{id:'viewing'},q);assert.equal(calls[1][2].query,undefined);assert.equal(viewing.local,true);assert.equal(viewing.items.length,1);
+ await R.dfFetchSource(api,{id:'submitted'},{...q,from:'',to:''});assert.equal(calls[2][2].days,1095);
+});
+test('공유철·게시판은 선택한 범위만 조회하며 기간 미적용을 알린다',async()=>{
+ const calls=[];const api={binderDocs:async x=>{calls.push(x);return {total:51,docs:[{docId:'3',title:'운영',reg:'2010-01-01'}]}},boardPosts:async x=>{calls.push(x);return {total:null,posts:[{id:'4',cat:'22',title:'운영',files:1}]}}};
+ const b=await R.dfFetchSource(api,{id:'binder',key:'abc'},q);const p=await R.dfFetchSource(api,{id:'board',no:'22'},q);
+ assert.equal(b.items.length,1);assert.match(b.scope,/기간 조건 미적용/);assert.equal(b.more,true);assert.equal(p.items[0].files.length,0);assert.equal(p.total,null);assert.deepEqual(calls,[{key:'abc',page:1,size:50,scope:'dept'},{no:'22',page:1,size:50}]);
+});
+test('누락된 색인 응답과 실패를 0건으로 오인하지 않는다',async()=>{
+ const api={search:async()=>({groups:{doc:{error:'DENIED',message:'조회 실패'}}})};
+ await assert.rejects(R.dfFetchSource(api,{id:'indexDoc'},q),/조회 실패/);
+ await assert.rejects(R.dfFetchSource({search:async()=>({groups:{}})},{id:'indexFile'},q),/확인하지 못했습니다/);
+});
+test('화면은 계정 전환이나 신규 검색 뒤 늦게 오는 결과를 폐기한다',async()=>{
+ const text=readFileSync(new URL('../src/live/wc/work/docs.js',import.meta.url),'utf8');
+ let resolve;const pending=new Promise(r=>{resolve=r});let user='A';
+ const ctx={R,console,Date,Math,Set,Map,JSON,S:{view:'docs',raw:{principal:{deptName:'시험'}},userKey:'A'},GW:{search:()=>pending},currentKey:'A',getUserKey:()=>user,periodFrom:()=>'',store:{get:(_k,d)=>d,set:()=>{}},$:()=>null,renderMain:()=>{},toast:()=>{},go:()=>{},esc:s=>String(s),hl:s=>String(s),ic:()=>'',segBar:()=>'',pgh:()=>''};
+ vm.createContext(ctx);vm.runInContext(text+'\nthis.api={dfState,dfResources,dfResourcesRun};',ctx);
+ const rs=ctx.api.dfResources();rs.selected=['indexDoc'];rs.kw='운영';const run=ctx.api.dfResourcesRun();user='B';ctx.S.docs=null;resolve({groups:{doc:{items:[{type:'doc',docId:'1',title:'운영'}],total:1}}});await run;assert.equal(ctx.S.docs,null);
+});

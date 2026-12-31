@@ -95,3 +95,63 @@ export function dfKeywords(list, n = 8) {
   for (const v of Array.isArray(list) ? list : []) { const k = dfStr(v).trim().slice(0, 40); if (k.length >= 2 && !out.includes(k)) out.push(k); }
   return out.slice(0, n);
 }
+
+/** 자료 통합의 출처. 역할 이름 대신 서버가 현재 계정에 돌려준 목록만 사용한다. */
+export const DF_SOURCES = [['indexDoc', '결재 색인'], ['departmentDocs', '부서문서함'], ['submitted', '내 상신문서'], ['viewing', '열람문서'], ['indexBoard', '게시판·자료실 색인'], ['indexFile', '첨부파일 색인'], ['binder', '선택한 기록물철'], ['board', '선택한 게시판']];
+export const dfSourceName = id => DF_SOURCES.find(([k]) => k === id)?.[1] || '자료';
+export const dfResourceKey = x => x?.type === 'doc' && x.docId ? `doc:${x.docId}` : x?.type === 'board' && x.id && x.cat ? `board:${x.cat}:${x.id}` : x?.type === 'file' && x.fileId ? `file:${x.fileId}` : '';
+/** 번호나 제목이 같다는 이유로 합치지 않는다. 원본 ID가 같을 때 출처만 모은다. */
+export function dfMergeResources(groups) {
+  const out = new Map();
+  for (const g of groups || []) for (const it of g.items || []) {
+    const key = dfResourceKey(it); if (!key) continue;
+    const old = out.get(key), sources = [...new Set([...(old?.sources || []), g.label])];
+    out.set(key, old ? {...it, ...old, url: it.tiKeyCode ? it.url : old.url || it.url, tiKeyCode: old.tiKeyCode || it.tiKeyCode, unread: !!(old.unread || it.unread), read: old.read === true && it.read === true ? true : old.read === false || it.read === false ? false : undefined, sources} : {...it, resourceKey: key, sources});
+  }
+  return [...out.values()];
+}
+export function dfResourceMatch(it, {kw = '', from = '', to = ''} = {}) {
+  const date = dfYmd(it.date), a = dfYmd(from), b = dfYmd(to);
+  const hay = dfNorm([it.title, it.name, it.docNo, it.drafter, it.dept, it.writer, it.owner, it.parent].join(' '));
+  return (!(a || b) || (!!date && (!a || date >= a) && (!b || date <= b))) && dfStr(kw).trim().split(/\s+/).every(word => hay.includes(dfNorm(word)));
+}
+/** 목록 한 쪽만 조회한다. 본문·첨부·열람 상태를 읽거나 바꾸지 않는다. */
+export async function dfFetchSource(api, source, query) {
+  const {id, key = '', no = '', scope: binderScope = 'dept'} = source, {kw, page = 1, from = '', to = ''} = query, size = 50;
+  const label = source.label || dfSourceName(id);
+  let items, raw, total = null, local = false, scope = '';
+  if (['indexDoc', 'indexBoard', 'indexFile'].includes(id)) {
+    const type = {indexDoc: 'doc', indexBoard: 'board', indexFile: 'file'}[id];
+    const g = query.indexGroups?.[type] || (await api.search(kw, {types: [type], pageSize: size, page, from, to}))?.groups?.[type];
+    if (!g || g.error || !Array.isArray(g.items)) throw new Error(g?.message || '검색 응답을 확인하지 못했습니다.');
+    raw = g.items; items = raw.map(x => ({...x, ...(type === 'doc' || type === 'board' ? {files: Array.isArray(x.files) ? x.files : []} : {})})); total = g.reliableTotal === undefined ? g.total : g.reliableTotal;
+    scope = '그룹웨어 검색 색인 · 본문 색인 포함 여부는 자료별로 다릅니다';
+  } else if (['departmentDocs', 'submitted', 'viewing'].includes(id)) {
+    // 문서함 검색은 최근 3년으로 제한한다. 서버가 지원하는 상세 기간도 최대 3년이다.
+    const dash = v => dfStr(v).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+    const r = await api.approvalPage(id, page, {size, days: 1095, ...(from ? {from: dash(from), to: dash(to)} : {}), ...(id === 'viewing' ? {} : {query: kw})});
+    if (!Array.isArray(r?.docs)) throw new Error('문서함 응답을 확인하지 못했습니다.');
+    raw = r.docs; total = r.reliableTotal === undefined ? null : r.reliableTotal;
+    items = raw.map(x => ({...x, type: 'doc', dept: x.drafterDept || '', files: [], text: '', snippet: ''}));
+    local = id === 'viewing'; if (local) items = items.filter(x => dfResourceMatch(x, {kw}));
+    scope = `${r.from || from || '시작일 미확인'} ~ ${r.to || to || '종료일 미확인'} · ${id === 'viewing' ? '열람 지정일 범위의 목록에서 제목·문서번호·기안자 찾기' : id === 'departmentDocs' ? '등록일 기준 · 서버 상세검색' : '기안일 기준 · 서버 상세검색'}`;
+  } else if (id === 'binder') {
+    if (!key) throw new Error('기록물철을 고르세요.');
+    const r = await api.binderDocs({key, page, size, scope: binderScope});
+    if (!Array.isArray(r?.docs)) throw new Error('기록물철 응답을 확인하지 못했습니다.');
+    raw = r.docs; total = r.total;
+    items = raw.map(x => ({...x, type: 'doc', dept: x.drafterDept || '', date: x.reg || x.date, files: [], text: '', snippet: ''})).filter(x => dfResourceMatch(x, {kw}));
+    local = true; scope = '전체 기간 · 불러온 목록의 제목·문서번호·기안자만 검색 (기간 조건 미적용)';
+  } else if (id === 'board') {
+    if (!no) throw new Error('게시판을 고르세요.');
+    const r = await api.boardPosts({no, page, size});
+    if (!Array.isArray(r?.posts)) throw new Error('게시판 응답을 확인하지 못했습니다.');
+    raw = r.posts; total = r.total;
+    items = raw.map(x => ({...x, type: 'board', cat: x.cat || no, files: [], text: '', snippet: ''})).filter(x => dfResourceMatch(x, {kw}));
+    local = true; scope = '전체 기간 · 불러온 목록의 제목·작성자만 검색 (기간 조건 미적용)';
+  } else throw new Error('지원하지 않는 자료 출처입니다.');
+  const n = total !== null && total !== undefined && String(total).trim() !== '' ? Number(total) : NaN;
+  total = Number.isSafeInteger(n) && n >= raw.length ? n : null;
+  const unidentified = raw.filter(x => !dfResourceKey({...x, type: id === 'indexFile' ? 'file' : id === 'board' || id === 'indexBoard' ? 'board' : 'doc', cat: x.cat || no})).length;
+  return {id, label, items, total, local, scope, page, scanned: raw.length, unidentified, more: raw.length > 0 && (total == null || page * size < total), partial: unidentified > 0 || raw.length === 0 && (total == null || total > (page - 1) * size), fingerprint: raw.map(x => x.docId || x.id || x.fileId || '').join('|')};
+}
