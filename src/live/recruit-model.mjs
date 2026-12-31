@@ -105,13 +105,116 @@ export function rcMatch(person, hits) {
   return {state: inDept.length ? 'differs' : 'dept', email: pool[0]};
 }
 
+const rcPad = n => String(n).padStart(2, '0');
+const rcIso = (y, m, d) => { const x = new Date(Date.UTC(y, m - 1, d)); return x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? `${y}-${rcPad(m)}-${rcPad(d)}` : ''; };
+/** 'YYYY-MM-DD'를 '1. 24.(일)'로. */
+export function rcDay(s) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(s || ''));
+  return m ? `${+m[2]}. ${+m[3]}.(${'일월화수목금토'[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()]})` : '';
+}
+// 해를 적지 않은 날짜는 교육일과 같은 해로 보되, 교육일보다 뒤가 되면 전해로 본다.
+const rcBefore = (month, day, start) => { if (!start) return ''; const y = +start.slice(0, 4), v = rcIso(y, month, day); return v > start ? rcIso(y - 1, month, day) : v; };
+
+/**
+ * 모집 게시글 글(화면에서 읽거나 붙여 넣은 것)에서 모집 정보를 뽑는다. 찾은 칸만 돌려준다.
+ * 첨부·댓글 아래는 읽지 않는다.
+ */
+export function rcNotice(text) {
+  const lines = String(text || '').split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const cut = lines.findIndex(x => /^(첨부 ?파일|댓글)/.test(x));
+  if (cut >= 0) lines.length = cut;
+  const out = {}, put = (k, v) => { const s = String(v || '').trim(); if (s && !out[k]) out[k] = s; };
+  const head = lines.find(x => /(모집|참가자|참여자).*(안내|공고)/.test(x) && x.length < 90);
+  if (head) put('title', head.replace(/^\[[^\]]*\]\s*/, '').replace(/\s*(참가|참여|수강|교육)?\s*(직원|인원|자|생)?\s*모집.*$/, '').replace(/\s*(참가자|참여자).*$/, '').replace(/[『』「」《》"']/g, ' ').replace(/\s+/g, ' '));
+  // 같은 낱말로 시작하는 안내 문장은 건너뛰고, 값의 모양이 맞는 첫 줄을 쓴다.
+  const value = (re, ok) => {
+    for (let i = 0; i < lines.length; i++) {
+      const m = re.exec(lines[i]);
+      if (!m) continue;
+      const v = (m[1] || '').replace(/^[:：\s]+/, '') || lines[i + 1] || '';
+      if (ok(v)) return v;
+    }
+    return '';
+  };
+  const plain = v => !/(니다|세요|바람|바랍니다)\.?$/.test(v) && !/^(일 ?정|일 ?시|장 ?소|대 ?상|인 ?원|내 ?용|문 ?의)$/.test(v);
+  const label = words => new RegExp(`^(?:[-·•○▶□◦]\\s*)?(?:${words})(?=$|\\s|[:：])(.*)$`);
+  put('when', value(label('일 ?정|일 ?시|교육 ?일[정시]|행사 ?일[정시]'), v => /\d{1,2}\s*[.월]/.test(v)));
+  put('where', value(label('장 ?소|교육 ?장소|행사 ?장소'), plain));
+  const who = value(label('대 ?상|모집 ?인원|인 ?원|정 ?원'), v => /\d{1,4}\s*명/.test(v));
+  put('cap', (/(\d{1,4})\s*명/.exec(who) || [])[1]);
+  put('ask', value(label('문 ?의|문의처'), plain));
+  const section = re => {
+    const from = lines.findIndex(x => re.test(x)), got = [];
+    for (let i = from + 1; from >= 0 && i < lines.length && !/^(\d{1,2}\.\s(?!\d)|문 ?의|붙임|(사전 ?준비|준비 ?사항|유의 ?사항|참고 ?사항|신청 ?방법)$)/.test(lines[i]); i++) got.push(lines[i].replace(/^[-·•○▶□◦]\s*/, ''));
+    return got.slice(0, 8).join('\n');
+  };
+  put('prep', section(/^(\d{1,2}\.\s*)?(사전 ?준비|준비 ?사항|준비물)$/));
+  put('care', section(/^(\d{1,2}\.\s*)?(유의 ?사항|참고 ?사항)$/));
+  const day = /(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?\s*(?:\([^)]*\))?(?:\s*[~∼～-]\s*(?:(\d{4})\.\s*)?(?:(\d{1,2})\.\s*)?(\d{1,2})\.)?/.exec(out.when || '');
+  if (day) {
+    put('start', rcIso(+day[1], +day[2], +day[3]));
+    let end = day[6] ? rcIso(+(day[4] || day[1]), +(day[5] || day[2]), +day[6]) : '';
+    if (end && end < out.start && !day[4]) end = rcIso(+day[1] + 1, +(day[5] || day[2]), +day[6]); // 해를 넘기는 일정
+    put('end', end || out.start);
+  }
+  const prep = out.prep || '';
+  const until = /(?:(\d{4})\.\s*)?(\d{1,2})\.\s*(\d{1,2})\.\s*(?:\([^)]*\))?\s*까지/.exec(prep);
+  if (until) put('preDue', until[1] ? rcIso(+until[1], +until[2], +until[3]) : rcBefore(+until[2], +until[3], out.start));
+  const open = /(?:학습|수강)\s*기간\s*[:：]?\s*(?:(\d{4})\.\s*)?(\d{1,2})\.\s*(\d{1,2})\./.exec(prep);
+  if (open) put('preStart', open[1] ? rcIso(+open[1], +open[2], +open[3]) : rcBefore(+open[2], +open[3], out.start));
+  return out;
+}
+
+/** 모집 일정에서 만들 할 일. 지난 날은 빼고, 주말이면 미리 할 일은 앞 금요일, 뒤에 할 일은 다음 월요일로 옮긴다. */
+export function rcTodos(form, today = '') {
+  const f = form || {}, title = String(f.title || '').trim();
+  const at = (base, add, dir) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(base || ''));
+    if (!m) return '';
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + add));
+    while (d.getUTCDay() % 6 === 0) d.setUTCDate(d.getUTCDate() + dir);
+    return d.toISOString().slice(0, 10);
+  };
+  if (!title) return [];
+  return [['start', f.preStart, 0, 1, '선수과목 수강 안내'], ['remind', f.preDue, -2, -1, '선수과목 미이수자 안내'], ['check', f.preDue, 0, 1, '선수과목 이수 확인'],
+    ['ready', f.start, -1, -1, '교육 전 안내·준비 확인'], ['report', f.end || f.start, 7, 1, '교육 결과보고']]
+    .map(([id, base, add, dir, label]) => ({id, due: at(base, add, dir), title: `${title} ${label}`.slice(0, 100), key: `rc:${id}:${rcFlat(title).slice(0, 30)}`}))
+    .filter(x => x.due && x.due >= today);
+}
+
+/**
+ * 받은 메일에서 선정자의 회신을 찾는다. rows: [{key,name,addrs:[]}], mails: [{uid,box,from,fromEmail,subject,date,attach}]
+ * 제목에 행사명이 있어야 한다. 보낸 주소가 있으면 주소로만, 없으면(검색 결과) 이름이 명단(대기 포함)에서 하나뿐이고 보낸 안내 제목의 회신일 때만 맞춘다.
+ */
+export function rcReplies(rows, mails, title, sent) {
+  const t = rcFlat(title), subjects = [].concat(sent).map(rcFlat).filter(Boolean), out = {};
+  if (t.length < 2) return out;
+  const names = rows.map(r => rcFlat(r.name));
+  for (const r of rows) {
+    const addrs = (r.addrs || []).map(a => String(a || '').toLowerCase()).filter(Boolean), name = rcFlat(r.name);
+    const hits = (mails || []).filter(m => {
+      if (/^(sent|drafts|trash|spam)$|보낸|임시|휴지|스팸/i.test(m.box || '')) return false;
+      const s = rcFlat(m.subject);
+      if (m.fromEmail) return addrs.includes(String(m.fromEmail).toLowerCase()) && s.includes(t);
+      return subjects.some(x => s.includes(x)) && rcFlat(m.from) === name && names.filter(n => n === name).length === 1;
+    }).sort((a, b) => Number(!!b.attach) - Number(!!a.attach) || String(b.date || '').localeCompare(String(a.date || '')));
+    if (hits[0]) out[r.key] = {uid: String(hits[0].uid || ''), box: String(hits[0].box || ''), date: String(hits[0].date || '').slice(0, 10), attach: hits[0].attach === undefined ? null : !!hits[0].attach};
+  }
+  return out;
+}
+
 /** 안내 메일의 제목과 본문 줄. 제목에 있는 행사명은 본문에서 되풀이하지 않는다. */
 export function rcLetter(form, kind, me = '') {
   const f = form || {}, one = v => String(v || '').trim(), lines = v => String(v || '').split('\n').map(x => x.trim().replace(/^[-·•]\s*/, '')).filter(Boolean);
-  const wait = kind === 'wait', title = one(f.title);
-  const subject = `[안내] ${title ? title + ' ' : ''}참가자 ${wait ? '대기' : '선정'} 안내`;
+  const wait = kind === 'wait', remind = kind === 'remind', title = one(f.title);
+  const subject = `[안내] ${title ? title + ' ' : ''}${remind ? '선수과목 이수 확인 요청' : `참가자 ${wait ? '대기' : '선정'} 안내`}`;
   const body = ['안녕하세요.', `${one(me) || '담당자'}입니다.`, ''];
-  if (wait) body.push('신청 인원이 정원을 넘어 대기자로 안내드립니다.', '자리가 나면 신청 순서대로 다시 연락드리겠습니다.', '');
+  if (remind) {
+    const todo = lines(f.prep).filter(x => /이수|과목|수강|수료/.test(x));
+    body.push('선수과목 이수가 확인되지 않아 다시 안내드립니다.', rcDay(f.preDue) ? `${rcDay(f.preDue)}까지 이수하고 수료 화면을 회신해 주세요.` : '이수하신 뒤 수료 화면을 회신해 주세요.', '');
+    if (todo.length) body.push(...todo.map(x => ` - ${x}`), '');
+    body.push('이미 회신하셨다면 알려 주세요.');
+  } else if (wait) body.push('신청 인원이 정원을 넘어 대기자로 안내드립니다.', '자리가 나면 신청 순서대로 다시 연락드리겠습니다.', '');
   else {
     body.push('참가자로 선정되어 안내드립니다.', '');
     let n = 0;

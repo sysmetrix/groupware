@@ -4232,6 +4232,8 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 .rc-table table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
 .rc-table thead th{position:sticky;top:0;background:var(--card);padding:8px 12px;border-bottom:1px solid var(--line)}
 .rc-warn{color:var(--md-text)}
+.rc-dlg .rc-notice{margin-bottom:8px}
+.rc-todos{display:flex;flex-direction:column;gap:4px;font-size:13px}.rc-todos label{display:flex;gap:8px;align-items:center}
 @media (max-width:640px){.rc-grid{grid-template-columns:1fr}.rc-table table{min-width:560px}}
 
 /* 업무 흐름(v1.252): 일 한 건이 가닥 하나인 지도. 색은 --fg와 --accent뿐이고 급한 정도는 가닥의 짙기로 보인다. 칸의 자리는 monitor-model.mjs가 정한다 */
