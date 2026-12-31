@@ -153,6 +153,7 @@ ${body}`;
     if (!dfRsLive(st, rs, owner)) return;
     if (S.sel?.resourceSearch && !leavePane()) return;
     if (S.sel?.resourceSearch) { S.sel = null; S.pane.url = ''; S.pane.extract = null; if (typeof renderPane === 'function') renderPane(); }
+    rs.kw = $('#dfRsQ')?.value ?? rs.kw;
     rs.catalogBusy = true; rs.catalog = null; rs.binder = null; rs.board = null; rs.groups = []; rs.query = null; rs.seq++; rs.busy = false; renderMain();
     const read = fn => Promise.resolve().then(fn).then(items => ({items}), e => ({error: String(e.message || e).slice(0, 120)}));
     const [dept, share, boards] = await Promise.all([read(() => GW.binderTree()), read(() => GW.binderTree({scope: 'share'})), read(() => GW.boardList())]);
@@ -162,7 +163,7 @@ ${body}`;
   }
   async function dfResourcesRun(moreId = '') {
     const st = dfState(), rs = dfResources(), owner = typeof currentKey === 'undefined' ? S.userKey : currentKey;
-    if (!dfRsLive(st, rs, owner) || rs.busy) return;
+    if (!dfRsLive(st, rs, owner) || rs.busy || rs.catalogBusy) return;
     let query, sources;
     if (moreId) {
       const g = rs.groups.find(x => x.id === moreId); if (!g || (!g.more && !g.error) || !rs.query) return;

@@ -99,7 +99,7 @@
   HOME_ACTS.dfMode = (el, v) => { dfState().mode = ['binder', 'resources'].includes(v) ? v : 'find'; renderMain(); };
   HOME_ACTS.dfRsRun = () => { dfResourcesRun(); };
   HOME_ACTS.dfRsCatalog = () => { dfResourcesCatalog(); };
-  HOME_ACTS.dfRsSource = (el, v) => { const rs = dfResources(); if (rs.busy) return; rs.selected = rs.selected.includes(v) ? rs.selected.filter(x => x !== v) : [...rs.selected, v]; renderMain(); };
+  HOME_ACTS.dfRsSource = (el, v) => { const rs = dfResources(); if (rs.busy) return; rs.kw = $('#dfRsQ')?.value ?? rs.kw; rs.selected = rs.selected.includes(v) ? rs.selected.filter(x => x !== v) : [...rs.selected, v]; renderMain(); };
   HOME_ACTS.dfRsMore = (el, v) => { dfResourcesRun(v); };
   HOME_ACTS.dfRsOpen = (el, v) => { dfRsOpen(el, v); };
   HOME_ACTS.bbsReload = () => { bbsLoad(); };
