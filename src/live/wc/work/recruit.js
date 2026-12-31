@@ -64,8 +64,7 @@
     if (!box || !rcMine()) return;
     if (!RC.form.list.length) { box.innerHTML = ''; return; }
     const s = rcRows(), made = rcLetterNow(), n = rcTo().length, noAddr = rcPeople(RC.kind).filter(p => !R.rcMailOk(rcAddr(p))).length, edited = RC.form.body[RC.kind] != null || RC.form.subject[RC.kind] != null;
-    const tab = (v, label) => `<button type="button" class="${RC.kind === v ? 'on' : ''}" data-act="rcKind" data-v="${esc(v)}" aria-pressed="${RC.kind === v}">${esc(label)}</button>`;
-    box.innerHTML = `<h3>3. 안내 메일</h3><div class="seg">${tab('sel', `선정 ${s.selected}명`)}${tab('wait', `대기 ${s.waiting}명`)}</div>
+    box.innerHTML = `<h3>3. 안내 메일</h3>${segBar('안내 대상', 'rcKind', [['sel', `선정 ${s.selected}명`], ['wait', `대기 ${s.waiting}명`]], RC.kind)}
       <input class="inp rc-subject" data-rc="subject" aria-label="메일 제목" value="${esc(made.subject)}">
       <textarea class="rc-body" data-rc="body" rows="14" aria-label="메일 본문">${esc(made.body)}</textarea>
       ${noAddr ? `<div class="box warn">메일 주소를 확인하지 못한 ${noAddr}명은 받는 사람에서 빠집니다.</div>` : ''}
