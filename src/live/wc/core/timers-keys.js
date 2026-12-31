@@ -94,7 +94,28 @@
     n.focus({preventScroll: true}); n.scrollIntoView({block: 'nearest'});
     return true;
   }
-  // 메뉴 숫자: 1~9는 왼쪽 메뉴에 보이는 순서(VIEWS 앞 9개), 0은 즐겨찾기. 즐겨찾기 목록이 열려 있으면 1~9는 그 목록의 순서다.
+  // G 다음 글자: 번호 없는 화면으로 바로 간다. G 를 누르면 고를 수 있는 글자를 잠깐 보인다(4초, 다른 글자·Esc·클릭이면 닫힌다).
+  let goUntil = 0, goTimer = 0;
+  function goClose() { goUntil = 0; clearTimeout(goTimer); $('#goHint')?.remove(); }
+  const goPending = () => goUntil > 0;
+  function goStart() {
+    goClose(); closeOverlay();
+    const rows = Object.entries(R.NAV_GO).filter(([, id]) => viewAvailable(id)).map(([code, id]) => { const v = VIEWS.find(x => x.id === id); return v ? `<button type="button" data-act="view" data-v="${esc(id)}"><kbd>${esc(code.slice(3))}</kbd><span>${esc(v.label)}</span></button>` : ''; }).join('');
+    const box = document.createElement('div');
+    box.id = 'goHint'; box.className = 'go-hint'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'G 다음에 누를 글자');
+    box.innerHTML = `<b><kbd>G</kbd> 다음 글자를 누르세요</b><div>${rows}</div>`;
+    box.addEventListener('click', () => setTimeout(goClose, 0));
+    wcEl.append(box);
+    goUntil = Date.now() + 4000; goTimer = setTimeout(goClose, 4000);
+  }
+  function goFinish(code) {
+    const id = R.NAV_GO[code];
+    goClose();
+    if (!id || !viewAvailable(id)) return;
+    if (typeof usageNote === 'function') usageNote('act', 'keyGo');
+    go(id);
+  }
+  // 메뉴 숫자: 1~9는 왼쪽 메뉴에 보이는 순서(바꾼 순서·숨김 반영), 0은 즐겨찾기. 즐겨찾기 목록이 열려 있으면 1~9는 그 목록의 순서다.
   function menuDigit(n) {
     if (S.menuOpen === 'fav') {
       const f = n && favList()[n - 1];
@@ -103,7 +124,10 @@
       return;
     }
     if (!n) { if (typeof favList === 'function') HOME_ACTS.favMenu([...root.querySelectorAll('header .fav-hb, #nav .fav-star')].find(x => x.getClientRects().length)); return; }
-    const v = VIEWS[n - 1]; if (v) go(v.id);
+    const id = R.navMenuModel(S.settings).ids[n - 1];
+    if (!id) return;
+    if (typeof usageNote === 'function') usageNote('act', 'keyNum');
+    go(id);
   }
   function handleKey(e) {
     const t = e.composedPath()[0] || {};
@@ -112,6 +136,9 @@
     if (e.key === 'Escape' && $('#overlay .rpt-review')) { const top = t.closest?.('[role="dialog"], dialog[open]'); if (top && !top.classList.contains('rpt-review') && !(typeof dpIsOpen === 'function' && dpIsOpen())) return; }
     e.stopPropagation(); // keep groupware shortcuts from firing behind the work center
     if (e.isComposing || e.keyCode === 229) return;
+    const going = typeof goPending === 'function' && goPending(); // G 를 누르고 다음 글자를 기다리는 중
+    if (going && e.key === 'Escape') { e.preventDefault(); goClose(); return; }
+    if (going && (typing || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.key === 'Enter')) goClose();
     if (typeof dpIsOpen === 'function' && dpIsOpen()) { dpKey(e); return; } // 날짜 달력이 열려 있으면 달력이 키를 먼저 받는다(57번 조각)
     if (typeof homeEditKey === 'function' && homeEditKey(e)) return; // 홈 화면 배치 편집 중의 방향키·Esc
     if (e.key === 'Tab') {
@@ -148,7 +175,7 @@
       const items = [...root.querySelectorAll('#overlay .menu [role=menuitem]')].filter(x => x.getClientRects().length);
       if (items.length) { e.preventDefault(); const i = items.indexOf(root.activeElement), last = items.length - 1; items[e.key === 'Home' ? 0 : e.key === 'End' ? last : i < 0 ? (e.key === 'ArrowDown' ? 0 : last) : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); return; }
     }
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); if (typeof srchFocus !== 'function' || !srchFocus()) openPalette(''); return; }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); if (typeof usageNote === 'function') usageNote('act', 'keyPal'); if (typeof srchFocus !== 'function' || !srchFocus()) openPalette(''); return; }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !typing) { e.preventDefault(); undo(); return; }
     if (t.id === 'gsearch' && typeof srchKey === 'function' && srchKey(e, t)) return;
     if (!typing && !S.paletteOpen && !S.helpOpen && !S.menuOpen && typeof homeKey === 'function' && homeKey(e, t)) return; // 홈의 시각 눈금·날씨·막대
@@ -216,16 +243,18 @@
     const c = e.code;
     // 숫자 패드는 NumLock이 켜져 있을 때만, Alt 없이(Alt+숫자 패드는 특수 문자 입력이다).
     const num = /^Digit\d$/.test(c) || (!e.altKey && /^Numpad\d$/.test(c) && /^\d$/.test(e.key)) ? Number(c.slice(-1)) : -1;
-    if (typeof favBoxOn === 'function' && favBoxOn() && num < 0 && !/^(KeyH|KeyD|Slash|BracketLeft)$/.test(c)) return; // 덮인 화면의 목록을 보지 못한 채 처리하지 않게
+    if (going && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab' && e.key !== 'Enter' && e.key !== 'Shift') { e.preventDefault(); goFinish(c); return; }
+    if (typeof favBoxOn === 'function' && favBoxOn() && num < 0 && !/^(KeyH|KeyD|KeyG|Slash|BracketLeft)$/.test(c)) return; // 덮인 화면의 목록을 보지 못한 채 처리하지 않게
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (c === 'KeyH') { e.preventDefault(); goHome(); return; }
       if (num >= 0) { e.preventDefault(); if (!e.repeat) menuDigit(num); return; }
       return;
     }
     if (e.ctrlKey || e.metaKey) return;
+    if (S.settings.singleKeyShortcuts === false) return; // 글자·숫자·기호 하나로 되는 단축키는 설정에서 모두 끌 수 있다(Shift+D, ? 포함)
     if (c === 'KeyD' && e.shiftKey) { e.preventDefault(); toggleTheme(); toast(S.settings.theme === 'dark' ? '다크 모드' : '라이트 모드'); return; }
     if (c === 'Slash' && e.shiftKey) { toggleHelp(); return; }
-    if (S.settings.singleKeyShortcuts === false) return;
+    if (c === 'KeyG' && !e.shiftKey && !S.focus && !S.menuOpen) { e.preventDefault(); if (!e.repeat) goStart(); return; }
     if (c === 'Slash') { e.preventDefault(); const ci = S.view === 'home' && !(typeof favBoxOn === 'function' && favBoxOn()) && $('#chInput'); (ci || $('#gsearch')).focus(); return; }
     if (c === 'KeyH') { goHome(); return; }
     if (c === 'KeyR') { refresh(); return; }
@@ -236,8 +265,14 @@
     if (c === 'KeyN' && S.view === 'home' && !e.shiftKey && !S.menuOpen && typeof nameBlindToggle === 'function') { if (!e.repeat) nameBlindToggle(); return; } // 홈에서만: 이름 가리기·보이기(연속 처리 중의 N은 위에서 다음 건)
     if (S.view === 'today' && ['KeyJ', 'KeyK', 'ArrowDown', 'ArrowUp'].includes(c)) { e.preventDefault(); moveSel(c === 'KeyJ' || c === 'ArrowDown' ? 1 : -1); return; }
     if (S.view !== 'today') { listNav(c, e); return; }
-    const x = selectedAction();
+    // 처리 키는 초점이 있는 그룹웨어 업무 줄에 한다(상세 창이 열려 있으면 위에서 이미 멈춘다).
+    const row = root.activeElement?.closest?.('#qlist .row[data-k]');
+    const x = row ? S.a?.actions.find(a => a.key === row.dataset.k) : selectedAction();
     if (!x) return;
+    // 줄이 목록에서 빠지면 그 자리에 온 줄로 초점을 옮겨 이어서 누를 수 있게 한다.
+    const lines = () => [...root.querySelectorAll('#qlist .row[data-k], #qlist .td-row')], at = row ? lines().indexOf(row) : -1;
+    if (at >= 0 && /^Key[EXS]$/.test(c)) setTimeout(() => { const l = lines(), n = l[Math.min(at, l.length - 1)]; (n?.classList.contains('td-row') ? n.querySelector('.td-main') : n)?.focus({preventScroll: true}); }, 0);
+    if (/^Key[EXST]$/.test(c) && typeof usageNote === 'function') usageNote('act', 'keyTodo');
     if (c === 'Enter') openItem(x);
     else if (c === 'KeyO') openWindow(x.url, x);
     else if (c === 'KeyE') { e.preventDefault(); markDoneKeys([x.key]); }

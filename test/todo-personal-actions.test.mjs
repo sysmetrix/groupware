@@ -67,17 +67,18 @@ test('일괄 끝냄: 건수와 실패를 세고, 반복 ToDo는 되돌리기에�
 
 function rowEl(cls, k, onFocus) {
   const main = {focus: () => onFocus(k)};
-  return {dataset: {k}, classList: {contains: x => cls.includes(x)}, querySelector: () => main, scrollIntoView() {}, ck: k};
+  return {dataset: {k}, classList: {contains: x => cls.includes(x)}, querySelector: () => main, focus: () => onFocus(k), scrollIntoView() {}, ck: k};
 }
-test('J/K 이동은 화면 순서대로 그룹웨어 줄은 선택하고 개인 줄은 제목 버튼에 초점을 둔다', () => {
+test('J/K 이동은 화면 순서대로 초점만 옮긴다(그룹웨어 줄은 열지 않고, 개인 줄은 제목 버튼)', () => {
   const events = [];
-  const rows = [rowEl('row', 'doc:1', () => {}), rowEl('td-row', 'td:a', k => events.push(['focus', k])), rowEl('row', 'doc:2', () => {})];
+  const rows = [rowEl('row', 'doc:1', k => events.push(['focus', k])), rowEl('td-row', 'td:a', k => events.push(['focus', k])), rowEl('row', 'doc:2', k => events.push(['focus', k]))];
   const root = {activeElement: null, querySelectorAll: () => rows, querySelector: sel => rows.find(r => sel.includes(`"${r.dataset.k}"`)) || null};
   const c = {root, S: {sel: {key: 'doc:1'}}, CSS: {escape: s => s}, selectAction: k => { events.push(['select', k]); c.S.sel = {key: k}; }};
   vm.createContext(c); vm.runInContext(`${moveSel}\nthis.moveSel = moveSel;`, c);
   c.moveSel(1); assert.deepEqual(events.at(-1), ['focus', 'td:a']);
-  root.activeElement = {closest: () => rows[1]}; c.moveSel(1); assert.deepEqual(events.at(-1), ['select', 'doc:2']);
-  root.activeElement = {closest: () => rows[1]}; c.moveSel(-1); assert.deepEqual(events.at(-1), ['select', 'doc:1']);
-  // 상세 창을 닫아 선택이 풀려도 마지막으로 옮긴 줄에서 이어진다
+  root.activeElement = {closest: () => rows[1]}; c.moveSel(1); assert.deepEqual(events.at(-1), ['focus', 'doc:2']);
+  root.activeElement = {closest: () => rows[1]}; c.moveSel(-1); assert.deepEqual(events.at(-1), ['focus', 'doc:1']);
+  assert.equal(events.filter(e => e[0] === 'select').length, 0); // 옮기기만으로 상세 창을 열지 않는다
+  // 초점이 풀려도 마지막으로 옮긴 줄에서 이어진다
   root.activeElement = null; c.S.sel = null; c.moveSel(1); assert.deepEqual(events.at(-1), ['focus', 'td:a']);
 });
