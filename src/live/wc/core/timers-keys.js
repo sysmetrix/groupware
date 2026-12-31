@@ -94,6 +94,17 @@
     n.focus({preventScroll: true}); n.scrollIntoView({block: 'nearest'});
     return true;
   }
+  // 메뉴 숫자: 1~9는 왼쪽 메뉴에 보이는 순서(VIEWS 앞 9개), 0은 즐겨찾기. 즐겨찾기 목록이 열려 있으면 1~9는 그 목록의 순서다.
+  function menuDigit(n) {
+    if (S.menuOpen === 'fav') {
+      const f = n && favList()[n - 1];
+      if (!n || f) closeOverlay();
+      if (f) favGo(f.id);
+      return;
+    }
+    if (!n) { if (typeof favList === 'function') HOME_ACTS.favMenu([...root.querySelectorAll('header .fav-hb, #nav .fav-star')].find(x => x.getClientRects().length)); return; }
+    const v = VIEWS[n - 1]; if (v) go(v.id);
+  }
   function handleKey(e) {
     const t = e.composedPath()[0] || {};
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName || '') || t.isContentEditable;
@@ -202,10 +213,12 @@
     }
     if (S.paletteOpen || S.helpOpen || (!S.focus && (S.sel || S.pane.url))) return; // 대화상자와 상세 창 위에서는 전역 단축키를 쓰지 않는다
     const c = e.code;
-    if (typeof favBoxOn === 'function' && favBoxOn() && !/^(KeyH|KeyD|Slash|BracketLeft|Digit[1-9])$/.test(c)) return; // 덮인 화면의 목록을 보지 못한 채 처리하지 않게
+    // 숫자 패드는 NumLock이 켜져 있을 때만, Alt 없이(Alt+숫자 패드는 특수 문자 입력이다).
+    const num = /^Digit\d$/.test(c) || (!e.altKey && /^Numpad\d$/.test(c) && /^\d$/.test(e.key)) ? Number(c.slice(-1)) : -1;
+    if (typeof favBoxOn === 'function' && favBoxOn() && num < 0 && !/^(KeyH|KeyD|Slash|BracketLeft)$/.test(c)) return; // 덮인 화면의 목록을 보지 못한 채 처리하지 않게
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (c === 'KeyH') { e.preventDefault(); goHome(); return; }
-      if (/^Digit[1-9]$/.test(c)) { const v = VIEWS[Number(c.slice(5)) - 1]; if (v) { e.preventDefault(); go(v.id); } return; }
+      if (num >= 0) { e.preventDefault(); if (!e.repeat) menuDigit(num); return; }
       return;
     }
     if (e.ctrlKey || e.metaKey) return;
@@ -217,7 +230,7 @@
     if (c === 'KeyR') { refresh(); return; }
     if (c === 'BracketLeft' && window.innerWidth > 900) { HOME_ACTS.navMini(null, 'key'); return; }
     if (c === 'KeyF') { startFocus(); return; }
-    if (/^Digit[1-9]$/.test(c)) { const v = VIEWS[Number(c.slice(5)) - 1]; if (v) go(v.id); return; }
+    if (num >= 0) { e.preventDefault(); if (!e.repeat) menuDigit(num); return; }
     if (S.focus) { if (c === 'KeyN') focusNext(true); else if (c === 'KeyB') focusPrev(); return; }
     if (c === 'KeyN' && S.view === 'home' && !e.shiftKey && !S.menuOpen && typeof nameBlindToggle === 'function') { if (!e.repeat) nameBlindToggle(); return; } // 홈에서만: 이름 가리기·보이기(연속 처리 중의 N은 위에서 다음 건)
     if (S.view === 'today' && ['KeyJ', 'KeyK', 'ArrowDown', 'ArrowUp'].includes(c)) { e.preventDefault(); moveSel(c === 'KeyJ' || c === 'ArrowDown' ? 1 : -1); return; }

@@ -5,9 +5,9 @@
   // at() = 지금 자리(JSON으로 비교, 바뀌면 기록 한 칸) · put(자리, 곁들임) = 그리기 전에 상태에 넣기 · then(자리, 곁들임) = 그린 뒤 다시 읽을 것 · soft() = 자리는 아니지만 돌아왔을 때 이어질 것(읽는 중이면 null) · fresh() = 메뉴로 새로 들어올 때 풀 것.
   const NAV_AT = {};
   const VIEWS = [
-    // v1.258: '보고'를 '업무 흐름'에 통합해 '흐름·보고'(Alt+7, 기존 보고 자리)로 합치고 9개 메뉴 체계를 완성했다.
-    {id: 'home', label: '홈'}, {id: 'today', label: '할 일'}, {id: 'calendar', label: '일정·예약'}, {id: 'attendance', label: '근태·연차'}, {id: 'budget', label: '예산 집행'},
-    {id: 'approval', label: '결재·메일'}, {id: 'monitor', label: '흐름·보고'}, {id: 'policy', label: '정책 동향'}, {id: 'settings', label: '설정'},
+    // 앞 9개는 왼쪽 메뉴에 보이는 순서 그대로이며 숫자 단축키 1~9가 된다(v1.287). 순서를 바꾸면 renderNav의 NAV_GROUPS도 함께 바꾼다(test/menu-smoke).
+    {id: 'home', label: '홈'}, {id: 'monitor', label: '흐름·보고'}, {id: 'today', label: '할 일'}, {id: 'calendar', label: '일정·예약'}, {id: 'attendance', label: '근태·연차'},
+    {id: 'budget', label: '예산 집행'}, {id: 'approval', label: '결재·메일'}, {id: 'policy', label: '정책 동향'}, {id: 'settings', label: '설정'},
     {id: 'mail', label: '메일'}, {id: 'notifications', label: '알림'}, {id: 'bbs', label: '게시판'}, {id: 'search', label: '통합검색'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'},
     {id: 'mytodo', label: '개인 ToDo'}, {id: 'board', label: '보드'}, {id: 'resource', label: '자원 예약'}, {id: 'gcal', label: '구글 캘린더'},
     {id: 'gsync', label: '구글 연동'}, {id: 'overview', label: '실적·현황'}, {id: 'report', label: '보고서 작성'}, {id: 'briefing', label: '점검·브리핑'}, {id: 'kpi', label: 'KPI 마감'},
@@ -392,7 +392,7 @@
       const active = navView() === v.id && !(typeof favBoxOn === 'function' && favBoxOn()); // 즐겨찾기를 비서 안에서 연 동안에는 즐겨찾기 단추가 켜진다
       const tip = shown ? c.tip || (c.n === '?' ? '확인 불가' : c.n + '건') : '';
       const badge = shown ? `<span class="n ${c.cls || ''}" aria-hidden="true">${esc(c.n)}</span>` : '';
-      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" data-name="${esc(v.label)}" data-note="${esc(tip)}"${i < 9 ? ` data-key="${i + 1}" aria-keyshortcuts="Alt+${i + 1}"` : ''}>${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${badge}</a>`;
+      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" data-name="${esc(v.label)}" data-note="${esc(tip)}"${i < 9 ? ` data-key="${i + 1}" aria-keyshortcuts="Alt+${i + 1}"` : ''}>${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${badge}${i < 9 ? `<span class="hk" aria-hidden="true">${i + 1}</span>` : ''}</a>`;
       if (v.id !== 'approval') return link;
       return `<div class="nav-ap-row">${link}<button class="nav-ap-toggle" type="button" data-act="toggleApprovalNav" aria-expanded="${approvalNavOpen}" aria-controls="navApprovalLinks" aria-label="결재·메일 바로가기 ${approvalNavOpen ? '접기' : '펼치기'}">${ic('chev')}</button></div><div id="navApprovalLinks" class="nav-ap-sub" ${approvalNavOpen ? '' : 'hidden'}>${subLink('결재 대기', 'goApproval', 'pending', c && c.parts && c.parts.ap)}${subLink('내 접수 대기', 'goApproval', 'myReceipt', c && c.parts && c.parts.rec)}${subLink('내 상신문서', 'goApproval', 'submitted')}${subLink('메일', 'view', 'mail', c && c.parts && c.parts.ml)}</div>`;
     };

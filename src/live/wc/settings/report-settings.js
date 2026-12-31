@@ -131,7 +131,7 @@ ${row('넘치는 줄 자간 맞춤', '한두 글자만 넘치는 줄의 자간�
 ${row('품의서 칸 맞춤', '물품매입 품의서의 예산과목 칸을 넓히고, 매입·제조·임차와 납품에 밑줄을 긋습니다. 글자 크기와 정렬은 끄더라도 칸에 맞춥니다.', sw('goodsTidy', st.goodsTidy !== false, '칸 너비와 밑줄 맞추기'))}
 ${row('결과보고 금액·인원', '결과보고를 쓸 때 집행 금액과 참여 인원 칸의 처음 값입니다. 계획과 실적이 다른 때가 많아 비워 두는 것이 기본입니다.', pick('resultPlanValues', '결과보고 금액·인원 처음 값', [['blank', '비워 두고 직접 입력'], ['plan', '계획서 값으로 채우기']], st.resultPlanValues === 'plan' ? 'plan' : 'blank'))}
 ${row('읽음 처리 전에 묻기', '미확인 결재 문서나 메일을 열면 그룹웨어에 읽음으로 남습니다. 끄면 묻지 않고 바로 엽니다.', sw('readMarkConfirm', st.readMarkConfirm !== false, '읽음 처리 전에 묻기'))}
-${row('키보드 단축키', '켜 두면 입력창 밖에서 1~9, H, R, E, X, S 같은 한 글자 키로 화면 이동·완료·숨기기를 합니다. 끄면 실행되지 않습니다(Alt+`, Ctrl+K, Esc는 유지).', sw('singleKeyShortcuts', st.singleKeyShortcuts !== false, '단일 문자 단축키 사용'))}
+${row('키보드 단축키', '켜 두면 입력창 밖에서 0~9, H, R, E, X, S 같은 한 글자 키로 화면 이동·완료·숨기기를 합니다. 끄면 실행되지 않습니다(Alt+`, Ctrl+K, Esc는 유지).', sw('singleKeyShortcuts', st.singleKeyShortcuts !== false, '단일 문자 단축키 사용'))}
 ${row('자동 업데이트', '쓰는 중에는 바꾸지 않고, 2분쯤 손대지 않을 때(보던 화면 그대로)나 GW 비서를 닫았을 때, 그룹웨어를 새로 열 때 바뀝니다. 설정과 할 일은 그대로 남습니다. 끄면 업데이트 내역의 "지금 바꾸기"로 직접 바꿉니다.', sw('autoUpdate', st.autoUpdate !== false, '새 버전이 나오면 자동으로 바꾸기'))}
 ${row('새 버전 먼저 받기', '운영자가 정한 PC에서만 켭니다(지금 로그인한 계정에만 적용). 새 버전을 다른 PC보다 먼저 받아 문제가 없는지 봅니다. 운영자가 대기 시간을 정해 두지 않았으면 모든 PC가 같은 때 받습니다.', sw('updateEarly', st.updateEarly === true, '이 PC에서 새 버전 먼저 받기'))}
 </div></section>
