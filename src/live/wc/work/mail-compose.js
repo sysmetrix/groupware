@@ -170,6 +170,7 @@ ${custom.slice(0, 12).map(l => `<p>${esc(String(l).slice(0, 400))}</p>`).join('\
     const isMail = u.includes('MicroModuleCode=mail');
     const isDraft = u.includes('MicroModuleCode=ea') && !u.includes('diKeyCode');
     const isAtt = u.includes('HPD0100') || u.includes('HPD0110');
+    if (/MicroModuleCode=board/.test(u) && /art_seq_no=\d/.test(u) && /모집|참가자|신청/.test($('#paneName')?.textContent || '')) return `<div class="autofill-bar"><span class="lbl">${ic('star')} 모집 글:</span><button class="btn sm" data-act="rcFromPost" title="이 게시글에서 행사명·일시·정원·마감을 읽어 모집 선정 안내를 채웁니다">${ic('mail')}모집 선정 안내에 채우기</button></div>`;
     if (u.includes('NCA0020') && S.expBar) return `<div class="autofill-bar"><span class="lbl" title="${esc(S.expBar.title || '')}">${ic('star')} 지출 값 복사 · ${esc(String(S.expBar.title || '').slice(0, 24))}${String(S.expBar.title || '').length > 24 ? '…' : ''}:</span><button class="btn sm ghost" data-act="expBarClear" title="다른 건을 입력할 때는 이 값을 지우세요">이 값 삭제</button>${S.expBar.items.map(([k, v]) => `<button class="btn sm" data-act="copy" data-v="${esc(v)}" title="${esc(v)}">${esc(k)}</button>`).join('')}<span class="muted u-fs-12px">결의서입력에서 [결재상신]은 직접 누르세요</span></div>`;
     
     if (isMail) {
