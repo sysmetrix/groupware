@@ -153,5 +153,5 @@ export async function dfFetchSource(api, source, query) {
   const n = total !== null && total !== undefined && String(total).trim() !== '' ? Number(total) : NaN;
   total = Number.isSafeInteger(n) && n >= raw.length ? n : null;
   const unidentified = raw.filter(x => !dfResourceKey({...x, type: id === 'indexMail' ? 'mail' : id === 'indexFile' ? 'file' : id === 'board' || id === 'indexBoard' ? 'board' : 'doc', cat: x.cat || no})).length;
-  return {id, label, items, total, local, scope, page, scanned: raw.length, unidentified, more: raw.length > 0 && (total == null || (page - 1) * size + raw.length < total), partial: unidentified > 0 || raw.length === 0 && (total == null || total > (page - 1) * size), fingerprint: raw.map(x => x.docId || x.id || x.fileId || '').join('|')};
+  return {id, label, items, total, local, scope, page, scanned: raw.length, unidentified, more: raw.length > 0 && (total == null || (page - 1) * size + raw.length < total), partial: unidentified > 0 || raw.length === 0 && (total == null || total > (page - 1) * size), fingerprint: raw.map(x => dfResourceKey({...x, type: id === 'indexMail' ? 'mail' : id === 'indexFile' ? 'file' : id === 'board' || id === 'indexBoard' ? 'board' : 'doc', cat: x.cat || no}) || '?').join('|')};
 }

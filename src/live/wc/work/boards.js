@@ -102,6 +102,7 @@
     if (!wbLive()) return false;
     const st = dfState(), old = st.mode; st.mode = 'binder'; BND.want = String(key || ''); if (!BND.tree) BND.err = ''; // 앞서 실패했으면 다시 읽는다
     if (S.view === 'docs') renderMain(); else if (go('docs') === false) { st.mode = old; BND.want = ''; return false; }
+    if (BND.scope === 'share') { BND.scope = 'dept'; bndLoad(); return; }
     bndWant();
   }
   function bndWant() {

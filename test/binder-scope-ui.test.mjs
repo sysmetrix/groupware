@@ -22,7 +22,7 @@ function setup() {
   };
   vm.createContext(c);
   const source = read('boards.js');
-  vm.runInContext(source.slice(source.indexOf('  // ----- 기록물철별 문서')) + ';Object.assign(this, {BND, bndLoad, bndEnsure, bndScope, bndPick, bndHtml, bndDocs});', c);
+  vm.runInContext(source.slice(source.indexOf('  // ----- 기록물철별 문서')) + ';Object.assign(this, {BND, bndLoad, bndEnsure, bndScope, bndOpen, bndPick, bndHtml, bndDocs});', c);
   // wbLive/wbErr/wbMore belong to the shared board prelude, not a separate UI area.
   vm.runInContext('const wbLive = () => currentKey === getUserKey(); const wbErr = e => String(e.message || e); const wbMore = (total, got, last) => last > 0 && (total == null || got < total);', c);
   return {c, trees, docs, screens};
@@ -131,4 +131,10 @@ test('scope action is registered only in existing work actions and classified as
   assert.equal((actions.match(/HOME_ACTS\.bndScope\s*=/g) || []).length, 1);
   assert.match(actions, /HOME_ACTS\.bndScope = \(el, v\) => \{ bndScope\(v\); \};/);
   assert.match(actions, /bndScope는 NAV_AT\.docs.*거르는 동작/);
+});
+
+test('공유철 화면에서 대화의 부서철 링크를 열면 부서 범위를 다시 불러온다', async () => {
+  const {c, trees, docs} = setup(); const initial = c.bndScope('share'); trees[0].resolve([node('share')]); await initial;
+  c.bndOpen('dept-one'); assert.deepEqual(trees[1].options, {scope:'dept'}); trees[1].resolve([node('dept')]);
+  await new Promise(resolve=>setImmediate(resolve)); assert.equal(c.BND.key,'dept-one'); assert.equal(docs.length,1); assert.equal(docs[0].options.scope,'dept');
 });

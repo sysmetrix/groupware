@@ -51,3 +51,8 @@ test('메일은 보관함과 메일 번호를 함께 식별하고 색인만 조�
  const opt=[];const api={search:async (_kw,o)=>{opt.push(o);return {groups:{mail:{total:1,items:[{type:'mail',uid:'42',box:'INBOX',subject:'운영 안내'}]}}}}};
  const r=await R.dfFetchSource(api,{id:'indexMail'},q);assert.equal(opt[0].types[0],'mail');assert.equal(r.items.length,1);assert.equal(R.dfResourceKey(r.items[0]),'mail:INBOX:42');assert.notEqual(R.dfResourceKey({...r.items[0],box:'SENT'}),R.dfResourceKey(r.items[0]));assert.equal(R.dfResourceKey({...r.items[0],box:''}),'');
 });
+
+test('메일 페이지의 지문은 보관함과 번호로 만들어 서로 다른 쪽을 구분한다',async()=>{
+ const api={search:async(_k,o)=>({groups:{mail:{total:150,items:Array.from({length:50},(_,i)=>({type:'mail',box:'INBOX',uid:String((o.page-1)*50+i)}))}}})};
+ const a=await R.dfFetchSource(api,{id:'indexMail'},{...q,page:1});const b=await R.dfFetchSource(api,{id:'indexMail'},{...q,page:2});assert.notEqual(a.fingerprint,b.fingerprint);assert.equal(b.more,true);
+});
