@@ -70,8 +70,8 @@ export function kpiRelatedNos(text, year = 0) {
   const lines = String(text || '').normalize('NFKC').split(/\r?\n/), out = [];
   // 첫 번째 번호 단락 또는 그보다 앞의 '관련' 제목만 근거로 삼는다.
   const first = lines.findIndex(l => /^\s*\d{1,2}\s*[.)]/.test(l));
-  const plain = lines.findIndex(l => /^\s*관련/.test(l));
-  const at = plain >= 0 && (first < 0 || plain < first) ? plain : first >= 0 && /^\s*1\s*[.)].*관련/.test(lines[first]) ? first : -1;
+  const plain = lines.findIndex(l => /^\s*관련(?:\s*[:(]|\s*$)/.test(l));
+  const at = first >= 0 && /^\s*1\s*[.)].*관련/.test(lines[first]) ? first : plain >= 0 && (first < 0 || plain < first) ? plain : -1;
   if (at < 0) return out;
   const read = l => {
     const head = l.trim().replace(/^(?:1|[가-하])[.)]\s*/, '').replace(/^관련\s*[::(]?\s*/, '');
@@ -79,7 +79,7 @@ export function kpiRelatedNos(text, year = 0) {
       // 토큰 처음부터 부서명 전체를 읽는다. 공백이 있는 이름에서 뒷부분만 떼지 않는다.
       const part = token.trim(), hit = /^([\p{L}\p{N}·._() -]*?\p{L}[\p{L}\p{N}·._() -]*?-\d{1,10})(?![\d-])(?=\s*(?:[().]|호|와|과|$))/u.exec(part);
       if (!hit) continue;
-      const dated = /^\s*\((20\d{2})[.\s년/-]/.exec(part.slice(hit[0].length));
+      const dated = /^\s*(?:호\s*)?\((20\d{2})[.\s년/-]/.exec(part.slice(hit[0].length));
       if (year && dated && +dated[1] !== year) continue;
       const no = hit[1].trim();
       if (!out.includes(no)) out.push(no);

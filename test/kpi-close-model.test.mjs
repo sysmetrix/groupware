@@ -129,6 +129,9 @@ test('계획서 번호로 찾은 사업은 근거를 함께 말하고, 근거가
 test('관련 번호는 부서명 전체를 읽고 다른 연도와 뒤 단락의 번호를 거른다', () => {
   assert.deepEqual(kpiRelatedNos('1. 관련: 예시 청소년센터-12'), ['예시 청소년센터-12']);
   assert.deepEqual(kpiRelatedNos('1. 예시팀-12(2026. 2. 19.)호와 관련입니다.', 2027), []);
+  assert.deepEqual(kpiRelatedNos('1. 관련: 예시팀-12호(2026. 2. 19.)', 2027), []);
+  assert.deepEqual(kpiRelatedNos('1. 관련: 예시팀-12호(2027. 2. 19.)', 2027), ['예시팀-12']);
+  assert.deepEqual(kpiRelatedNos('관련 교육 결과보고\n1. 관련: 예시팀-12', 2027), ['예시팀-12']);
   assert.deepEqual(kpiRelatedNos('1. 예시팀-12(2027. 2. 19.)호와 관련입니다.', 2027), ['예시팀-12']);
   assert.deepEqual(kpiRelatedNos('1. 예시팀-12(2027-02-19)호와 관련입니다.', 2027), ['예시팀-12']);
   assert.deepEqual(kpiRelatedNos('1. 결과를 보고합니다.\n2. 관련 안내\n1. 예시팀-7호와 관련입니다.'), []);
