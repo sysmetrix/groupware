@@ -62,6 +62,67 @@ export function kpiSuggest(item, count) {
   return {value: null, why: `본문에서 ${item.unit || '값'}을 확인해 직접 적어 주세요.`};
 }
 
+/**
+ * 본문 첫머리의 '관련' 문서 번호. '1. 예시부서-12(2026. 2. 19.)호와 관련입니다.', '1. 관련: 예시부서-12', '1. 관련' 아래에 딸린 줄을 읽는다.
+ * 다른 줄에 나온 번호는 이 보고의 계획서라고 볼 근거가 없어 읽지 않는다.
+ */
+export function kpiRelatedNos(text, year = 0) {
+  const lines = String(text || '').normalize('NFKC').split(/\r?\n/), out = [];
+  // 첫 번째 번호 단락 또는 그보다 앞의 '관련' 제목만 근거로 삼는다.
+  const first = lines.findIndex(l => /^\s*\d{1,2}\s*[.)]/.test(l));
+  const plain = lines.findIndex(l => /^\s*관련(?:\s*[:(]|\s*$)/.test(l));
+  const at = first >= 0 && /^\s*1\s*[.)].*관련/.test(lines[first]) ? first : plain >= 0 && (first < 0 || plain < first) ? plain : -1;
+  if (at < 0) return out;
+  const read = l => {
+    const head = l.trim().replace(/^(?:1|[가-하])[.)]\s*/, '').replace(/^관련\s*[::(]?\s*/, '');
+    for (const token of head.split(/[,;]/)) {
+      // 토큰 처음부터 부서명 전체를 읽는다. 공백이 있는 이름에서 뒷부분만 떼지 않는다.
+      const part = token.trim(), hit = /^([\p{L}\p{N}·._() -]*?\p{L}[\p{L}\p{N}·._() -]*?-\d{1,10})(?![\d-])(?=\s*(?:[().]|호|와|과|$))/u.exec(part);
+      if (!hit) continue;
+      const dated = /^\s*(?:호\s*)?\((20\d{2})[.\s년/-]/.exec(part.slice(hit[0].length));
+      if (year && dated && +dated[1] !== year) continue;
+      const no = hit[1].trim();
+      if (!out.includes(no)) out.push(no);
+    }
+  };
+  read(lines[at]);
+  if (!out.length && /관련\s*[::]?\s*$/.test(lines[at])) for (const l of lines.slice(at + 1, at + 8)) { if (/^\s*\d{1,2}\s*[.)]/.test(l)) break; read(l); }
+  return out;
+}
+
+/** 직접 이은 문서별 관련 번호를 보관한다. 같은 계획서에 여러 보고를 이은 경우도 각각 보존한다. */
+export function kpiPlanRecord(records, record, on) {
+  const same = r => r && r.ym === record.ym && r.itemId === record.itemId && r.docNo === record.docNo;
+  const next = (Array.isArray(records) ? records : []).filter(r => r && !same(r));
+  if (on && Array.isArray(record.refs) && record.refs.length) next.push(record);
+  return next.slice(-300);
+}
+
+/** 현재 운영연도에서 아직 이은 문서만 근거로 삼는다. 보관 실패나 새로고침 뒤에도 해제된 연결은 쓰지 않는다. */
+export function kpiLearnedPlans(records, linksByMonth, year) {
+  const out = Object.create(null);
+  for (const r of Array.isArray(records) ? records : []) {
+    if (!r || typeof r.ym !== 'string' || !r.ym.startsWith(String(year) + '-') || !Array.isArray(r.refs)) continue;
+    const links = linksByMonth?.[r.ym]?.[r.itemId];
+    if (!Array.isArray(links) || !links.includes(r.docNo)) continue;
+    for (const no of r.refs) if (typeof no === 'string' && no && !((out[no] || []).includes(r.itemId))) (out[no] ||= []).push(r.itemId);
+  }
+  return out;
+}
+
+/**
+ * 결과보고의 '관련' 번호로 찾은 사업. 근거가 확인되는 것만 돌려주고 연결은 사람이 누른다.
+ * 근거: KPI 사업에 적힌 계획서 번호(plan) → 이 달 증빙 칸에 적힌 같은 번호(evidence) → 같은 계획서의 결과보고를 전에 내가 연결한 사업(mine).
+ * learned: {계획서 번호: [사업 id]}
+ * @returns {Map<string, {no: string, by: string}>} 사업 id → 근거
+ */
+export function kpiPlanMatches(nos, items, learned = {}) {
+  const plan = x => kpiEvidenceNos(String(x.planNumber || '').replace(/(\d)\s*호/g, '$1')), hit = new Map();
+  for (const [by, has] of [['plan', (x, no) => plan(x).includes(no)], ['evidence', (x, no) => kpiEvidenceNos(x.evidenceNumber).includes(no)], ['mine', (x, no) => Array.isArray(learned[no]) && learned[no].includes(x.id)]])
+    for (const x of items) for (const no of nos) if (!hit.has(x.id) && has(x, no)) hit.set(x.id, {no, by});
+  return hit;
+}
+
 const kpiWords = s => new Set((String(s || '').normalize('NFKC').replace(/20\d{2}년?|\d+월|결과|실적|보고|운영|사업|추진|계획|개최|알림/g, ' ').match(/[\p{L}]{2,}|\d+/gu) || []).flatMap(w => (w.length > 3 ? [w, w.slice(0, 2), w.slice(-2)] : [w])));
 /** 문서에 이을 사업 후보의 순서. 겹치는 말이 많은 순일 뿐 판정이 아니다(near 가 0이면 제목으로는 짐작할 수 없다). */
 export function kpiCandidates(doc, items) {

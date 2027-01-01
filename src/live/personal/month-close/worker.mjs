@@ -188,7 +188,7 @@ export function queueReply(data, month) {
       id: row.id, dept: text(row.dept, 40), deptName: text(row.deptName, 60), name: text(row.name),
       indicator: text(row.indicator, 40), indicatorName: text(row.indicatorName), unit: text(row.unit, 10),
       inputType: text(row.inputType, 40), status: text(row.status, 10), notApplicable: row.notApplicable === true,
-      value: Number.isFinite(row.value) ? row.value : null, evidenceNumber: text(row.evidenceNumber),
+      value: Number.isFinite(row.value) ? row.value : null, evidenceNumber: text(row.evidenceNumber), planNumber: text(row.planNumber, 50),
       submittedAt: text(row.submittedAt, 40), rejectReason: text(row.rejectReason, 500), href: url.pathname + url.search,
     });
   }
