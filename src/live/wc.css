@@ -4442,7 +4442,7 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc.navhide>#main{grid-column:2}
 #wc.navhide>.band{grid-column:2/-1}
 #wc.navhide>.nav-edge{display:block;position:fixed;top:52px;left:0;bottom:0;width:16px;z-index:25}
-#wc.navhide>#nav{position:fixed;grid-row:auto;grid-column:auto;top:58px;left:10px;bottom:12px;width:228px;z-index:26;padding:12px 10px 10px;border:1px solid var(--line2);border-radius:12px;background:var(--bg);box-shadow:var(--sh2);overflow-y:auto;transform:translateY(-14px) scaleY(.95);transform-origin:top left;opacity:0;visibility:hidden;pointer-events:none;transition:transform .18s var(--e-out),opacity .16s var(--e-out),visibility .18s}
+#wc.navhide>#nav{position:fixed;grid-row:auto;grid-column:auto;top:58px;left:10px;bottom:12px;width:72px;z-index:26;padding:8px 6px;border:1px solid var(--line2);border-radius:12px;background:var(--bg);box-shadow:var(--sh2);overflow-y:auto;transform:translateY(-14px) scaleY(.95);transform-origin:top left;opacity:0;visibility:hidden;pointer-events:none;transition:transform .18s var(--e-out),opacity .16s var(--e-out),visibility .18s}
 #wc.navhide.nav-peek>#nav{transform:translateY(0) scaleY(1);opacity:1;visibility:visible;pointer-events:auto}
 }
 @media (prefers-reduced-motion:reduce){#wc.navhide>#nav{transition:none;transform:none}}
@@ -4519,3 +4519,36 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc .nve-rows kbd.off{color:var(--muted);border-style:dashed}
 #wc .nav-modes .nve-go{margin-right:auto}
 #wc.navmini .nav-modes .nve-go{display:none}
+
+/* 호버 드로어는 본문 폭을 유지하면서 기존 72px 좁은 메뉴와 같은 구성을 쓴다. */
+@media (min-width:901px){
+#wc.navhide nav{padding:8px 6px}
+#wc.navhide nav a{position:relative;flex-direction:column;justify-content:center;gap:2px;min-height:48px;padding:4px 2px}
+#wc.navhide nav .nav-label{display:none}
+#wc.navhide nav .nav-g{margin-bottom:6px;border-bottom:0;padding-bottom:0}
+#wc.navhide nav .nav-g+.nav-g{border-top:1px solid var(--line);padding-top:6px}
+#wc.navhide nav a .lb{display:block;flex:none;max-width:100%;font-size:12px;line-height:1.2;letter-spacing:-.04em;text-align:center}
+#wc.navhide nav a .n{position:absolute;top:2px;right:5px;width:max-content;min-width:18px;height:18px;white-space:nowrap;margin:0;padding:0 5px;background:var(--pri);color:var(--pri-fg);box-shadow:0 0 0 2px var(--bg)}
+#wc.navhide nav a .n.hot{background:var(--hi);color:var(--pri-fg)}
+#wc.navhide nav a .n.ref{background:var(--card);color:var(--pri);box-shadow:0 0 0 2px var(--bg),inset 0 0 0 1.5px var(--pri)}
+#wc.navhide nav .foot{display:block}
+#wc.navhide nav .foot .navver{flex-direction:column;justify-content:center;min-height:38px;padding:4px 0}
+#wc.navhide nav .foot .navver .vs,#wc.navhide nav .foot .navver small{display:none}
+#wc.navhide nav .foot .navver b{font-size:12px}
+#wc.navhide .nav-ap-toggle,#wc.navhide .nav-ap-sub{display:none}
+#wc.navhide .nav-ap-row>a{padding-right:2px}
+#wc.navhide nav .foot .navver .vv{display:none}
+#wc.navhide nav .foot .navver .vl{flex-direction:column;gap:3px}
+#wc.navhide nav .foot .navver b{white-space:nowrap}
+#wc.navhide .nav-modes{position:relative;justify-content:center;gap:4px;margin:-4px 0 4px;padding:0}
+#wc.navhide .nav-modes button{position:static}
+#wc.navhide .nav-modes button.on{display:none}
+#wc.navhide .nav-modes button[data-tip]:is(:hover,:focus-visible)::after{left:0;right:0;width:auto;padding:4px 2px;white-space:normal;text-align:center}
+#wc.navhide nav a .hk{position:absolute;top:4px;left:5px;margin:0}
+#wc.navhide nav a .hk{top:3px;left:3px}
+/* 건수와 단축키를 서로 다른 줄에 두고 긴 건수는 안내에서 전체를 확인한다. */
+#wc.navhide nav a:has(.n){min-height:66px;padding-bottom:22px}
+#wc.navhide nav a .n{top:auto;bottom:1px;right:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#wc.navhide .nav-modes .nve-go{display:none}
+@media(max-height:740px){#wc.navhide nav a{min-height:48px;padding:4px 2px;gap:2px}#wc.navhide nav a:has(.n){min-height:66px;padding-bottom:22px}#wc.navhide nav .nav-g{margin-bottom:4px;padding-bottom:4px}#wc.navhide nav .nav-g+.nav-g{padding-top:4px}#wc.navhide nav .foot .navver{min-height:36px}}
+}

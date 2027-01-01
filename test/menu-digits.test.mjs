@@ -10,14 +10,17 @@ const cut = (src, from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.
 test('메뉴 숫자: 1~9는 메뉴, 0은 즐겨찾기, 즐겨찾기 목록이 열려 있으면 그 순서를 연다', () => {
   const log = [], S = {menuOpen: '', settings: {}}, c = vm.createContext({
     S, R: {navMenuModel}, go: id => log.push('go:' + id), closeOverlay: () => { log.push('close'); S.menuOpen = ''; },
-    favList: () => [{id: 'a'}, {id: 'b'}], favGo: id => log.push('fav:' + id), HOME_ACTS: {favMenu: el => log.push('menu:' + el.name)},
-    root: {querySelectorAll: () => [{name: 'hidden', getClientRects: () => []}, {name: 'star', getClientRects: () => [1]}]},
+    favList: () => [{id: 'a'}, {id: 'b'}], favGo: id => log.push('fav:' + id), HOME_ACTS: {favMenu: el => log.push('menu:' + (el?.name || 'current'))},
+    getComputedStyle: el => ({visibility: el.name === 'hidden' ? 'hidden' : 'visible'}),
+    root: {querySelectorAll: () => [{name: 'hidden', getClientRects: () => [1]}, {name: 'star', getClientRects: () => [1]}]},
   });
   vm.runInContext(cut(read('core/timers-keys.js'), '  function menuDigit(n) {', '  function handleKey(e) {'), c);
   c.menuDigit(2); c.menuDigit(0); S.menuOpen = 'fav'; c.menuDigit(9); c.menuDigit(2); S.menuOpen = 'fav'; c.menuDigit(0);
   assert.deepEqual(log, ['go:monitor', 'menu:star', 'close', 'fav:b', 'close']);
   log.length = 0; S.settings = {navOrder: ['approval', 'today'], navHidden: ['monitor']}; c.menuDigit(2); c.menuDigit(3);
   assert.deepEqual(log, ['go:approval', 'go:today']);
+  log.length = 0; c.root.querySelectorAll = () => [{name: 'hidden', getClientRects: () => [1]}]; c.menuDigit(0);
+  assert.deepEqual(log, ['menu:current']);
 });
 
 test('메뉴 순서·숨기기: 홈과 설정은 고정, 모르는 값은 버리고 새 메뉴는 뒤에 붙는다', () => {

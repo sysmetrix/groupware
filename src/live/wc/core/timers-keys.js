@@ -123,7 +123,7 @@
       if (f) favGo(f.id);
       return;
     }
-    if (!n) { if (typeof favList === 'function') HOME_ACTS.favMenu([...root.querySelectorAll('header .fav-hb, #nav .fav-star')].find(x => x.getClientRects().length)); return; }
+    if (!n) { if (typeof favList === 'function') HOME_ACTS.favMenu([...root.querySelectorAll('header .fav-hb, #nav .fav-star')].find(x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden')); return; }
     const id = R.navMenuModel(S.settings).ids[n - 1];
     if (!id) return;
     if (typeof usageNote === 'function') usageNote('act', 'keyNum');

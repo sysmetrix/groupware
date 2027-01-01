@@ -320,7 +320,7 @@
       clearTimeout(navPeekTimer);
       navPeekTimer = setTimeout(() => {
         if (!wcEl.classList.contains('nav-peek')) return;
-        if (nv.contains(root.activeElement) || f.contains(root.activeElement) || S.menuOpen === 'fav') return;
+        if (nv.contains(root.activeElement) || f.contains(root.activeElement) || S.menuOpen === 'fav' || (root.querySelector('.fav-dlg') && typeof lastOverlayFocus !== 'undefined' && lastOverlayFocus && nv.contains(lastOverlayFocus))) return;
         navPeekSet(false);
       }, ms);
     };
@@ -354,7 +354,7 @@
       const a = e.target.closest('a');
       navFlyHide();
       navFlyMute = a ? navFlyKey(a) : '';
-      if (a && canPeek()) { clearTimeout(navPeekTimer); navPeekSet(false); }
+      if (a && canPeek() && !['favMenu', 'favManage'].includes(a.dataset.act)) { clearTimeout(navPeekTimer); navPeekSet(false); }
     });
     f.addEventListener('click', e => { if (e.target.closest('button')) { navFlyHide(); if (canPeek()) { clearTimeout(navPeekTimer); navPeekSet(false); } } }); }
   // 휴대폰 폭에서는 메뉴가 아래 한 줄이라 뒤쪽 메뉴가 가려진다. 메뉴가 바뀌면 지금 메뉴를 가운데로, 아니면 밀어 둔 자리 그대로.
@@ -416,7 +416,7 @@
       const vs = navM.custom ? ids.map(id => topViews.find(v => v.id === id)).filter(Boolean) : topViews.filter(v => ids.includes(v.id) || (gi === groups.length - 1 && !grouped.has(v.id)));
       return vs.length ? `<div class="nav-g" role="group"${label ? ` aria-label="${label}"` : ''}>${label ? `<div class="nav-label">${label}</div>` : ''}${vs.map(item).join('')}</div>` : '';
     }).join('');
-    const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
+    const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav', modeFocused = root.activeElement?.closest('#nav .nav-modes button');
     const top = nav.scrollTop, left = nav.scrollLeft;
     // 같은 메뉴면 다시 그리지 않는다(자동 새로고침·탭 복귀 때 메뉴 깜빡임 방지). 초점과 스크롤도 그대로 남는다.
     if (!htmlSet(nav, navGroups + '<div class="nav-end">' + (settingsView ? item(settingsView) : '') + (typeof favNavHtml === 'function' ? favNavHtml() : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
@@ -424,7 +424,8 @@
     if (typeof favBack === 'function') favBack();
     nav.scrollTop = top; navRow(nav, left);
     if (navFlyId && !$('#navFly').contains(root.activeElement)) { const a = [...nav.querySelectorAll('a')].find(x => navFlyKey(x) === navFlyId); if (a) navFlyShow(a); else navFlyHide(); } // 건수가 바뀌면 열린 안내도 맞춘다
-    if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
+    if (modeFocused) nav.querySelector(`.nav-modes button[data-act="${modeFocused.dataset.act}"]${modeFocused.dataset.v ? `[data-v="${modeFocused.dataset.v}"]` : ''}`)?.focus({preventScroll: true}); // 초점을 잃으면 호버 메뉴가 닫힌다
+    else if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
   }
   // 붙박이 옆 칸은 본 칸 끝까지, 본 칸이 더 길면 화면에 보이는 데까지만 키운다(맨 위에서 아래가 잘리지 않고, 내려가면 따라 늘어난다).
