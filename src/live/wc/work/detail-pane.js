@@ -233,13 +233,16 @@
     return ok;
   }
   // v1.170: 원본 화면이 열렸는데 오류 화면이거나 끝까지 빈 화면이면 알리고 진단에 남긴다(그룹웨어 주소·화면 구조가 바뀐 흔적). 권한 없음은 문서 상태라 안내만 한다.
-  function paneContractNote(text, tries) {
+  // 늦게 뜬 화면은 경고를 거두고 원래 안내(입력 중)로 되돌린다.
+  function paneContractNote(text, tries, drawn = false) {
     if (typeof contractNote !== 'function') return;
-    const ck = contractNote('paneOpen', {text, tries, max: 8});
+    const ck = contractNote('paneOpen', {text, tries, max: 8, drawn});
     const b = $('#dirtyNote');
     if (!b) return;
+    if (b.__dirtyHtml === undefined) b.__dirtyHtml = b.innerHTML;
+    if (ck.ok && ck.pane !== 'denied' && b.innerHTML.includes('retryOriginal')) { b.innerHTML = b.__dirtyHtml; b.style.display = S.pane.dirty ? 'block' : 'none'; }
     if (ck.pane === 'denied') { b.style.display = 'block'; b.innerHTML = `${ic('alert')} 이 문서를 열람할 권한이 없거나 이미 삭제된 문서입니다.`; }
-    else if (!ck.ok) { b.style.display = 'block'; b.innerHTML = `${ic('alert')} 그룹웨어 원래 화면이 제대로 열리지 않았습니다(${esc(ck.issues[0].detail)}). 그룹웨어가 바뀌었을 수 있습니다. <button class="btn sm" data-act="retryOriginal">다시 시도</button>`; }
+    else if (!ck.ok && !b.innerHTML.includes('retryOriginal')) { b.style.display = 'block'; b.innerHTML = `${ic('alert')} 그룹웨어 원래 화면이 제대로 열리지 않았습니다(${esc(ck.issues[0].detail)}). 그룹웨어가 바뀌었을 수 있습니다. <button class="btn sm" data-act="retryOriginal">다시 시도</button>`; }
   }
   // 지금 열린 원문이 고른 항목의 문서일 때만 그 문서 날짜를 준다(연도 없는 기한의 기준). 다른 문서를 열었으면 ''.
   function paneDocDate(url) {
@@ -247,10 +250,17 @@
     const d = !s ? null : s.type === 'action' ? selectedAction() : s.type === 'doc' ? findDoc(s.kind, s.docId) || (S.apMore?.[s.kind] || []).find(x => x.docId === s.docId) : s.type === 'search' ? s.item : null;
     return d && d.url && paneUrlSafe(d.url) === url ? d.when || d.date || '' : '';
   }
+  // 글자가 없어도 그림(붙임 미리보기)으로 그려졌거나 다른 주소라 읽을 수 없는 화면은 빈 화면이 아니다.
+  function paneDrawn(doc) {
+    if (!doc) return true;
+    for (const e of doc.querySelectorAll('img,canvas,embed,object,video')) { const b = e.getBoundingClientRect(); if (b.width >= 120 && b.height >= 120) return true; }
+    for (const i of doc.querySelectorAll('iframe')) { const b = i.getBoundingClientRect(); if (b.width < 120 || b.height < 120) continue; let d = null; try { d = i.contentDocument; } catch {} if (paneDrawn(d)) return true; }
+    return false;
+  }
   // After the user opens a document, read its text (same origin) and pull out deadlines.
   function scanFrame(f, url, tries = 0) {
     if (!f.isConnected || url !== S.pane.url) return;
-    let text = '';
+    let text = '', drawn = false;
     try {
       const fd = f.contentDocument;
       if (fd && (fd.querySelector('input[type="password"]') || /#\/?login/i.test(fd.location?.hash || ''))) {
@@ -259,7 +269,7 @@
         return;
       }
       const collect = doc => { if (!doc || !doc.body) return; text += '\n' + doc.body.innerText; for (const ta of doc.querySelectorAll('textarea,input[type=text],input:not([type])')) text += '\n' + (ta.value || ''); for (const inner of doc.querySelectorAll('iframe')) { try { collect(inner.contentDocument); } catch {} } };
-      collect(fd);
+      collect(fd); drawn = paneDrawn(fd);
     } catch { return; }
     // Detect interlocked document error (연동본문 데이터 조회 실패)
     if (text.includes('연동본문 데이터 조회 실패') || (text.includes('연동본문') && text.includes('실패'))) {
@@ -273,8 +283,12 @@
       toast('이 양식은 근태관리/회계 화면에서 상신해야 하는 연동 양식입니다. 관련 화면(근태신청/전체양식)을 이용하세요.');
       return;
     }
-    if (text.replace(/\s/g, '').length < 80 && tries < 8 && !/권한이 없/.test(text)) { setTimeout(() => scanFrame(f, url, tries + 1), 1200); return; }
-    paneContractNote(text, tries);
+    const short = text.replace(/\s/g, '').length < 80 && !/권한이 없/.test(text);
+    // 회계 화면처럼 20초 넘게 걸리는 것도 있다. '불러오는 중'이면 40초쯤까지 기다리고, 경고를 띄운 뒤에도 잠시 더 보다가 내용이 오면 거둔다.
+    const busy = short && /loading|로딩|불러오는 중/i.test(text);
+    if (short && tries < (busy ? 34 : 8)) { setTimeout(() => scanFrame(f, url, tries + 1), 1200); return; }
+    paneContractNote(text, tries, drawn);
+    if (short && !drawn && tries < 60) setTimeout(() => scanFrame(f, url, tries + 1), 1200);
     const deadlines = R.extractAllDeadlines(text, new Date(), {ref: paneDocDate(url)}).filter(x => x.dday >= -1 && x.dday <= 120);
     const flat = text.replace(/\s+/g, ' ');
     const asks = (flat.match(/[^.。]*?(?:제출|회신|요청|협조|참석|신청)[^.。]{0,60}(?:바랍니다|주시기|요청드|부탁)/g) || []).slice(0, 3);
