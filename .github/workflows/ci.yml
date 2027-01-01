@@ -1,7 +1,10 @@
 name: CI
 on:
   push:
+    # 배포 게이트는 main push CI를 요구한다. 기능 브랜치는 PR에서만 자동 검사한다.
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

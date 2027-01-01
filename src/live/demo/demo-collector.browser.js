@@ -41,15 +41,15 @@
   const KPI_DEMO = new URLSearchParams(location.search).get('kpi') || '';
 const KPI_NOW = new Date(Date.now() + 9 * 36e5), KPI_Y = KPI_NOW.getUTCFullYear(), KPI_M = KPI_NOW.getUTCMonth() + 1;
 function kpiDemoDocs() {
-  const d = (id, title, off, line, more = {}) => ({id, no: `${ME.deptName}-${id}`, title, date: at(off, '10:00'), in: false, sent: false, inside: false, form: '일반기안문', who: '정민재', duty: '대리', key: 'k1', task: '사업 운영', from: '', to: '', secret: false, url: LINKS.doc({title}), body: `1. 관련: 내부 계획\n2. 위 사업의 결과를 아래와 같이 보고합니다.\n  가. ${line}\n  나. 장소: 다목적홀\n  다. 참여인원: 24명\n\n(둘러보기용으로 지어낸 본문입니다.)`, ...more});
+  const d = (id, title, off, line, ref = '', more = {}) => ({id, no: `${ME.deptName}-${id}`, title, date: at(off, '10:00'), in: false, sent: false, inside: false, form: '일반기안문', who: '정민재', duty: '대리', key: 'k1', task: '사업 운영', from: '', to: '', secret: false, url: LINKS.doc({title}), body: `1. ${ref ? `${ME.deptName}-${ref}(${KPI_Y}. 1. 5.)호와 관련입니다.` : '관련: 내부 계획'}\n2. 위 사업의 결과를 아래와 같이 보고합니다.\n  가. ${line}\n  나. 장소: 다목적홀\n  다. 참여인원: 24명\n\n(둘러보기용으로 지어낸 본문입니다.)`, ...more});
   const pm = KPI_M === 1 ? 12 : KPI_M - 1, py = KPI_M === 1 ? KPI_Y - 1 : KPI_Y;
-  return [d('8801', '청소년 정책 워크숍 결과보고', 0, `일시: ${KPI_Y}. ${KPI_M}. 1. 14:00`), d('8802', '마을 진로탐험대 운영 결과보고', 0, `기간: ${py}. ${pm}. 3. ~ ${pm}. 28.`), d('8803', '이용자 만족도 조사 결과 보고', 0, '조사 개요는 붙임과 같음'), d('8804', '참여기구 연합 활동 결과보고', 0, `일시: ${KPI_Y}. ${KPI_M}. 2. 10:00`), d('8805', '자원봉사 교육 운영 계획', 0, `일시: ${KPI_Y}. ${KPI_M}. 20. 10:00`)];
+  return [d('8801', '청소년 정책 워크숍 결과보고', 0, `일시: ${KPI_Y}. ${KPI_M}. 1. 14:00`, '8700'), d('8802', '마을 진로탐험대 운영 결과보고', 0, `기간: ${py}. ${pm}. 3. ~ ${pm}. 28.`, '8701'), d('8803', '이용자 만족도 조사 결과 보고', 0, '조사 개요는 붙임과 같음'), d('8804', '참여기구 연합 활동 결과보고', 0, `일시: ${KPI_Y}. ${KPI_M}. 2. 10:00`), d('8805', '자원봉사 교육 운영 계획', 0, `일시: ${KPI_Y}. ${KPI_M}. 20. 10:00`), d('8806', '정책 제안 발표회 결과보고', 0, `일시: ${KPI_Y}. ${KPI_M}. 3. 15:00`, '8700')];
 }
 function kpiDemoQueue(month) {
   const m = month || KPI_M, next = new Date(Date.UTC(KPI_Y, m, 10)).toISOString().slice(0, 10), out = [];
   const add = (dept, deptName, name, indicator, indicatorName, unit, status = '미입력', value = null, more = {}) => out.push({id: 'p' + out.length, dept, deptName, name, indicator, indicatorName, unit, inputType: 'numeric', status, notApplicable: false, value, evidenceNumber: '', submittedAt: '', rejectReason: '', href: `/kpi?highlight=p${out.length}&month=${m}`, ...more});
   const mine = (...a) => add('A', ME.deptName, ...a);
-  mine('청소년 정책 워크숍 운영', '2-2-3', '정책 제안 건수', '건'); mine('마을 진로탐험대', '1-1-2', '프로그램 운영 횟수', '회'); mine('이용자 만족도 조사', '관리-1', '이용자 만족도', '점');
+  mine('청소년 정책 워크숍 운영', '2-2-3', '정책 제안 건수', '건'); mine('마을 진로탐험대', '1-1-2', '프로그램 운영 횟수', '회', '미입력', null, {planNumber: `${ME.deptName}-8701`}); mine('이용자 만족도 조사', '관리-1', '이용자 만족도', '점');
   mine('참여기구 연합 활동', '0-1', '참여 인원', '명', '반려', 24, {evidenceNumber: `${ME.deptName}-8804`, rejectReason: '참여 인원에 운영진이 포함되어 있습니다. 명단을 확인해 주세요.', href: `/headcount?highlight=p3&month=${m}`});
   mine('자원봉사 교육', '3-1-4', '교육 수료율', '%', '입력', 92.5, {evidenceNumber: `${ME.deptName}-8805`}); mine('청소년 동아리 지원', '1-2-1', '지원 동아리 수', '건', '입력', 6);
   const names = ['시설운영팀', '상담복지팀', '활동진흥팀', '미래교육팀'];
