@@ -22,8 +22,10 @@ test('접은 메뉴와 좁은 창에서도 GW 비서 이름을 표시한다', ()
   assert.match(css, /prefers-reduced-motion:reduce\)\{#wc header \.home:hover \.logo\{transform:none\}/);
 });
 
-test('본문을 내리면 머리줄에 그림자가, 검색칸에 초점이 가면 고리가 생긴다', () => {
+test('머리줄은 바탕과 이어져 그림자가 없고 본문만 둥근 면이며, 검색칸에 초점이 가면 고리가 생긴다', () => {
   assert.match(events, /root\.addEventListener\('scroll', e => \{ const m = e\.target; if \(!m \|\| m\.id !== 'main'\) return;/);
-  assert.match(css, /#wc header\.scrolled\{box-shadow:/);
+  assert.doesNotMatch(css, /header\.scrolled\{/);
+  assert.match(css, /#wc>header\{background:transparent;border:0\}/);
+  assert.match(css, /#wc>#main\{background:var\(--card\);border-radius:var\(--r-page\)/);
   assert.match(css, /#wc header \.srch:focus-within\{box-shadow:0 0 0 2px var\(--accent-soft\)/);
 });
