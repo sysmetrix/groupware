@@ -841,15 +841,15 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
    이 구획이 마지막이라 앞 구획의 토큰과 규칙을 덮어쓴다. 색은 여기 토큰만 쓴다. 글자 12px 이상.
    움직임은 두 가지뿐: 화면을 바꿨을 때 한 번의 등장, 사용자가 누른 것에 대한 응답. (wc/core/motion.js가 .m-* 클래스를 붙인다)
    ===================================================================== */
-.wc{--bg:#f6f6f4;--card:#fff;--white:#fff;--ico-dark:#303030;--fg:#171717;--muted:#555555;--fg-secondary:#444444;--line:#e6e6e3;--line2:#ccccca;--soft:#f2f2f0;--sel:#ededeb;
+.wc{--bg:#f3f3f1;--card:#fff;--white:#fff;--ico-dark:#303030;--fg:#171717;--muted:#555555;--fg-secondary:#444444;--line:#ecebe8;--line2:#dddcd8;--soft:#f5f5f3;--sel:#ededeb;
  --accent:#303030;--accent2:#303030;--accent3:#303030;--grad:#353535;--accent-soft:#eeeeec;--leave-soft:#eaf4f6;--accent-text:#303030;--pri:#202124;--pri-h:#101113;--pri-fg:#fff;
  --lv-change:#7a5fc4;--hi:#c9252f;--hi-soft:#fdecee;--md:#8f5e00;--md-soft:#fff3d4;--ok:#0d7a4e;--ok-soft:#e2f5eb;--ok-text:#085a38;--hi-text:#a3161f;--md-text:#6b4500;--hl:#cfe6ec;--ev-red:#a31a20;--ev-indigo:#3436a8;--ev-blue:#1749a8;--ev-amber:#6b4500;--ev-violet:#5630b0;--ev-green:#075c3e;--batch-bg:#fffbea;--batch-line:#f0d68a;--mark-bg:#fff1a8;--ext-default:#6b7a90;--ext-doc:#3c5ad6;--ext-hwp:#2b7de9;--ext-pdf:#d93025;--ext-ppt:#e8710a;--ext-xls:#1e7e34;--ext-zip:#7b5cd6;--hit-bg:#fef08a;--hit-ink:#0f172a;--hit-cur:#f59e0b;--brand-deep:#234e5e;--brand-mid:#20596c;--bad-line:#f3b8b2;--dot-red:#ff5252;--hb-hover:#e8eefc;--toast-line:#9cc0ff;
- --r:12px;--navW:228px;--sh:none;--sh-sm:0 1px 2px rgba(17,27,32,.06);--sh2:0 24px 56px -20px rgba(17,27,32,.32),0 0 0 1px rgba(17,27,32,.05);
+ --r:20px;--r-page:28px;--r-cell:18px;--r-item:14px;--sh-page:0 1px 2px rgba(20,20,18,.03),0 18px 40px -28px rgba(20,20,18,.18);--sh-on:0 1px 2px rgba(20,20,18,.06),0 6px 14px -9px rgba(20,20,18,.26);--navW:228px;--sh:none;--sh-sm:0 1px 2px rgba(17,27,32,.06);--sh2:0 24px 56px -20px rgba(17,27,32,.32),0 0 0 1px rgba(17,27,32,.05);
  --card-hover:rgba(17,27,32,.03);--bg-subtle:rgba(17,27,32,.055);
  --e-out:cubic-bezier(.2,.8,.2,1);--e-pop:cubic-bezier(.16,1,.3,1);--t1:.12s;--t2:.22s;--t3:.42s;
  background:var(--card);font-family:var(--bwyfgw-font,"Noto Sans KR","NotoSans","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif);letter-spacing:-.01em;font-variant-numeric:tabular-nums;
  grid-template-columns:var(--navW) minmax(0,1fr);grid-template-rows:52px auto 1fr}
-.wc.dark{--bg:#151515;--card:#202020;--fg:#eeeeee;--muted:#b2b2b2;--fg-secondary:#cccccc;--line:#383838;--line2:#555555;--soft:#292929;--sel:#343434;
+.wc.dark{--sh-page:0 1px 2px rgba(0,0,0,.3),0 18px 40px -28px rgba(0,0,0,.7);--sh-on:0 1px 2px rgba(0,0,0,.4),0 6px 14px -9px rgba(0,0,0,.8);--bg:#151515;--card:#202020;--fg:#eeeeee;--muted:#b2b2b2;--fg-secondary:#cccccc;--line:#383838;--line2:#555555;--soft:#292929;--sel:#343434;
  --accent:#d0d0d0;--accent2:#d0d0d0;--accent3:#d0d0d0;--grad:#999999;--accent-soft:#333333;--leave-soft:#16323b;--accent-text:#dddddd;--pri:#d5d7dc;--pri-h:#eef0f2;--pri-fg:#17181a;
  --lv-change:#b9a6f2;--hi:#ff8d8d;--hi-soft:#3d1d20;--md:#efc572;--md-soft:#3b3015;--ok:#7fd4a6;--ok-soft:#173326;--ok-text:#a5e6c4;--hi-text:#ffb8b8;--md-text:#f5d595;--hl:#1f4a58;--ev-red:#ff9fa3;--ev-indigo:#b7bcff;--ev-blue:#9cc6ff;--ev-amber:#ffd28a;--ev-violet:#c9b8ff;--ev-green:#7be6b8;--batch-bg:#3a3220;--batch-line:#5a4718;--mark-bg:#5c4d00;--ink-warn:#16181b;--ink-accent:#16191f;--ink-danger:#1a0b0b;--sw-knob:#10202a;
  --sh-sm:0 1px 2px rgba(0,0,0,.4);--sh2:0 24px 56px -20px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.05);--card-hover:rgba(255,255,255,.03);--bg-subtle:rgba(255,255,255,.06);background:var(--card)}
@@ -2718,7 +2718,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 
 @keyframes brandSpin{to{transform:rotate(360deg)}}
 
-#wc header{transition:box-shadow .2s}#wc header.scrolled{box-shadow:0 8px 18px -14px rgba(17,27,32,.45)}
+
 
 /* v1.106.9 다가오는 일정·기한 아젠다: 날짜별 묶음. 왼쪽 날짜 블록 + 오른쪽 항목(종류별 왼쪽 띠) */
 .wc .ag{display:flex;flex-direction:column;margin-top:6px}
@@ -4554,3 +4554,49 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 :is(#wc.navmini,#wc.navhide) nav a .hk{top:5px;left:4px;min-width:0;height:auto;padding:0;border:0;background:none;color:var(--muted);font-weight:500}
 :is(#wc.navmini,#wc.navhide) nav a .n{top:2px;right:1px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis}
 }
+
+/* === 바탕 하나, 종이 한 장(v1.293) ===
+   머리줄·메뉴는 바탕과 잇고 본문만 둥근 흰 면으로 얹는다. 곡선은 토큰 네 단계(--r-page 본문, --r 패널·창, --r-cell 메뉴 칸, --r-item 작은 칸)와 알약만 쓴다.
+   그림자는 본문·현재 선택·떠 있는 창에만 둔다. */
+#wc{background:var(--bg)}
+#wc>header{background:transparent;border:0}
+#wc>#nav{background:transparent;border:0}
+#wc>#main{background:var(--card);border-radius:var(--r-page);margin:0 12px 12px 4px;outline:0;box-shadow:var(--sh-page);padding:34px 44px 72px;--mpt:34px}
+#wc #nav .nav-g,#wc #nav .nav-g+.nav-g,#wc #nav .nav-end{border:0}
+@media(min-width:641px){#wc #nav .nav-g+.nav-g{padding-top:14px}}
+#wc #nav a{border-radius:var(--r-cell);border-color:transparent;transition:background .18s var(--e-out),box-shadow .18s var(--e-out)}
+#wc #nav a.on{background:var(--card);box-shadow:var(--sh-on)}
+#wc header .srch{border-radius:999px;border-color:transparent}
+@media(min-width:481px){#wc header .srch{background:var(--card);height:38px;padding-left:16px}}
+#wc header .srch input{background:transparent}
+#wc header .hb{border-radius:999px}
+#wc .pgh h1,#wc .hm h1{font-size:24px;letter-spacing:-.035em;font-weight:700}
+#wc .seg{border-radius:999px;padding:3px;border:0;background:var(--soft)}
+#wc .seg button{border-radius:999px;border:0;transition:background .18s var(--e-out),box-shadow .18s var(--e-out)}
+#wc .seg button.on{box-shadow:var(--sh-on)}
+#wc.dark .seg button.on{background:var(--sel)}
+#wc.dark #nav a.on{background:var(--soft)}
+#wc :is(.btn,.ch-btn,.chip,.bdg),#wc #hm :is(.hm-link,.hm3-act,.wx-btn),#wc :is(.hm-card,.hm-empty,.wx-note,.hmp-cta) .hm-link{border-radius:999px}
+#wc .btn:not(.primary):not(.ghost):not(.done-btn){border-color:var(--line2)}
+#wc :is(.inp,input.f,select.f):not(textarea,[type=checkbox],[type=radio]),#wc .td-date-btn{border-radius:999px;border-color:var(--line2);padding-left:16px}
+#wc :is(textarea,textarea.inp,textarea.f){border-radius:var(--r-item);padding-left:14px}
+#wc .cal{border-radius:var(--r);border-color:var(--line);overflow:clip}
+#wc .cal .c{border-radius:0;border-color:var(--line)}
+#wc .cal .c.sel,#wc .cal .c.on,#wc .cal .c.today{border-radius:var(--r-item)}
+#wc .cal .c .ev{color:var(--fg)}
+@media(min-width:641px){#wc .cal .c .ev{border-radius:8px}}
+#wc .cal-day{border-radius:var(--r);background:var(--soft)}
+#wc .att .c,#wc .att-preview-item{border-radius:var(--r-item)}
+#wc .att-day-preview{border-radius:var(--r);box-shadow:none;border-color:var(--line)}
+#wc .att-sum,#wc .att-today,#wc .att-chk,#wc #main [role=status]{border-radius:var(--r-cell)}
+#wc :is(.att-choices,.acct-seg,.acct-opt),#wc .att-choice span{border-radius:999px}
+#wc :is(.card,.card2,.box){border-radius:var(--r)}
+#wc .set{border-radius:var(--r)}
+#wc .set>*,#wc .hm3-row{border-radius:0}
+#wc table th{background:var(--card)}
+/* 떠 있는 것도 같은 곡선 */
+#wc :is(.dlg,.menu,.srch-pop,.toast),#wc>#pane{border-radius:var(--r)}
+#wc .menu .mi,#wc .nav-fly,#wc .new-action{border-radius:var(--r-item)}
+@media(max-width:900px){#wc nav a .hk{top:5px;left:4px;min-width:0;height:auto;padding:0;border:0;background:none;color:var(--muted);font-weight:500}}
+@media(max-width:1050px){#wc>#main{margin:0 8px 8px 2px;padding:24px 22px 48px;--mpt:24px}}
+@media(max-width:640px){#wc>#main{margin:0 6px 6px;border-radius:var(--r);padding:18px 14px 40px;--mpt:18px}}
