@@ -4006,6 +4006,10 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 #wc header .hb.back{overflow:visible}
 #wc header .fav-hb{display:none}
 #wc.fav-head header .fav-hb{display:inline-flex}
+#wc header .srch{border-radius:999px;border-color:transparent}
+@media(min-width:481px){#wc header .srch{background:var(--card);height:38px;padding-left:16px}}
+#wc header .srch input{background:transparent}
+#wc header .hb{border-radius:999px}
 /* 휴대폰 폭: 검색은 돋보기 단추로 두고, 누르면(초점이 가면) 머리줄 전체 폭으로 펼친다. 글자를 키우면 640px까지도 자리가 모자라 같은 모양을 쓴다 */
 @media(max-width:480px){
 #wc header .srch{flex:0 0 36px;width:36px;padding:0;margin-left:auto;justify-content:center;position:relative;background:transparent;cursor:pointer}
@@ -4566,10 +4570,6 @@ header .srch:focus-within input::placeholder{color:var(--muted)}
 @media(min-width:641px){#wc #nav .nav-g+.nav-g{padding-top:14px}}
 #wc #nav a{border-radius:var(--r-cell);border-color:transparent;transition:background .18s var(--e-out),box-shadow .18s var(--e-out)}
 #wc #nav a.on{background:var(--card);box-shadow:var(--sh-on)}
-#wc header .srch{border-radius:999px;border-color:transparent}
-@media(min-width:481px){#wc header .srch{background:var(--card);height:38px;padding-left:16px}}
-#wc header .srch input{background:transparent}
-#wc header .hb{border-radius:999px}
 #wc .pgh h1,#wc .hm h1{font-size:24px;letter-spacing:-.035em;font-weight:700}
 #wc .seg{border-radius:999px;padding:3px;border:0;background:var(--soft)}
 #wc .seg button{border-radius:999px;border:0;transition:background .18s var(--e-out),box-shadow .18s var(--e-out)}
