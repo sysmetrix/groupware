@@ -1,0 +1,19 @@
+name: PR 63 full harness (temporary)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  full-harness:
+    if: github.event.pull_request.number == 63
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: command -v google-chrome || command -v chromium
+      - run: npm run harness
