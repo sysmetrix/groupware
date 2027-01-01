@@ -31,9 +31,16 @@
     const add = (label, hint, run, extra = '', icon = 'play') => cmds.push({label, hint: '', run, icon, text: label + ' ' + hint + ' ' + extra}); // 정해진 명령은 설명문을 보이지 않고 찾는 글자에만 쓴다(이름이 곧 설명)
     const addShown = (label, hint, run, extra = '', icon = 'play') => { add(label, hint, run, extra, icon); cmds[cmds.length - 1].hint = hint; };
     const VIEW_WORDS = {bbs: '게시판 자료실 회의록 부서게시판 월간업무 행정자료 규정집 공지', docs: '기록물철 문서 찾기 부서 문서 기안 접수 발송 시행 공문 검색 재단 전체', today: '할 일 오늘 긴급 대시보드', approval: '배부 접수 결재 발송 열람 공문 문서유통', mail: '메일 답장 받은메일', search: '검색 찾기', board: '할 일 계획 보드', calendar: '일정 달력 기한', gcal: '구글 일정 캘린더 google calendar 내 일정', gsync: '구글 동기화 캘린더 올리기 등록 연동 근태 출장 시간외', budget: '예산 집행 결의 예실', attendance: '근태 연차 휴가 출근 퇴근', monitor: '업무 흐름 흐름 보고 부서 전체 실적 보고서 브리핑', report: '보고서 주간 월간 부서 보고 실적', settings: '설정 글자 테마 알림', notifications: '통합알림 알림 미확인', people: '조직 사람 직원 조직도 연락처', mytodo: '내 할 일 개인 todo', resource: '회의실 차량 자원 예약', overview: '실적 현황 업무 현황 차트 통계', briefing: '점검 브리핑 오늘 브리핑 결과보고 미상신', policy: '정책 국회 법률안 입법예고 청원 청소년 청년 여성 지역 돌봄 인공지능 공공데이터 복지 지원 서비스 법령 조례 인구 뉴스 동향 아동 보육 가족 다문화 장애 노인 세대 교육 진로 일자리 창업 건강 마음 안전 폭력 문화 여가 인권 주거 환경 기후 현장 시설 인증 프로그램 실태조사 행정동 경기도 시군 비교 보고서 근거 개조식 직접 입력'};
-    for (const v of VIEWS) add(`${v.label}`, '화면으로 이동', () => go(v.id), VIEW_WORDS[v.id] || '', VIEW_ICON[v.id]);
-    add('연속 처리 시작', '처리할 일을 하나씩', () => startFocus(), '처리 모드');
-    add('새로고침', '자료 다시 조회', () => refresh());
+    const keysOn = S.settings.singleKeyShortcuts !== false, menuIds = R.navMenuModel(S.settings).ids;
+    for (const v of VIEWS) {
+      add(`${v.label}`, '화면으로 이동', () => go(v.id), VIEW_WORDS[v.id] || '', VIEW_ICON[v.id]);
+      const no = menuIds.indexOf(v.id) + 1, g = Object.keys(R.NAV_GO).find(k => R.NAV_GO[k] === v.id);
+      cmds[cmds.length - 1].key = no > 0 && no < 10 ? (keysOn ? String(no) : 'Alt ' + no) : (keysOn && g ? 'G ' + g.slice(3) : '');
+    }
+    const single = k => { if (keysOn) cmds[cmds.length - 1].key = k; };
+    add('연속 처리 시작', '처리할 일을 하나씩', () => startFocus(), '처리 모드'); single('F');
+    add('새로고침', '자료 다시 조회', () => refresh()); single('R');
+    add('모집 선정 안내', '명단 선정 메일', () => HOME_ACTS.rcOpen(), '모집 신청 명단 선정 대기 참가자 교육 안내 메일 CSV', 'mail');
     add('새 메일 쓰기', '메일', () => openUrl(GW.links.compose('plain'), {title: '새 메일 쓰기'}), 'mail');
     for (const f of ((S.forms && S.forms.list) || []).filter(f => f.isStandalone !== false)) add(`새 기안: ${f.name}`, f.count ? `최근 6개월 ${f.count}번 사용` : '추천 양식', () => openUrl(f.url, {title: `새 기안: ${f.name}`}), '기안 결재작성 양식');
     add('전체 양식에서 기안', '결재작성', () => openUrl(GW.links.route(GW.routes.draft), {title: '결재작성'}), '기안 양식');
@@ -62,9 +69,10 @@
     add('업데이트 내역', '버전', () => openChangelog(), '버전 변경');
     add('데이터 관리', '저장한 자료', () => openDataCenter(), '삭제 개인정보');
     add('진단', '오류·상태', () => openDiag(), '오류 문제');
-    add('도움말', '사용법·용어', () => toggleHelp(true));
+    add('도움말', '사용법·용어', () => toggleHelp(true)); single('?');
+    add('왼쪽 메뉴 순서·숨기기', '설정', () => navEditOpen(), '메뉴 편집 정렬 번호 단축키');
     add('글자 크게', '보기', () => fontStep(1)); add('글자 작게', '보기', () => fontStep(-1));
-    add(S.settings.theme === 'dark' ? '밝은 테마' : '어두운 테마', '보기', () => toggleTheme());
+    add(S.settings.theme === 'dark' ? '밝은 테마' : '어두운 테마', '보기', () => toggleTheme()); single('Shift D');
     if (typeof settingsAdv === 'function' && settingsAdv() && typeof extConnSection === 'function' && extConnSection()) add('외부 연결(API·MCP) 설정', '설정', () => HOME_ACTS.setOpen(null, 'set-conn'));
     add('왼쪽 메뉴 고정으로 펴기', '보기', () => HOME_ACTS.navMini(null, 'open'));
     add('왼쪽 메뉴 작게 접기 (아이콘 막대)', '보기', () => HOME_ACTS.navMini(null, 'mini'));
@@ -102,7 +110,7 @@
   function palRender(q) {
     palItems = palMatch(q);
     palIndex = 0;
-    $('#pallist').innerHTML = palItems.map((c, i) => `<div class="it ${i === palIndex ? 'on' : ''}" data-act="palRun" data-i="${i}">${c.fav && typeof favGlyph === 'function' ? favGlyph(c.fav) : ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span></div>`).join('') || '<div class="muted">해당하는 명령이 없습니다.</div>';
+    $('#pallist').innerHTML = palItems.map((c, i) => `<div class="it ${i === palIndex ? 'on' : ''}" data-act="palRun" data-i="${i}">${c.fav && typeof favGlyph === 'function' ? favGlyph(c.fav) : ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${c.key ? `<kbd>${esc(c.key)}</kbd>` : ''}${esc(c.hint)}</span></div>`).join('') || '<div class="muted">해당하는 명령이 없습니다.</div>';
   }
   function palExec(c) { closeOverlay(); if (!c) return; S.settings.palRecent = [c.label, ...(S.settings.palRecent || []).filter(l => l !== c.label)].slice(0, 6); saveLocal(); c.run(); }
   function paletteKey(e) {
@@ -141,7 +149,7 @@
     srchItems = groups.flatMap(g => g[1]);
     srchIndex = 0;
     let i = -1;
-    const row = c => { i++; return `<div class="it" id="srchIt${i}" role="option" aria-selected="false" data-act="srchRun" data-i="${i}">${c.fav && typeof favGlyph === 'function' ? favGlyph(c.fav) : ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span>${c.recent ? `<span class="srch-x" data-act="srchForget" data-i="${i}" title="이 검색어 지우기 (Delete)" aria-hidden="true">${ic('x')}</span>` : ''}</div>`; };
+    const row = c => { i++; return `<div class="it" id="srchIt${i}" role="option" aria-selected="false" data-act="srchRun" data-i="${i}">${c.fav && typeof favGlyph === 'function' ? favGlyph(c.fav) : ic(c.icon || 'play')}<span class="lb">${esc(c.label)}</span><span class="k">${c.key ? `<kbd>${esc(c.key)}</kbd>` : ''}${esc(c.hint)}</span>${c.recent ? `<span class="srch-x" data-act="srchForget" data-i="${i}" title="이 검색어 지우기 (Delete)" aria-hidden="true">${ic('x')}</span>` : ''}</div>`; };
     pop.innerHTML = groups.map(([name, list]) => `<div role="group"${name ? ` aria-label="${name}"` : ''}>${name ? `<div class="srch-cap" role="presentation">${name}${list[0].recent ? '<button type="button" class="srch-clear" tabindex="-1" data-act="srchForget" data-i="" title="모두 지우기 (Shift+Delete)">모두 지우기</button>' : ''}</div>` : ''}${list.map(row).join('')}</div>`).join('');
     pop.hidden = false; inp.setAttribute('aria-expanded', 'true');
     srchPlace(); srchPaint();
@@ -231,7 +239,7 @@
 <p class="help-lead">필요한 일을 고르고, 자료를 확인한 뒤 처리하세요.</p>
 <p class="help-actions"><a class="btn primary" href="https://sysmetrix.github.io/groupware/guide.html" target="_blank" rel="noopener">화면으로 보는 안내서 열기</a><span class="muted">설치 · 첫 사용 · 업무별 따라 하기</span></p>
 <section class="help-section" aria-labelledby="help-start"><h3 id="help-start">빠르게 시작</h3><div class="help-cards">
-<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>숫자 1–9를 눌러 메뉴를 열거나 왼쪽에서 선택</p></div></div>
+<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>왼쪽 메뉴에 적힌 숫자를 누르거나 클릭</p></div></div>
 <div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창에 낱말이나 명령을 쓰고 ↑↓로 골라 Enter</p></div></div>
 <div class="help-card"><span class="help-num">3</span><div><b>원본 확인</b><p>문서·메일을 열고 그룹웨어 원문과 첨부 확인</p></div></div>
 <div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>보류·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
@@ -251,8 +259,9 @@
 <div class="help-key"><kbd>Shift</kbd><kbd>/</kbd><span>도움말 열기</span></div>
 <div class="help-key"><kbd>/</kbd><span>검색</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>K</kbd><span>명령 찾기</span></div>
 <div class="help-key"><kbd>Shift</kbd><kbd>D</kbd><span>화면 밝기 전환</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>Z</kbd><span>마지막 동작 되돌리기</span></div>
+<div class="help-key"><kbd>0</kbd><span>즐겨찾기(목록에서 1–9)</span></div><div class="help-key"><kbd>G</kbd><span>메일·구글 등으로(다음 글자)</span></div>
 <div class="help-key"><kbd>Alt</kbd><kbd>&#96;</kbd><span>GW 비서 열기·닫기</span></div><div class="help-key"><kbd>N</kbd><span>홈의 이름 가리기·보이기</span></div>
-</div><p class="help-note">한글 입력 중에도 열기·닫기 단축키가 동작합니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다.</p></section>
+</div><p class="help-note">메뉴 번호: ${R.navMenuModel(S.settings).ids.slice(0, 9).map((id, i) => `${i + 1} ${esc((VIEWS.find(v => v.id === id) || {label: id}).label)}`).join(' · ')}. 입력칸 밖에서 누르며, 한 글자 단축키를 꺼 두면 Alt+숫자만 됩니다. 순서·숨기기는 메뉴 빈 곳을 오른쪽 클릭하거나 Ctrl+K에서 ‘메뉴 순서’를 찾습니다.</p><p class="help-note">G 다음 글자: ${Object.entries(R.NAV_GO).filter(([, id]) => viewAvailable(id)).map(([k, id]) => `${k.slice(3)} ${esc((VIEWS.find(v => v.id === id) || {label: id}).label)}`).join(' · ')}.</p><p class="help-note">한글 입력 중에도 열기·닫기 단축키가 동작합니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다.</p></section>
 <p class="help-actions"><button class="btn primary" data-act="closeHelp">닫기</button><span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
 
   }

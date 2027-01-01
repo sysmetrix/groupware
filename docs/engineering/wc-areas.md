@@ -6,15 +6,15 @@
 
 | 부르는 쪽 \ 불리는 쪽 | core | home | todo | schedule | attendance | budget | work | drafting | safety | chat | settings | report | policy | outlook | monitor |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **core** | · | 11 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 9 | 8 |  | 5 |
+| **core** | · | 12 | 43 | 20 | 3 | 15 | 49 | 6 | 14 | 15 | 14 | 9 | 8 |  | 5 |
 | **home** | 49 | · | 19 | 10 | 3 | 5 | 5 | 1 | 1 | 6 |  |  | 2 | 3 |  |
-| **todo** | 58 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
-| **schedule** | 41 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |  |
+| **todo** | 59 | 7 | · |  |  | 3 | 11 | 2 | 1 |  |  |  | 1 |  |  |
+| **schedule** | 42 | 3 | 2 | · |  |  | 3 |  | 2 | 3 |  |  |  |  |  |
 | **attendance** | 46 | 4 |  | 11 | · |  | 5 | 4 | 1 | 2 |  |  |  |  |  |
 | **budget** | 44 | 2 | 8 | 1 |  | · | 4 | 16 | 1 | 2 |  |  |  |  |  |
-| **work** | 67 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |  |
+| **work** | 68 | 2 | 9 | 4 | 1 |  | · | 6 | 2 | 1 | 1 |  |  |  |  |
 | **drafting** | 26 | 1 |  | 1 |  |  | 4 | · | 2 | 6 |  |  |  |  |  |
-| **safety** | 30 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |  |
+| **safety** | 31 | 1 | 2 | 1 |  |  | 2 | 5 | · | 6 |  |  |  |  |  |
 | **chat** | 50 | 5 | 12 | 10 | 8 | 4 | 21 | 11 | 3 | · | 4 |  |  |  | 2 |
 | **settings** | 46 | 2 | 2 | 6 |  | 1 |  |  | 1 | 17 | · |  |  | 1 |  |
 | **report** | 39 | 1 | 4 |  |  | 2 | 2 | 3 | 2 | 5 |  | · |  |  |  |
@@ -26,19 +26,19 @@
 
 조각을 따로 떼어 시험하기 때문에 다른 조각의 함수는 `typeof X === 'function'`으로 감싸 부른다. 같은 파일 안의 이름을 감싼 것은 필요 없는 가드이고, 어디에도 정의되지 않은 이름은 브라우저 기본 함수이거나 없어진 함수다.
 
-전체 1168: 다른 영역 613, 같은 영역 다른 파일 441, 같은 파일 69, 조각 밖 45.
+전체 1187: 다른 영역 617, 같은 영역 다른 파일 456, 같은 파일 69, 조각 밖 45.
 
 | 영역 | 가드 | 다른 영역 | 같은 영역 | 같은 파일 | 조각 밖 |
 |---|---|---|---|---|---|
-| core | 196 | 122 | 60 | 2 | 12 |
+| core | 212 | 123 | 75 | 2 | 12 |
 | home | 78 | 61 | 13 | 1 | 3 |
-| todo | 148 | 49 | 85 | 11 | 3 |
+| todo | 149 | 50 | 85 | 11 | 3 |
 | schedule | 34 | 31 | 2 | 1 | 0 |
 | attendance | 89 | 37 | 51 | 0 | 1 |
 | budget | 100 | 54 | 33 | 13 | 0 |
-| work | 78 | 40 | 24 | 7 | 7 |
+| work | 79 | 41 | 24 | 7 | 7 |
 | drafting | 40 | 22 | 11 | 3 | 4 |
-| safety | 24 | 9 | 0 | 15 | 0 |
+| safety | 25 | 10 | 0 | 15 | 0 |
 | chat | 189 | 87 | 85 | 15 | 2 |
 | settings | 45 | 36 | 5 | 1 | 3 |
 | report | 39 | 35 | 4 | 0 | 0 |
@@ -46,7 +46,7 @@
 | outlook | 7 | 5 | 0 | 0 | 2 |
 | monitor | 12 | 10 | 0 | 0 | 2 |
 
-## 뼈대(core)가 기능 영역을 부르는 곳 (212)
+## 뼈대(core)가 기능 영역을 부르는 곳 (213)
 
 뼈대가 기능을 직접 부르면 기능을 떼거나 바꿀 때 뼈대도 고쳐야 한다. 다음 단계에서 등록 방식으로 바꿀 후보다.
 
@@ -91,7 +91,8 @@
 | `openResultPlanPicker` | drafting/draft-engine.js | core/overlays.js |
 | `payPlanChanged` | drafting/payment-goods.js | core/events.js |
 | `payRowsFollowPlan` | drafting/payment-goods.js | core/events.js |
-| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/fav-sync.js, core/fav.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
+| `HOME_ACTS` | home/home-view.js | core/date-picker.js, core/events.js, core/fav-box.js, core/fav-sync.js, core/fav.js, core/lifecycle.js, core/overlays.js, core/timers-keys.js, core/usage.js, core/views.js |
+| `homeEditKey` | home/home-view.js | core/timers-keys.js |
 | `homeInfoKick` | home/home-view.js | core/views.js |
 | `homeKey` | home/home-rail.js | core/timers-keys.js |
 | `homeLiveTick` | home/home-view.js | core/motion.js |
@@ -191,7 +192,7 @@
 | `snooze` | todo/hide-snooze-undo.js | core/timers-keys.js |
 | `startFocus` | todo/hide-snooze-undo.js | core/overlays.js, core/timers-keys.js |
 | `stopFocus` | todo/hide-snooze-undo.js | core/lifecycle.js, core/timers-keys.js, core/views.js |
-| `TD` | todo/todo.js | core/lifecycle.js, core/shell.js, core/views.js |
+| `TD` | todo/todo.js | core/fav-box.js, core/lifecycle.js, core/shell.js, core/views.js |
 | `TODO_VIEWS` | todo/todo-views.js | core/views.js |
 | `todoAfterRefresh` | todo/todo-handlers.js | core/data.js |
 | `todoAttachSource` | todo/todo-views.js | core/views.js |
@@ -256,7 +257,7 @@
 | `runSearch` | work/search-board.js | core/overlays.js, core/views.js |
 | `searchFromInputs` | work/search-board.js | core/timers-keys.js |
 | `searchSetKeyword` | work/search-board.js | core/views.js |
-| `selectAction` | work/detail-pane.js | core/overlays.js, core/views.js |
+| `selectAction` | work/detail-pane.js | core/overlays.js |
 | `vApproval` | work/approval-mail.js | core/views.js |
 | `vBbs` | work/boards.js | core/views.js |
 | `vDocs` | work/docs.js | core/views.js |
@@ -269,13 +270,14 @@
 
 ### home: 홈: 먼저 할 일, 오늘 현황(핵심 4), 홈 카드
 
-공개 이름 21개.
+공개 이름 22개.
 
 | 이름 | 정의 | 쓰는 영역 |
 |---|---|---|
 | `actionRow` | home/today.js | attendance |
 | `HOME_ACTS` | home/home-view.js | attendance, budget, chat, core, drafting, monitor, outlook, policy, report, safety, schedule, settings, todo, work |
 | `homeData` | home/home-view.js | chat |
+| `homeEditKey` | home/home-view.js | core |
 | `homeHm` | home/home-view.js | attendance |
 | `homeInfoKick` | home/home-view.js | core |
 | `homeInfoRefresh` | home/home-view.js | outlook, policy |
@@ -806,14 +808,14 @@
 | `S.mailFilter` | work |  |  | 2 |
 | `S.mailFilterAuto` | work |  |  | 2 |
 | `S.mailSearch` | work |  |  | 2 |
-| `S.menuOpen` | core | attendance, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 5 |
+| `S.menuOpen` | core | attendance, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 6 |
 | `S.multi` | core | home, todo | 할 일 목록 다중 선택: 홈 목록과 할 일 일괄 처리가 함께 쓴다 | 3 |
 | `S.newKeys` | work |  |  | 3 |
 | `S.notLoadedLogged` | core |  |  | 1 |
 | `S.notLoadedTries` | core |  |  | 1 |
 | `S.open` | core |  |  | 10 |
 | `S.outlook` | outlook |  |  | 1 |
-| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, report, safety, schedule, todo | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 10 |
+| `S.paletteOpen` | core | attendance, budget, chat, drafting, policy, report, safety, schedule, todo, work | 덮개·메뉴 열림 표시: 창을 여는 영역이 열고 core 가 닫는다 | 11 |
 | `S.pane` | core | attendance, budget, chat, drafting, todo, work | 오른쪽 처리 창: 항목을 여는 영역이 주소·작성 중 표시를 바꾼다 | 9 |
 | `S.pay` | drafting |  |  | 1 |
 | `S.pendingReanalyze` | core |  |  | 1 |

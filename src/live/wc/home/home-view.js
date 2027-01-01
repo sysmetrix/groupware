@@ -117,7 +117,7 @@
     // v1.81: 제목은 늘 같은 '오늘의 업무'가 아니라 지금 상황 한 문장(디자인 원칙 '홈에 적용한 모습'). 날짜와 인사는 그 위 작은 글씨.
     const p = homePersonal();
     const h = typeof R.homeHeadline === 'function' ? R.homeHeadline({loading: !d.loaded && !S.error, error: !d.loaded && !!S.error, overdue: d.mine.filter(x => stateOf(x) === 'overdue').length, urgent: d.urgent, total: d.urgent + d.todo + d.check, personalLate: p && p.late ? p.late.length : 0, personalToday: p && p.today ? p.today.length : 0, taskGaps: d.loaded && d.taskGaps, weekend: day.weekend, nextLabel: day.nextLabel}) : {text: g.sub || '오늘의 업무', tone: g.tone};
-    const editBtn = typeof R.homeLayoutClean === 'function' ? `<button type="button" class="btn sm ${homeEditMode ? 'primary' : 'ghost'} hm-edit-btn" data-act="homeEditToggle" aria-pressed="${homeEditMode}">${homeEditMode ? '편집 완료' : '화면 배치'}</button>` : '';
+    const editBtn = typeof R.homeLayoutClean === 'function' && !homeEditMode ? '<button type="button" class="btn sm ghost hm-edit-btn" data-act="homeEditToggle">화면 배치</button>' : ''; // 편집 중에는 배치판의 [완료] 하나만 둔다
     const headActs = [d.loaded ? `<button type="button" class="btn sm ghost hm-brief-btn" data-act="homeBriefOpen">${typeof ic === 'function' ? ic('n-report') : ''}브리핑 출력</button>` : '', editBtn, typeof nameBlindBtn === 'function' ? nameBlindBtn() : ''].filter(Boolean).join('');
     return `<div class="hm-head"><div class="hm-head-row"><div class="hm-eyebrow">${esc(day.label)}${day.weekend ? ' · 주말' : ''}${g.title ? ' · ' + esc(g.title) : ''}</div>${headActs ? `<div class="hm-head-acts">${headActs}</div>` : ''}</div><h1 class="hm-headline hm-tone-${esc(h.tone)}">${esc(h.text)}</h1></div>`;
   }
@@ -293,14 +293,20 @@
     return `<button class="hm-sig" data-act="homeRisks" aria-expanded="${homeRiskOpen}" aria-label="${esc('놓치기 쉬운 일 ' + (taskGaps && !n ? '전체 확인 불가' : (taskGaps ? '확인된 ' : '') + n + '건') + ', 이유 ' + (homeRiskOpen ? '접기' : '보기'))}">${typeof ic === 'function' ? ic('alert') : ''}<span class="hm-sig-k">놓치기 쉬운 일</span><b class="hm-sig-v">${n ? (taskGaps ? '확인된 ' : '') + n + '건 · 이유 ' + (homeRiskOpen ? '접기' : '보기') : taskGaps ? '전체 확인 불가' : '없음'}</b></button>`;
   }
 
-  // ---- v1.282.0 홈 화면 레이아웃 커스텀(드래그·프리셋·열 비율·숨김 복원) ------------------------
-  let homeEditMode = false, homeLayoutUndo = [], homeDndBound = false, homeDragId = '';
+  // ---- v1.288.0 홈 화면 배치: 카드 이름만 놓인 작은 배치판에서 끌어 옮긴다(실제 카드를 펼쳐 놓고 옮기던 v1.282 편집 화면은 길고 단추가 많았다) ----
+  let homeEditMode = false, homeLayoutUndo = [], homeDndBound = false, homeDragId = '', homeDrawn = '';
   const homeLayoutNow = () => (typeof R.homeLayoutClean === 'function' ? R.homeLayoutClean(typeof store === 'object' && store ? store.get('homeLayout', null) : null) : null);
   const homeLayoutCustom = lay => !!(lay && typeof R.homeLayoutIsDefault === 'function' && !R.homeLayoutIsDefault(lay));
-  function homeLayoutSave(next, pushUndo = true) {
+  const homeHidden = () => (Array.isArray(S.settings && S.settings.homeHide) ? S.settings.homeHide : []);
+  const homeHideWith = (id, on) => { const rest = homeHidden().filter(x => x !== id); return on ? [...rest, id] : rest; };
+  // 구역 배치를 정하는 값. 마지막으로 통째로 그린 때와 다르면 부분 갱신으로는 반영할 수 없다. v1.286.1
+  const homeLayoutSig = () => JSON.stringify([homeEditMode, homeLayoutNow(), homeHidden()]);
+  // 자리(next)와 숨김(hide)을 한 번에 바꾸고 한 번에 되돌린다.
+  function homeLayoutApply(next, hide, pushUndo = true) {
     if (typeof store !== 'object' || !store || typeof R.homeLayoutClean !== 'function') return;
-    if (pushUndo) { homeLayoutUndo.push(homeLayoutNow()); if (homeLayoutUndo.length > 20) homeLayoutUndo.shift(); }
-    store.set('homeLayout', R.homeLayoutClean(next));
+    if (pushUndo) { homeLayoutUndo.push({lay: homeLayoutNow(), hide: [...homeHidden()]}); if (homeLayoutUndo.length > 20) homeLayoutUndo.shift(); }
+    if (next) store.set('homeLayout', R.homeLayoutClean(next));
+    if (hide) { S.settings.homeHide = hide; saveLocal(); }
     if (S.view === 'home') renderMain();
   }
   function homeWidgetVisible(id) {
@@ -322,32 +328,28 @@
     if (id === 'policy') return `<div id="hmInfo">${homeInfoHtml()}</div>`;
     return '';
   }
-  function homeEditBarHtml(lay) {
-    const presets = Object.entries(R.HOME_LAYOUT_PRESETS || {}).map(([k, p]) => `<button type="button" class="btn sm ghost" data-act="homePreset" data-v="${esc(k)}">${esc(p.label)}</button>`).join('');
-    const ratios = (R.HOME_LAYOUT_RATIOS || []).map(([k, lb]) => `<button type="button" class="btn sm ${lay.ratio === k ? 'on' : 'ghost'}" aria-pressed="${lay.ratio === k}" data-act="homeRatio" data-v="${esc(k)}">${esc(lb)}</button>`).join('');
-    const hidden = (R.HOME_LAYOUT_WIDGETS || []).filter(([id, , req]) => !req && !homeWidgetVisible(id));
-    const hiddenRow = hidden.length ? `<div class="hm-edit-hid"><span class="muted">숨긴 위젯</span>${hidden.map(([id, lb]) => `<button type="button" class="btn sm ghost" data-act="homeWidgetShow" data-v="${esc(id)}">+ ${esc(lb)}</button>`).join('')}</div>` : '';
-    return `<div class="hm-edit-bar" role="region" aria-label="홈 화면 배치 편집"><div class="hm-edit-top"><div class="hm-edit-g"><span class="hm-edit-k">프리셋</span>${presets}</div><div class="hm-edit-g"><span class="hm-edit-k">열 비율</span>${ratios}</div><div class="hm-edit-a">${homeLayoutUndo.length ? '<button type="button" class="btn sm ghost" data-act="homeLayoutUndo">되돌리기</button>' : ''}${homeLayoutCustom(lay) ? '<button type="button" class="btn sm ghost" data-act="homeLayoutReset">기본으로</button>' : ''}<button type="button" class="btn sm primary" data-act="homeEditToggle">완료</button></div></div>${hiddenRow}<p class="muted hm-edit-hint">위젯 상단을 끌어 원하는 구역(상단·좌·우·하단)으로 옮기거나 버튼으로 순서를 바꾸세요. 변경 내용은 자동 저장됩니다.</p></div>`;
+  const homeWidgetMeta = id => (R.HOME_LAYOUT_WIDGETS || []).find(w => w[0] === id) || [id, id, false];
+  function homeChipHtml(id, zone) {
+    const [wid, label, req] = homeWidgetMeta(id), off = zone === 'hidden';
+    const btn = req ? '<span class="hm-req">항상 표시</span>' : `<button type="button" class="hm-sb" data-act="${off ? 'homeWidgetShow' : 'homeWidgetHide'}" data-v="${esc(wid)}" aria-label="${esc(label + (off ? ' 보이기' : ' 숨기기'))}">${off ? '보이기' : '숨기기'}</button>`;
+    return `<div class="hm-slot hm-chip" data-w="${esc(wid)}" data-z="${esc(zone)}" draggable="true" tabindex="0" role="group" aria-label="${esc(label + (off ? ', 숨김' : ', 방향키로 옮깁니다'))}"><span class="hm-grip" aria-hidden="true">⠿</span><b>${esc(label)}</b>${btn}</div>`;
   }
-  function homeSlotHtml(id, zone, idx, total, d) {
-    const meta = (R.HOME_LAYOUT_WIDGETS || []).find(w => w[0] === id) || [id, id, false];
-    const [wid, label, req] = meta;
-    const body = homeWidgetBody(wid, d);
-    const hasContent = /<(?:section|div|ul|p|article|h\d)[^>]*>[^<]*\S/i.test(body.replace(/^<div id="[^"]+">|<\/div>$/g, ''));
-    if (!homeEditMode && !hasContent) return body;
-    const zBtns = [['top', '상단'], ['left', '좌'], ['right', '우'], ['bottom', '하단']].map(([zk, zl]) => `<button type="button" class="hm-sb${zone === zk ? ' on' : ''}" data-act="homeWidgetZone" data-v="${esc(wid + ':' + zk)}" aria-pressed="${zone === zk}" title="${esc(zl + ' 구역으로 이동')}">${zl}</button>`).join('');
-    const bar = homeEditMode ? `<div class="hm-slot-bar" data-drag-handle="1"><span class="hm-grip" aria-hidden="true">⠿</span><b>${esc(label)}</b>${req ? '<span class="hm-req">필수</span>' : ''}<span class="hm-slot-ctl"><button type="button" class="hm-sb" data-act="homeWidgetStep" data-v="${esc(wid + ':-1')}"${idx === 0 ? ' disabled' : ''} aria-label="${esc(label + ' 위로 이동')}">↑</button><button type="button" class="hm-sb" data-act="homeWidgetStep" data-v="${esc(wid + ':1')}"${idx >= total - 1 ? ' disabled' : ''} aria-label="${esc(label + ' 아래로 이동')}">↓</button><span class="hm-sz">${zBtns}</span>${req ? '' : `<button type="button" class="hm-sb hm-sb-hide" data-act="homeWidgetHide" data-v="${esc(wid)}" aria-label="${esc(label + ' 숨기기')}">숨기기</button>`}</span></div>` : '';
-    const inner = homeEditMode && !hasContent ? `${body}<div class="hm-slot-empty muted">표시할 항목이 없을 때는 자동으로 숨겨집니다</div>` : body;
-    return `<div class="hm-slot${homeEditMode ? ' edit' : ''}" data-w="${esc(wid)}" data-z="${esc(zone)}"${homeEditMode ? ' draggable="true"' : ''}>${bar}${inner}</div>`;
+  const homeBinHtml = (zone, title, ids, empty) => `<div class="hm-bin hm-bin-${esc(zone)}" data-zone="${esc(zone)}" role="group" aria-label="${esc(title)}"><div class="hm-zone-h">${esc(title)}</div>${ids.map(id => homeChipHtml(id, zone)).join('') || `<div class="hm-zone-empty">${esc(empty)}</div>`}</div>`;
+  function homeBoardHtml(lay) {
+    const now = JSON.stringify(lay), pick = (act, v, label, on) => `<button type="button" class="btn sm ${on ? 'on' : 'ghost'}" aria-pressed="${on}" data-act="${act}" data-v="${esc(v)}">${esc(label)}</button>`;
+    const presets = Object.entries(R.HOME_LAYOUT_PRESETS || {}).map(([k, p]) => pick('homePreset', k, p.label, JSON.stringify(R.homeLayoutPreset(k)) === now)).join('');
+    const ratios = (R.HOME_LAYOUT_RATIOS || []).filter(([k]) => k !== 'single').map(([k, lb]) => pick('homeRatio', k, lb, lay.ratio === k)).join('');
+    const shown = z => lay[z].filter(homeWidgetVisible), hidden = (R.HOME_LAYOUT_WIDGETS || []).map(w => w[0]).filter(id => !homeWidgetVisible(id));
+    const drop = '여기로 끌어 놓기';
+    return `<section class="hm-board" tabindex="-1" aria-label="홈 화면 배치 편집"><div class="hm-board-top"><div class="hm-edit-g"><span class="hm-edit-k">추천 배치</span>${presets}</div><div class="hm-edit-g"><span class="hm-edit-k">열 너비</span>${ratios}</div><div class="hm-edit-a">${homeLayoutUndo.length ? '<button type="button" class="btn sm ghost" data-act="homeLayoutUndo">되돌리기</button>' : ''}<button type="button" class="btn sm primary" data-act="homeEditToggle">완료</button></div></div><p class="muted hm-edit-hint">카드를 끌어서 옮기세요. 방향키로도 옮길 수 있고, 바로 저장됩니다.</p>${homeBinHtml('top', '위 (전체 폭)', shown('top'), drop)}<div class="hm-board-cols hm-board-${esc(lay.ratio)}">${homeBinHtml('left', '왼쪽', shown('left'), drop)}${homeBinHtml('right', '오른쪽', shown('right'), drop)}</div>${homeBinHtml('bottom', '아래 (전체 폭)', shown('bottom'), drop)}${homeBinHtml('hidden', '숨긴 카드', hidden, '여기로 끌면 숨겨집니다')}</section>`;
   }
+  // 배치를 바꾼 홈. 빈 카드도 감싸 두어야 자료가 늦게 와도 카드 사이 간격이 잡힌다.
   function homeZoneHtml(zone, label, ids, d) {
     const shown = ids.filter(id => homeWidgetVisible(id));
-    if (!homeEditMode && !shown.length) return '';
-    const cards = shown.map((id, i) => homeSlotHtml(id, zone, i, shown.length, d)).join('');
-    const empty = homeEditMode && !shown.length ? `<div class="hm-zone-empty">${esc(label)} · 여기에 위젯을 끌어 놓으세요</div>` : '';
+    if (!shown.length) return '';
     const tag = zone === 'right' ? 'aside' : 'div';
     const cls = zone === 'left' ? 'hm-zone hm3-main' : zone === 'right' ? 'hm-zone hm3-rail' : `hm-zone hm-zone-${zone}`;
-    return `<${tag} class="${cls}" data-zone="${esc(zone)}" aria-label="${esc(label)}">${homeEditMode ? `<div class="hm-zone-h">${esc(label)}</div>` : ''}${cards}${empty}</${tag}>`;
+    return `<${tag} class="${cls}" data-zone="${esc(zone)}" aria-label="${esc(label)}">${shown.map(id => `<div class="hm-slot" data-w="${esc(id)}">${homeWidgetBody(id, d)}</div>`).join('')}</${tag}>`;
   }
   function homeLayoutBindDnd() {
     if (homeDndBound || typeof root !== 'object' || !root || typeof root.addEventListener !== 'function') return;
@@ -382,34 +384,53 @@
       e.preventDefault();
       const toZone = zoneEl.dataset.zone, cur = homeLayoutNow();
       if (!cur || !toZone) return;
+      if (toZone === 'hidden') {
+        if (homeWidgetMeta(id)[2]) toast('이 카드는 숨길 수 없습니다.');
+        else homeLayoutApply(null, homeHideWith(id, true));
+        return;
+      }
       let toIdx = null;
       if (slot && slot.dataset.w !== id) {
         const targetIdx = (cur[toZone] || []).indexOf(slot.dataset.w);
         if (targetIdx >= 0) { const r = slot.getBoundingClientRect(); toIdx = targetIdx + (e.clientY < r.top + r.height / 2 ? 0 : 1); }
       }
-      homeLayoutSave(R.homeLayoutMove(cur, id, toZone, toIdx));
+      homeLayoutApply(R.homeLayoutMove(cur, id, toZone, toIdx), homeHideWith(id, false));
     });
     root.addEventListener('dragend', () => { homeDragId = ''; clearMarks(); });
   }
-  HOME_ACTS.homeEditToggle = () => { homeEditMode = !homeEditMode; if (S.view === 'home') renderMain(); };
-  HOME_ACTS.homePreset = (_el, v) => { if (typeof R.homeLayoutPreset === 'function') { homeLayoutSave(R.homeLayoutPreset(v)); toast('홈 화면 배치를 적용했습니다.'); } };
-  HOME_ACTS.homeRatio = (_el, v) => { const cur = homeLayoutNow(); if (cur && v) homeLayoutSave({...cur, ratio: v}); };
-  HOME_ACTS.homeLayoutUndo = () => { const prev = homeLayoutUndo.pop(); if (prev) homeLayoutSave(prev, false); };
-  HOME_ACTS.homeLayoutReset = () => { homeLayoutSave(R.homeLayoutPreset('default')); toast('기본 배치로 되돌렸습니다.'); };
-  HOME_ACTS.homeWidgetStep = (_el, v) => { const [id, dir] = String(v || '').split(':'); const cur = homeLayoutNow(); if (cur && id) homeLayoutSave(R.homeLayoutStep(cur, id, Number(dir))); };
-  HOME_ACTS.homeWidgetZone = (_el, v) => { const [id, zone] = String(v || '').split(':'); const cur = homeLayoutNow(); if (cur && id && zone) homeLayoutSave(R.homeLayoutMove(cur, id, zone)); };
-  HOME_ACTS.homeWidgetHide = (_el, v) => {
-    if (!v || v === 'first' || v === 'core') return;
-    const hide = Array.isArray(S.settings.homeHide) ? [...S.settings.homeHide] : [];
-    if (!hide.includes(v)) { hide.push(v); S.settings.homeHide = hide; saveLocal(); }
-    if (S.view === 'home') renderMain();
+  // 편집 중 키: 방향키 위·아래는 한 칸(끝이면 옆 구역), 왼쪽·오른쪽은 그 열로, Esc는 편집 끝. 앱 단축키 통로(handleKey)가 먼저 부른다. 처리했으면 true.
+  function homeEditKey(e) {
+    if (!homeEditMode || S.view !== 'home') return false;
+    const t = e.composedPath()[0], inBoard = !!(t && t.closest && t.closest('#hm.hm-edit'));
+    if (e.key === 'Escape') {
+      if (!inBoard && (S.menuOpen || $('#overlay > *') || $('#pane:not([hidden]):not([inert])'))) return false; // 위에 열린 창이 먼저 닫힌다
+      e.preventDefault(); HOME_ACTS.homeEditToggle(); return true;
+    }
+    if (!inBoard || !t.classList.contains('hm-chip') || t.dataset.z === 'hidden' || e.altKey || e.ctrlKey || e.metaKey) return false;
+    const id = t.dataset.w, cur = homeLayoutNow(), side = {ArrowLeft: 'left', ArrowRight: 'right'}[e.key], step = {ArrowUp: -1, ArrowDown: 1}[e.key];
+    if (!side && !step) return false;
+    e.preventDefault();
+    const next = step ? R.homeLayoutNudge(cur, id, step, (R.HOME_LAYOUT_WIDGETS || []).map(w => w[0]).filter(x => !homeWidgetVisible(x))) : t.dataset.z === side ? cur : R.homeLayoutMove(cur, id, side);
+    if (JSON.stringify(next) !== JSON.stringify(cur)) {
+      homeLayoutApply(next);
+      const again = $(`#hm .hm-chip[data-w="${id}"]`);
+      if (again) again.focus();
+    }
+    return true;
+  }
+  HOME_ACTS.homeEditToggle = () => {
+    homeEditMode = !homeEditMode; homeLayoutUndo = [];
+    if (S.view !== 'home') return;
+    renderMain();
+    const main = $('#main'), back = $('.hm-edit-btn');
+    if (homeEditMode) { if (main) main.scrollTop = 0; $('.hm-board')?.focus({preventScroll: true}); }
+    else if (back) back.focus({preventScroll: true});
   };
-  HOME_ACTS.homeWidgetShow = (_el, v) => {
-    if (!v) return;
-    S.settings.homeHide = (Array.isArray(S.settings.homeHide) ? S.settings.homeHide : []).filter(x => x !== v);
-    saveLocal();
-    if (S.view === 'home') { renderMain(); homeInfoKick(); }
-  };
+  HOME_ACTS.homePreset = (_el, v) => { if (typeof R.homeLayoutPreset === 'function') homeLayoutApply(R.homeLayoutPreset(v)); };
+  HOME_ACTS.homeRatio = (_el, v) => { const cur = homeLayoutNow(); if (cur && v) homeLayoutApply({...cur, ratio: v}); };
+  HOME_ACTS.homeLayoutUndo = () => { const prev = homeLayoutUndo.pop(); if (prev) homeLayoutApply(prev.lay, prev.hide, false); };
+  HOME_ACTS.homeWidgetHide = (_el, v) => { if (v && !homeWidgetMeta(v)[2]) homeLayoutApply(null, homeHideWith(v, true)); };
+  HOME_ACTS.homeWidgetShow = (_el, v) => { if (v) homeLayoutApply(null, homeHideWith(v, false)); };
 
   // 넓은 화면: 왼쪽은 인사 → 지금 할 일 → 숫자 줄 → 대화, 오른쪽은 오늘 일정과 참고. 좁은 화면에서는 같은 순서로 한 줄로 쌓인다(순서는 CSS order).
   function vHome() {
@@ -418,7 +439,9 @@
     homeInfoKick();
     homeLayoutBindDnd();
     const lay = homeLayoutNow();
-    if (!homeEditMode && !homeLayoutCustom(lay)) {
+    homeDrawn = homeLayoutSig();
+    if (homeEditMode) return `<div class="hm desk hm3 hm-custom hm-edit" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div>${homeBoardHtml(lay)}</div>`;
+    if (!homeLayoutCustom(lay)) {
       const railOffAll = ['today', 'resources', 'leave', 'weather', 'news'].every(x => hmOff(x));
       const chatOff = typeof chatOnHome === 'function' ? !chatOnHome() : hmOff('chat');
       const infoOff = hmOff('policy');
@@ -426,10 +449,10 @@
       return `<div class="hm desk hm3" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div><div id="hmLive">${typeof homeLiveHtml === 'function' ? homeLiveHtml() : ''}</div><div class="${gridCls}"><div class="hm3-main"><div id="hmTop">${homeTopHtml(d)}</div></div><aside class="hm3-rail" aria-label="오늘 일정과 참고"><h2 class="desk-ref vh">일정과 참고</h2><div id="hmDash">${homeDashHtml(d)}</div><div id="hmWx">${homeWxHtml()}</div><div id="hmNews">${homeNewsHtml()}</div></aside>${chatOff ? '' : `<section class="hm3-chat" aria-label="비서에게 묻기">${typeof chatView === 'function' ? chatView() : ''}</section>`}${infoOff ? '' : `<div class="hm3-info" id="hmInfo">${homeInfoHtml()}</div>`}</div></div>`;
     }
     const leftShown = lay.left.some(id => homeWidgetVisible(id)), rightShown = lay.right.some(id => homeWidgetVisible(id));
-    const single = lay.ratio === 'single' || (!homeEditMode && (!leftShown || !rightShown));
+    const single = lay.ratio === 'single' || !leftShown || !rightShown;
     const gridCls = ['hm3-grid', 'hm-custom-grid', 'hm-ratio-' + lay.ratio, single ? 'solo' : ''].filter(Boolean).join(' ');
-    const cols = homeEditMode || leftShown || rightShown ? `<div class="${gridCls}">${homeZoneHtml('left', '왼쪽 열', lay.left, d)}${homeZoneHtml('right', '오른쪽 열', lay.right, d)}</div>` : '';
-    return `<div class="hm desk hm3 hm-custom${homeEditMode ? ' hm-edit' : ''}" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div>${homeEditMode ? homeEditBarHtml(lay) : ''}${homeZoneHtml('top', '상단 전체', lay.top, d)}${cols}${homeZoneHtml('bottom', '하단 전체', lay.bottom, d)}</div>`;
+    const cols = leftShown || rightShown ? `<div class="${gridCls}">${homeZoneHtml('left', '왼쪽 열', lay.left, d)}${homeZoneHtml('right', '오른쪽 열', lay.right, d)}</div>` : '';
+    return `<div class="hm desk hm3 hm-custom" id="hm"><div id="hmHead">${homeHeadHtml(d)}</div>${homeZoneHtml('top', '상단 전체', lay.top, d)}${cols}${homeZoneHtml('bottom', '하단 전체', lay.bottom, d)}</div>`;
   }
   // v1.107: 정책 동향(왼쪽 열 #hmInfo)과 날씨·관련 뉴스(오른쪽 열 #hmWx·#hmNews). 자료는 outlook/·policy/policy-home.js 가 받아 두고, 도착하면 homeInfoRefresh 로 이 세 구역만 다시 그린다.
   // 그룹웨어 자료(homeData)와 무관해 homePartialRefresh 는 건드리지 않는다. 숨긴 구역은 그리지도, 받지도 않는다.
@@ -486,7 +509,8 @@
     if (S.view === 'home' && typeof nameBlindKick === 'function') nameBlindKick();
     const head = $('#hmHead'), hm = $('#hm');
     if (S.view !== 'home' || !head || !hm) return false;
-    if (typeof chatOnHome === 'function' && !!$('.hm3-chat') !== chatOnHome()) return false; // 대화창이 새로 보이거나 닫힐 때는 자리부터 다시 만들어야 하므로 홈을 통째로 그린다
+    if (homeDrawn && homeDrawn !== homeLayoutSig()) return false; // 편집 켬·끔, 위젯 이동·숨김은 홈을 통째로 다시 그린다
+    if (!homeEditMode && typeof chatOnHome === 'function' && !!$('.hm3-chat') !== chatOnHome()) return false; // 대화창이 새로 보이거나 닫힐 때는 자리부터 다시 만들어야 하므로 홈을 통째로 그린다
     const d = homeData();
     if (!hm.classList.contains('hmx-still')) hm.classList.add('hmx-still');
     homeReplaceHtml(head, homeHeadHtml(d));

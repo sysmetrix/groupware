@@ -332,6 +332,7 @@ ${!isNew && typeof todoEditorInfoHtml === 'function' ? todoEditorInfoHtml(t) : '
   function todoRerenderEditor() { const ed = $('#tdEd'); if (ed) { const active = root.activeElement, id = ed.contains(active) && active.id; ed.innerHTML = todoEditorHtml(); if (id) (root.getElementById(id) || ed).focus(); if (!TD.dirty && typeof todoNewSnap === 'function') TD.newBase = todoNewSnap(); } }
   let todoReturnFocus = null, todoMainObserver = null;
   function todoSetBackgroundInert(on) {
+    if (on && typeof favBoxHide === 'function') favBoxHide(); // 편집 창 뒤에 비서 안에서 연 즐겨찾기를 남기지 않는다
     for (const el of root.querySelectorAll('#wc > header, #wc > nav, #wc > main, #wc > #pane, #wc > #band')) el.inert = on || (el.id !== 'pane' && !!$('#pane:not([hidden])'));
   }
   // 화면을 바꾸지 않고 지금 화면 위에 편집창만 띄운다(닫으면 원래 자리에 그대로 남는다)

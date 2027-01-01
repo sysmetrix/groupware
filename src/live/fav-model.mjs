@@ -31,7 +31,28 @@ const favName = (name, url) => (String(name ?? '').replace(/[⟦⟧]/g, '').repl
 // 같은 주소는 어느 PC·탭에서 넣어도 같은 id가 되어 합칠 때 겹치지 않는다.
 const favHash = s => { let h = 5381; for (const c of s) h = (h * 33 + c.codePointAt(0)) >>> 0; return h.toString(36); };
 const favId = (url, used) => { let id = 'f' + favHash(url); while (used.has(id)) id += 'x'; return id; };
-const favItem = (id, name, url, mark) => ({id, name: favName(name, url), url, ...(favChar(mark) ? {mark: favChar(mark)} : {})});
+const favItem = (id, name, url, mark, open) => ({id, name: favName(name, url), url, ...(favChar(mark) ? {mark: favChar(mark)} : {}), ...(open === 'win' || open === 'in' ? {open} : {})});
+
+// ---------- 여는 방식 (v1.286, 2026-12-30 사용자 요청) ----------
+// 즐겨찾기마다 open: 없으면 새 탭, 'win' 새 창, 'in' 비서 안.
+export const FAV_HOWS = [['tab', '새 탭'], ['win', '새 창'], ['in', '비서 안']];
+// 다른 화면 안에 보이는 것을 막은 사이트(2026-12-30 응답 머리말 X-Frame-Options·frame-ancestors로 확인). 여기 없는 사이트는 사용자가 화면을 보고 고른다(wc/core/fav-box.js).
+const FAV_NO_FRAME = ['bwyf-kpi.vercel.app', 'google.com', 'mail.google.com', 'drive.google.com', 'docs.google.com', 'calendar.google.com', 'gemini.google.com', 'notebooklm.google.com', 'accounts.google.com', 'youtube.com', 'github.com', 'naver.com', 'chatgpt.com', 'claude.ai', 'perplexity.ai', 'notion.so', 'notion.com', 'figma.com', 'instagram.com', 'facebook.com', 'outlook.live.com', 'vercel.com', 'g2b.go.kr'];
+/** 비서 안에서 열 수 없는 까닭. 열 수 있거나 모르면 빈 값. */
+export function favNoFrame(url) {
+  let u; try { u = new URL(url); } catch { return '주소를 확인할 수 없습니다'; }
+  if (u.protocol !== 'https:') return '보안 연결(https)이 아닌 주소는 비서 안에서 열 수 없습니다';
+  if (u.hostname === 'gw.bwyf.or.kr') return '그룹웨어 화면은 비서 안에서 다시 열 수 없습니다';
+  return FAV_NO_FRAME.includes(favHost(url)) && !/\/embed(?:\/|$)/.test(u.pathname) && u.searchParams.get('embedded') !== 'true' ? '이 사이트는 다른 화면 안에서 여는 것을 막아 두었습니다' : '';
+}
+/** 실제로 열 방식. 비서 안에서 열 수 없는 사이트는 새 탭. */
+export const favOpenAs = f => f.open === 'in' && favNoFrame(f.url) ? 'tab' : f.open || 'tab';
+/** 하나의 여는 방식을 바꾼다. */
+export const favHow = (list, id, open) => favClean(favClean(list).map(f => f.id === id ? {...f, open} : f));
+/** 모두 바꾼다. 비서 안에서 열 수 없는 것은 그대로 둔다. */
+export const favHowAll = (list, open) => favClean(favClean(list).map(f => open === 'in' && favNoFrame(f.url) ? f : {...f, open}));
+/** 모두 같은 방식이면 그 방식, 섞였으면 빈 값. 비서 안에서 열 수 없는 것은 '비서 안'을 가를 때 세지 않는다. */
+export const favHowOf = list => (FAV_HOWS.find(([m]) => list.some(f => favOpenAs(f) === m) && list.every(f => favOpenAs(f) === m || (m === 'in' && favNoFrame(f.url)))) || [''])[0];
 
 /** 저장된 값이나 파일 내용을 믿을 수 있는 목록으로. 잘못된 주소·겹친 주소는 버린다. */
 export function favClean(list, max = FAV_MAX) {
@@ -42,7 +63,7 @@ export function favClean(list, max = FAV_MAX) {
     const r = favUrl(x.url);
     if (!r.ok || urls.has(r.url)) continue;
     const id = typeof x.id === 'string' && /^f[a-z0-9]{1,24}$/.test(x.id) && !ids.has(x.id) ? x.id : favId(r.url, ids);
-    ids.add(id); urls.add(r.url); out.push(favItem(id, x.name, r.url, x.mark));
+    ids.add(id); urls.add(r.url); out.push(favItem(id, x.name, r.url, x.mark, x.open));
   }
   return out;
 }
@@ -71,23 +92,23 @@ export function favIconSite(url) {
   return u.origin + '/favicon.ico';
 }
 /** 추가. {ok, list, item} 또는 {ok: false, error} */
-export function favAdd(list, {name = '', url = '', mark = ''} = {}) {
+export function favAdd(list, {name = '', url = '', mark = '', open = ''} = {}) {
   const cur = favClean(list), r = favUrl(url);
   if (!r.ok) return r;
   const same = cur.find(f => f.url === r.url);
   if (same) return {ok: false, error: `이미 있는 주소입니다: ${same.name}`};
   if (cur.length >= FAV_MAX) return {ok: false, error: `${FAV_MAX}개까지 담을 수 있습니다. 쓰지 않는 것을 지운 뒤 추가하세요.`};
-  const item = favItem(favId(r.url, new Set(cur.map(f => f.id))), name, r.url, mark);
+  const item = favItem(favId(r.url, new Set(cur.map(f => f.id))), name, r.url, mark, open);
   return {ok: true, list: [...cur, item], item};
 }
-/** 고치기. id와 자리는 그대로 둔다. */
+/** 고치기. id와 자리, 여는 방식은 그대로 둔다. */
 export function favEdit(list, id, {name = '', url = '', mark = ''} = {}) {
   const cur = favClean(list), r = favUrl(url);
   if (!r.ok) return r;
   if (!cur.some(f => f.id === id)) return {ok: false, error: '다른 탭에서 지운 즐겨찾기입니다.'};
   const same = cur.find(f => f.url === r.url && f.id !== id);
   if (same) return {ok: false, error: `이미 있는 주소입니다: ${same.name}`};
-  const item = favItem(id, name, r.url, mark);
+  const item = favItem(id, name, r.url, mark, cur.find(f => f.id === id).open);
   return {ok: true, list: cur.map(f => f.id === id ? item : f), item};
 }
 /** d만큼 옮긴다(-1 위, 1 아래). 끝이면 그대로. */
@@ -107,16 +128,17 @@ export function favPut(list, item, index) {
 /** 가져오기: 지금 목록을 지키고 없는 주소만 뒤에 더한다. */
 export const favMerge = (list, more) => favClean([...favClean(list), ...favClean(more)]);
 // ---------- 다른 PC와 맞추기 (v1.269) ----------
-// 그룹웨어 개인 ToDo 하나(FAV_SYNC_TITLE, 완료 상태)의 정보 묶음 fav: {h: 확인값, l: [[이름, 주소(https:// 뺌), 표시 글자, id]]}. 뒤의 빈 칸은 뺀다.
+// 그룹웨어 개인 ToDo 하나(FAV_SYNC_TITLE, 완료 상태)의 정보 묶음 fav: {h: 확인값, l: [[이름, 주소(https:// 뺌), 표시 글자, id]], m: 줄마다 여는 방식 한 글자(t 새 탭, w 새 창, i 비서 안)}. 뒤의 빈 칸은 뺀다.
+// m 은 v1.286부터 쓴다. 예전 버전이 고쳐 쓴 기록에는 없으므로, 그때는 이 PC가 아는 방식을 지킨다(favSyncOpens).
 const FAV_SYNC_MEMO = 'GW 비서가 집·사무실·노트북에서 왼쪽 메뉴 즐겨찾기를 맞추는 데 씁니다. 지우면 다음에 GW 비서를 열 때 다시 만들어집니다.';
 const FAV_ROOM = 999; // 합치는 동안에는 개수로 자르지 않는다(넘치면 알리고 멈춘다)
-const favCell = f => [f.name, f.url, f.mark || ''].join('\n');
-/** 이름·주소·표시 글자·순서가 모두 같은지. */
+const favCell = f => [f.name, f.url, f.mark || '', f.open || ''].join('\n');
+/** 이름·주소·표시 글자·여는 방식·순서가 모두 같은지. */
 export const favSame = (a, b) => a.length === b.length && a.every((f, i) => f.id === b[i].id && favCell(f) === favCell(b[i]));
 /** 저장할 내용 칸. 1,500자를 넘으면 ok: false. */
 export function favSyncCompose(list) {
   const l = favClean(list).map(f => { const row = [f.name, f.url.replace(/^https:\/\//, ''), f.mark || '', f.id === favId(f.url, new Set()) ? '' : f.id]; while (row.length > 2 && !row.at(-1)) row.pop(); return row; });
-  return tdMetaCompose(FAV_SYNC_MEMO, {fav: {h: favHash(JSON.stringify(l)), l}});
+  return tdMetaCompose(FAV_SYNC_MEMO, {fav: {h: favHash(JSON.stringify(l)), l, m: favClean(list).map(f => (f.open || 't')[0]).join('')}});
 }
 /** 두 PC가 동시에 만들어 쓰지 않게 된 기록. 다시 읽지 않는다. */
 export const favSyncRetire = () => tdMetaCompose('GW 비서가 더는 쓰지 않는 즐겨찾기 기록입니다. 지워도 됩니다.', {fav: {x: 1}}).text;
@@ -125,15 +147,18 @@ export const favSyncRetired = t => !!(favSyncIsRecord(t) && t.meta && t.meta.fav
 export function favSyncRead(records = []) {
   const live = records.filter(t => favSyncIsRecord(t) && !favSyncRetired(t));
   if (!live.length) return null;
-  let ok = true, all = [];
+  let ok = true, old = false, all = [];
   for (const t of live) {
     const v = t.meta && t.meta.fav, rows = v && Array.isArray(v.l) ? v.l : null;
-    const l = favClean((rows || []).map(r => Array.isArray(r) ? {name: r[0], url: r[1], mark: r[2], id: r[3]} : null), FAV_ROOM);
+    const m = v && typeof v.m === 'string' && rows && v.m.length === rows.length ? v.m : ''; if (!m && rows && rows.length) old = true;
+    const l = favClean((rows || []).map((r, i) => Array.isArray(r) ? {name: r[0], url: r[1], mark: r[2], id: r[3], open: {w: 'win', i: 'in'}[m[i]]} : null), FAV_ROOM);
     if (!rows || v.h !== favHash(JSON.stringify(rows))) ok = false; // 한 줄이 빠지거나 글자가 바뀌었다
     all = [...all, ...l];
   }
-  return {ok, list: favClean(all, FAV_ROOM)};
+  return {ok, list: favClean(all, FAV_ROOM), ...(old ? {old} : {})};
 }
+/** 예전 버전이 쓴 기록(여는 방식이 없음)에 이 PC가 아는 방식을 채운다. */
+export const favSyncOpens = (list, local) => { const m = new Map(favClean(local, FAV_ROOM).map(f => [f.id, f.open])); return favClean(list, FAV_ROOM).map(f => m.get(f.id) ? {...f, open: m.get(f.id)} : f); };
 /** 비교 기준: 지난번에 맞춘 목록에, 이 PC가 쓰기 시작했고 기록에 그대로 보이는 것을 더한다(결과를 확인하기 전이라도 이 PC가 넣은 것임을 안다). */
 export function favSyncKnown(base, sent, remote) {
   const now = favClean(remote, FAV_ROOM), r = new Map(now.map(f => [f.id, f]));

@@ -159,12 +159,12 @@
 | 화면 | 밖에서 쓰는 기능 |
 | --- | --- |
 | 홈 | `get_overview`, `run_briefing`, `plan_priorities` |
+| 흐름·보고 | `get_workflow` |
 | 할 일 | `list_tasks`, `list_deadlines`, `mark_task` |
 | 일정·예약 | `get_schedule`, `find_free_time`, `prepare_schedule` |
 | 근태·연차 | `get_my_attendance`, `get_leave_status`, `prepare_leave_request` |
 | 예산 집행 | `get_budget`, `get_budget_ledger`, `get_expense_audit` |
 | 결재·메일 | `list_approvals`, `prepare_approval_queue` |
-| 흐름·보고 | `get_workflow` |
 | 정책 동향 | `get_policy_trends` |
 | 설정 | 설정은 사람이 비서 화면에서만 바꿉니다. |
 | 메일 | `list_mail`, `compose_mail` |

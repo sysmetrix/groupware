@@ -170,12 +170,13 @@ ${custom.slice(0, 12).map(l => `<p>${esc(String(l).slice(0, 400))}</p>`).join('\
     const isMail = u.includes('MicroModuleCode=mail');
     const isDraft = u.includes('MicroModuleCode=ea') && !u.includes('diKeyCode');
     const isAtt = u.includes('HPD0100') || u.includes('HPD0110');
+    if (/MicroModuleCode=board/.test(u) && /art_seq_no=\d/.test(u) && /모집|참가자|신청/.test($('#paneName')?.textContent || '')) return `<div class="autofill-bar"><span class="lbl">${ic('star')} 모집 글:</span><button class="btn sm" data-act="rcFromPost" title="이 게시글에서 행사명·일시·정원·마감을 읽어 모집 선정 안내를 채웁니다">${ic('mail')}모집 선정 안내에 채우기</button></div>`;
     if (u.includes('NCA0020') && S.expBar) return `<div class="autofill-bar"><span class="lbl" title="${esc(S.expBar.title || '')}">${ic('star')} 지출 값 복사 · ${esc(String(S.expBar.title || '').slice(0, 24))}${String(S.expBar.title || '').length > 24 ? '…' : ''}:</span><button class="btn sm ghost" data-act="expBarClear" title="다른 건을 입력할 때는 이 값을 지우세요">이 값 삭제</button>${S.expBar.items.map(([k, v]) => `<button class="btn sm" data-act="copy" data-v="${esc(v)}" title="${esc(v)}">${esc(k)}</button>`).join('')}<span class="muted u-fs-12px">결의서입력에서 [결재상신]은 직접 누르세요</span></div>`;
     
     if (isMail) {
       // 답장 쓰기 화면이면 바로 넣고, 읽기 화면이면 고른 메일의 답장 화면을 이 창에 연 뒤 넣는다.
       const compose = isMailCompose(u);
-      if (compose ? /mailKind=(plain|fw|fwd)(&|$)/.test(u) : !paneMailRef()) return ''; // 새 메일·전달에는 "보내주신 … 건" 회신문이 맞지 않는다
+      if (compose ? /mailKind=(plain|link|fw|fwd)(&|$)/.test(u) : !paneMailRef()) return ''; // 새 메일·전달에는 "보내주신 … 건" 회신문이 맞지 않는다
       return `<div class="autofill-bar"><span class="lbl">${ic('star')} ${compose ? '회신 자동 기입:' : '답장 화면을 열고 회신문 넣기:'}</span><button class="btn sm primary" data-act="autoFillMail" data-v="ai" title="메일 본문을 읽어 맞춤 초안을 씁니다. AI를 쓸 수 없으면 간결한 기본 문안을 넣습니다">${ic('mail')}답장 초안 작성</button><button class="btn sm" data-act="autoFillMail" data-v="confirm">${ic('mail')}확인 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="submit">${ic('mail')}자료 제출 회신문</button><button class="btn sm" data-act="autoFillMail" data-v="extend">${ic('mail')}기한 연장 요청</button></div>`;
     }
     if (isDraft) {

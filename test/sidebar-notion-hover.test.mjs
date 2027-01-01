@@ -12,9 +12,9 @@ const overlays = rd('wc/core/overlays.js');
 const keys = rd('wc/core/timers-keys.js');
 const css = rd('wc.css');
 
-test('사이드바 기본값은 펴져 있으며(navMode: open, navMini: false) 3모드 전환과 [ 키 2단 전환(작게↔위로)을 지원한다', () => {
-  assert.match(storage, /const DEFAULT_SETTINGS = \{[^\n]*navMini:\s*false,\s*navMode:\s*'open'/);
-  assert.match(storage, /if \(!raw\.navOpenDefV1\)/);
+test('사이드바 기본값은 작게 접고 기존 설정을 보존하며 3모드 전환과 [ 키를 지원한다', () => {
+  assert.match(storage, /const DEFAULT_SETTINGS = \{[^\n]*navMini:\s*true,\s*navMode:\s*'mini'/);
+  assert.match(storage, /includes\(raw\.navMode\)/);
   assert.match(home, /HOME_ACTS\.navMini = \(_el, v\) =>/);
   assert.match(home, /v === 'key' \? \(cur === 'mini' \? 'hide' : 'mini'\)/);
   assert.match(home, /cur === 'open' \? 'mini' : cur === 'mini' \? 'hide' : 'open'/);
@@ -43,7 +43,22 @@ test('작게 접기(navmini 72px)와 위로 접기(navhide 0px + 노션 호버 n
   assert.match(css, /@media \(min-width:901px\)\{\s*#wc\.navhide\{--navW:0px\}/);
   assert.match(css, /#wc\.navhide>#main\{grid-column:2\}/);
   assert.match(css, /#wc\.navhide>\.nav-edge\{display:block;position:fixed;top:52px;left:0;bottom:0;width:16px;z-index:25\}/);
-  assert.match(css, /#wc\.navhide>#nav\{[^}]*transform:translateY\(-14px\) scaleY\(\.95\);transform-origin:top left;opacity:0;visibility:hidden;pointer-events:none/);
+  assert.match(css, /#wc\.navhide>#nav\{[^}]*width:72px;[^}]*transform:translateY\(-14px\) scaleY\(\.95\);transform-origin:top left;opacity:0;visibility:hidden;pointer-events:none/);
   assert.match(css, /#wc\.navhide\.nav-peek>#nav\{transform:translateY\(0\) scaleY\(1\);opacity:1;visibility:visible;pointer-events:auto\}/);
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{#wc\.navhide>#nav\{transition:none;transform:none\}\}/);
+});
+
+test('데스크톱 호버 메뉴는 좁은 메뉴와 같은 항목·배지·단축키 스타일을 쓴다', () => {
+  const mini = css.slice(css.indexOf('#wc.navmini nav{padding:8px 6px}'), css.indexOf('\n', css.indexOf('#wc.navmini nav .foot .navver b{white-space:nowrap}')));
+  const hover = css.slice(css.indexOf('/* 호버 드로어는 본문 폭'));
+  assert.match(hover, /@media \(min-width:901px\)/);
+  assert.ok(mini.startsWith('#wc.navmini nav{'));
+  assert.ok(hover.includes(mini.replaceAll('#wc.navmini', '#wc.navhide')));
+  for (const selector of ['.nav-modes', '.nav-modes button.on', '.nav-modes .nve-go', 'nav a .hk']) {
+    assert.ok(hover.includes('#wc.navhide ' + selector), selector);
+  }
+  assert.match(hover, /@media\(max-height:740px\)/);
+  assert.match(views, /e\.pointerType === 'touch'/);
+  assert.match(views, /S\.menuOpen === 'fav'/);
+  assert.match(views, /e\.key === 'Escape' && here/);
 });

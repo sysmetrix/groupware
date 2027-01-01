@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {kpiIsReport, kpiEvidenceNos, kpiDocMonths, kpiSuggest, kpiCandidates, kpiCloseQueue, kpiFillUrl, kpiEvidenceOdd, kpiSavedCheck, kpiRelatedNos, kpiPlanMatches} from '../src/live/kpi-close-model.mjs';
+import {kpiIsReport, kpiEvidenceNos, kpiDocMonths, kpiSuggest, kpiCandidates, kpiCloseQueue, kpiFillUrl, kpiEvidenceOdd, kpiSavedCheck, kpiRelatedNos, kpiPlanMatches, kpiPlanRecord, kpiLearnedPlans} from '../src/live/kpi-close-model.mjs';
 
 const item = (id, over = {}) => ({id, dept: 'A', deptName: '예시기획실', name: '예시 사업 ' + id, indicator: '2-2-3', unit: '건', status: '미입력', notApplicable: false, value: null, evidenceNumber: '', submittedAt: null, href: '/kpi?highlight=' + id + '&month=12', ...over});
 const doc = (id, title, over = {}) => ({id, no: '예시기획실-' + id, title, date: '2026-12-20', in: false, secret: false, ...over});
@@ -124,4 +124,28 @@ test('계획서 번호로 찾은 사업은 근거를 함께 말하고, 근거가
   assert.deepEqual(Object.fromEntries([...got].map(([id, w]) => [id, w.by])), {2: 'plan', 1: 'evidence', 3: 'mine'});
   assert.equal(kpiPlanMatches([], items, {}).size, 0);
   assert.equal(kpiPlanMatches(['예시팀-5'], [item('3')], {'예시팀-5': '3'}).size, 0, '깨진 보관 값은 무시한다');
+});
+
+test('관련 번호는 부서명 전체를 읽고 다른 연도와 뒤 단락의 번호를 거른다', () => {
+  assert.deepEqual(kpiRelatedNos('1. 관련: 예시 청소년센터-12'), ['예시 청소년센터-12']);
+  assert.deepEqual(kpiRelatedNos('1. 예시팀-12(2026. 2. 19.)호와 관련입니다.', 2027), []);
+  assert.deepEqual(kpiRelatedNos('1. 예시팀-12(2027. 2. 19.)호와 관련입니다.', 2027), ['예시팀-12']);
+  assert.deepEqual(kpiRelatedNos('1. 예시팀-12(2027-02-19)호와 관련입니다.', 2027), ['예시팀-12']);
+  assert.deepEqual(kpiRelatedNos('1. 결과를 보고합니다.\n2. 관련 안내\n1. 예시팀-7호와 관련입니다.'), []);
+});
+
+test('연결 해제·새로고침·연도 변경에도 실제 이은 보고만 계획서 학습에 쓴다', () => {
+  const a = {ym: '2026-12', itemId: '1', docNo: '예시팀-10', refs: ['예시팀-5']};
+  const b = {...a, docNo: '예시팀-11'};
+  let records = kpiPlanRecord(kpiPlanRecord([], a, true), b, true);
+  const links = {'2026-12': {'1': ['예시팀-10', '예시팀-11']}};
+  assert.deepEqual({...kpiLearnedPlans(records, links, 2026)}, {'예시팀-5': ['1']});
+  assert.deepEqual({...kpiLearnedPlans(records, links, 2027)}, {});
+  // 실제 연결이 지워졌는데 학습 보관 실패가 있었어도 근거에 남지 않아야 한다.
+  assert.deepEqual({...kpiLearnedPlans(records, {}, 2026)}, {});
+  records = kpiPlanRecord(records, {...a, refs: []}, false);
+  assert.equal(records.length, 1);
+  assert.deepEqual({...kpiLearnedPlans(records, {'2026-12': {'1': ['예시팀-11']}}, 2026)}, {'예시팀-5': ['1']});
+  records = kpiPlanRecord(records, {...b, refs: []}, false);
+  assert.deepEqual({...kpiLearnedPlans(records, links, 2026)}, {});
 });

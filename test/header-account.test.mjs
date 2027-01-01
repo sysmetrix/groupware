@@ -45,7 +45,8 @@ test('내 카드: 화면 모드·글자 크기·바로가기(설정·작업 내�
   assert.match(overlays, /<kbd>1–9<\/kbd><span>왼쪽 메뉴 열기/);
   assert.doesNotMatch(overlays, /Alt\+1–9|<kbd>Alt<\/kbd><kbd>1–9/);
   const keyHandler = wc('core/timers-keys.js');
-  assert.match(keyHandler, /if \(\/\^Digit\[1-9\]\$\/\.test\(c\)\) \{ const v = VIEWS\[Number\(c\.slice\(5\)\) - 1\]; if \(v\) go\(v\.id\); return; \}/);
+  assert.match(keyHandler, /const id = R\.navMenuModel\(S\.settings\)\.ids\[n - 1\];/);
+  assert.match(keyHandler, /if \(num >= 0\) \{ e\.preventDefault\(\); if \(!e\.repeat\) menuDigit\(num\); return; \}/);
   assert.match(css, /\.help-keygrid\{display:grid/);
   assert.match(css, /@media\(max-width:640px\)\{\.wc \.help-dlg/);
 });

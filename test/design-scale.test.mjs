@@ -12,7 +12,7 @@ const text = files.map(f => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/
 
 const FONT_SCALE = new Set(['12', '13', '14', '16', '20', '24', '34', '44']); // 8단계(v1.172: 18→20, 28→24)
 // 반경: 한 값짜리만 본다(여러 값·타원형 꼴은 모양 그리기용이라 제외).
-const RADIUS_SCALE = new Set(['0', '4px', '8px', '12px', '999px', '50%', 'var(--r)', 'inherit']); // 4·8·12·알약·원(v1.172: 1→0, 6→8, 10·16→12, --r 12px)
+const RADIUS_SCALE = new Set(['0', '4px', '8px', '12px', '999px', '50%', 'var(--r)', 'var(--r-page)', 'var(--r-cell)', 'var(--r-item)', 'inherit']); // 4·8·12·알약·원 + 토큰 네 단계(v1.293: 본문 28·패널 20·메뉴 칸 18·작은 칸 14)
 
 test('글자 크기는 정해진 10단계(px)만 쓴다', () => {
   const bad = new Set();

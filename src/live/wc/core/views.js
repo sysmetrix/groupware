@@ -5,9 +5,9 @@
   // at() = 지금 자리(JSON으로 비교, 바뀌면 기록 한 칸) · put(자리, 곁들임) = 그리기 전에 상태에 넣기 · then(자리, 곁들임) = 그린 뒤 다시 읽을 것 · soft() = 자리는 아니지만 돌아왔을 때 이어질 것(읽는 중이면 null) · fresh() = 메뉴로 새로 들어올 때 풀 것.
   const NAV_AT = {};
   const VIEWS = [
-    // v1.258: '보고'를 '업무 흐름'에 통합해 '흐름·보고'(Alt+7, 기존 보고 자리)로 합치고 9개 메뉴 체계를 완성했다.
-    {id: 'home', label: '홈'}, {id: 'today', label: '할 일'}, {id: 'calendar', label: '일정·예약'}, {id: 'attendance', label: '근태·연차'}, {id: 'budget', label: '예산 집행'},
-    {id: 'approval', label: '결재·메일'}, {id: 'monitor', label: '흐름·보고'}, {id: 'policy', label: '정책 동향'}, {id: 'settings', label: '설정'},
+    // 앞 9개는 왼쪽 메뉴에 보이는 순서 그대로이며 숫자 단축키 1~9가 된다(v1.287). 순서를 바꾸면 renderNav의 NAV_GROUPS도 함께 바꾼다(test/menu-smoke).
+    {id: 'home', label: '홈'}, {id: 'monitor', label: '흐름·보고'}, {id: 'today', label: '할 일'}, {id: 'calendar', label: '일정·예약'}, {id: 'attendance', label: '근태·연차'},
+    {id: 'budget', label: '예산 집행'}, {id: 'approval', label: '결재·메일'}, {id: 'policy', label: '정책 동향'}, {id: 'settings', label: '설정'},
     {id: 'mail', label: '메일'}, {id: 'notifications', label: '알림'}, {id: 'bbs', label: '게시판'}, {id: 'search', label: '통합검색'}, {id: 'docs', label: '결재문서 찾기'}, {id: 'people', label: '사람·조직'},
     {id: 'mytodo', label: '개인 ToDo'}, {id: 'board', label: '보드'}, {id: 'resource', label: '자원 예약'}, {id: 'gcal', label: '구글 캘린더'},
     {id: 'gsync', label: '구글 연동'}, {id: 'overview', label: '실적·현황'}, {id: 'report', label: '보고서 작성'}, {id: 'briefing', label: '점검·브리핑'}, {id: 'kpi', label: 'KPI 마감'},
@@ -67,7 +67,7 @@
     const at = !f ? '' : /^(pol(Custom|AgeFrom|AgeTo|PastQ|Q|Sv|Insight)|gcalQ|bAllFilter|bq|dpQ)$/.test(f.id || '') ? '#' + f.id : f.classList?.contains('pol-memo') ? `.pol-memo[data-i="${f.dataset.i}"]` : '';
     if (at && el.contains(f)) return {input: at, s: f.selectionStart, e: f.selectionEnd, v: f.id === 'polSv' ? f.value : undefined};
     if (!f || !el.contains(f) || f.closest('[role=tab]') || !f.dataset || !f.dataset.act) return null;
-    const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type));
+    const ok = f.tagName === 'BUTTON' || f.tagName === 'A' || f.getAttribute('role') === 'button' || (f.tagName === 'INPUT' && /^(checkbox|radio)$/.test(f.type)) || (f.dataset.act === 'selAction' && !!f.dataset.k); // 업무 줄: J/K로 옮긴 자리를 다시 그려도 지킨다
     return ok ? {sig: focusSig(f), label: focusLabel(f), tag: f.tagName} : null;
   }
   function focusBack(el, k) {
@@ -110,6 +110,7 @@
     const changed = prevView !== v;
     if (changed && typeof TD === 'object' && TD && (S.view === 'mytodo' || TD.over) && (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean) || TD.dirty)) { if (TD.saving || TD.subAdding || Object.values(TD.subBusy || {}).some(Boolean)) { toast('할 일을 저장 중입니다. 잠시 기다려 주세요.'); return false; } if ((typeof todoHasChanges !== 'function' || todoHasChanges()) && !confirm('할 일에 저장하지 않은 내용이 있습니다. 버리고 이동할까요?')) return false; if (typeof todoTaskQuit === 'function' && typeof todoHasChanges === 'function' && todoHasChanges()) todoTaskQuit(); TD.dirty = false; TD.sel = ''; TD.edFiles = null; TD.edAdd = null; TD.edDrop = null; if (TD.over && typeof todoCleanupWorkspace === 'function') todoCleanupWorkspace(); }
     if (changed && !S.focus) { if (!leavePane()) return false; S.sel = null; S.pane.url = ''; }
+    if (typeof favBoxHide === 'function') favBoxHide();
     const active = root.activeElement;
     const fromNav = active?.closest('#nav a');
     const fromViewTabs = active?.closest('.vtabs');
@@ -153,16 +154,16 @@
   };
   const selectedAction = () => S.sel && S.sel.type === 'action' ? S.a && S.a.actions.find(x => x.key === S.sel.key) : null;
   // 화면에 보이는 순서(그룹웨어 업무와 개인 ToDo가 섞인 목록)대로 옮긴다. 업무 줄은 선택(상세 열기), 개인 줄은 제목 버튼에 초점을 둔다.
-  let moveSelLast = ''; // 상세 창을 닫으면 선택이 풀리므로, 마지막으로 옮긴 업무 줄을 기억해 다음 J/K가 거기서 이어지게 한다
+  let moveSelLast = ''; // 초점이 줄 밖으로 나갔다 와도 마지막으로 옮긴 업무 줄에서 J/K가 이어지게 기억한다
   function moveSel(step) {
     const rows = [...root.querySelectorAll('#qlist .row[data-k], #qlist .td-row')];
     if (!rows.length) return;
-    const at = root.activeElement && root.activeElement.closest ? root.activeElement.closest('#qlist .td-row') : null;
+    const at = root.activeElement && root.activeElement.closest ? root.activeElement.closest('#qlist .row[data-k], #qlist .td-row') : null;
     let i = at ? rows.indexOf(at) : rows.findIndex(r => r.dataset.k && r.dataset.k === (S.sel ? S.sel.key : moveSelLast));
     i = Math.max(0, Math.min(rows.length - 1, i + step));
     let row = rows[i];
     if (row.classList.contains('td-row')) row.querySelector('.td-main')?.focus();
-    else { const k = moveSelLast = row.dataset.k; selectAction(k); row = root.querySelector(`.row[data-k="${CSS.escape(k)}"]`) || row; }
+    else { moveSelLast = row.dataset.k; row.focus({preventScroll: true}); } // 옮기기만 하고 Enter 로 연다(열면 상세 창이 다음 키를 막는다)
     row.scrollIntoView({block: 'nearest'});
   }
 
@@ -319,7 +320,7 @@
       clearTimeout(navPeekTimer);
       navPeekTimer = setTimeout(() => {
         if (!wcEl.classList.contains('nav-peek')) return;
-        if (nv.contains(root.activeElement) || f.contains(root.activeElement) || S.menuOpen === 'fav') return;
+        if (nv.contains(root.activeElement) || f.contains(root.activeElement) || S.menuOpen === 'fav' || (root.querySelector('.fav-dlg') && typeof lastOverlayFocus !== 'undefined' && lastOverlayFocus && nv.contains(lastOverlayFocus))) return;
         navPeekSet(false);
       }, ms);
     };
@@ -347,12 +348,13 @@
     nv.addEventListener('focusin', e => { const a = e.target.closest('a'); if (a && navFlyMute !== navFlyKey(a)) navFlyMute = ''; if (a && a.matches(':focus-visible') && !navFlyMute) later(() => navFlyShow(a), 320); else if (!a) navFlyHide(); });
     [nv, f].forEach(n => n.addEventListener('focusout', e => { const to = e.relatedTarget; if (!to || !(f.contains(to) || nv.contains(to))) { leave(); navPeekHide(120); } }));
     nv.addEventListener('scroll', navFlyHide);
+    nv.addEventListener('contextmenu', e => { if (e.target.closest('a, button')) return; e.preventDefault(); navFlyHide(); navEditOpen(); });
     // 누르면 화면이 바뀌므로 안내는 닫고, 호버 드로어 상태였다면 본문을 가리지 않게 접는다.
     nv.addEventListener('click', e => {
       const a = e.target.closest('a');
       navFlyHide();
       navFlyMute = a ? navFlyKey(a) : '';
-      if (a && canPeek()) { clearTimeout(navPeekTimer); navPeekSet(false); }
+      if (a && canPeek() && !['favMenu', 'favManage'].includes(a.dataset.act)) { clearTimeout(navPeekTimer); navPeekSet(false); }
     });
     f.addEventListener('click', e => { if (e.target.closest('button')) { navFlyHide(); if (canPeek()) { clearTimeout(navPeekTimer); navPeekSet(false); } } }); }
   // 휴대폰 폭에서는 메뉴가 아래 한 줄이라 뒤쪽 메뉴가 가려진다. 메뉴가 바뀌면 지금 메뉴를 가운데로, 아니면 밀어 둔 자리 그대로.
@@ -387,14 +389,16 @@
     // 결재·메일 펼침 목록의 한 줄: 건수는 있으면(0 포함) 오른쪽에, 읽지 못했으면 '?'로 보인다(null이면 건수 없는 줄).
     const subLink = (label, act, v, n) => `<button type="button" data-act="${act}" data-v="${v}"${n === undefined ? '' : ` aria-label="${esc(label + ', ' + (n === null ? '확인 불가' : n + '건'))}"`}>${esc(label)}${n === undefined ? '' : `<b${n ? ' class="has"' : ''}>${n === null ? '?' : n}</b>`}</button>`;
     const item = v => {
-      const i = VIEWS.indexOf(v), c = counts[v.id], shown = c && c.n !== '' && c.n !== 0;
-      const active = navView() === v.id;
+      const i = navM.ids.indexOf(v.id), c = counts[v.id], shown = c && c.n !== '' && c.n !== 0;
+      const active = navView() === v.id && !(typeof favBoxOn === 'function' && favBoxOn()); // 즐겨찾기를 비서 안에서 연 동안에는 즐겨찾기 단추가 켜진다
       const tip = shown ? c.tip || (c.n === '?' ? '확인 불가' : c.n + '건') : '';
       const badge = shown ? `<span class="n ${c.cls || ''}" aria-hidden="true">${esc(c.n)}</span>` : '';
-      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" data-name="${esc(v.label)}" data-note="${esc(tip)}"${i < 9 ? ` data-key="${i + 1}" aria-keyshortcuts="Alt+${i + 1}"` : ''}>${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${badge}</a>`;
+      const link = `<a href="${esc(viewUrl(v.id))}" data-act="view" data-v="${v.id}" class="${active ? 'on' : ''}" ${active ? 'aria-current="page"' : ''} aria-label="${esc(v.label + (tip ? ', ' + tip : ''))}" data-name="${esc(v.label)}" data-note="${esc(tip)}"${i >= 0 && i < 9 ? ` data-key="${i + 1}" aria-keyshortcuts="Alt+${i + 1}"` : ''}>${ic(VIEW_ICON[v.id])}<span class="lb">${esc(v.label)}</span>${badge}${keysOn && i >= 0 && i < 9 ? `<span class="hk" aria-hidden="true">${i + 1}</span>` : ''}</a>`;
       if (v.id !== 'approval') return link;
       return `<div class="nav-ap-row">${link}<button class="nav-ap-toggle" type="button" data-act="toggleApprovalNav" aria-expanded="${approvalNavOpen}" aria-controls="navApprovalLinks" aria-label="결재·메일 바로가기 ${approvalNavOpen ? '접기' : '펼치기'}">${ic('chev')}</button></div><div id="navApprovalLinks" class="nav-ap-sub" ${approvalNavOpen ? '' : 'hidden'}>${subLink('결재 대기', 'goApproval', 'pending', c && c.parts && c.parts.ap)}${subLink('내 접수 대기', 'goApproval', 'myReceipt', c && c.parts && c.parts.rec)}${subLink('내 상신문서', 'goApproval', 'submitted')}${subLink('메일', 'view', 'mail', c && c.parts && c.parts.ml)}</div>`;
     };
+    // 순서를 바꾸거나 숨겼으면 묶음 이름 없이 고른 순서대로 한 줄로 보인다(묶음을 지키면 번호가 뒤섞인다).
+    const navM = R.navMenuModel(S.settings), keysOn = S.settings.singleKeyShortcuts !== false;
     const topViews = VIEWS.filter(v => !VIEW_PARENT[v.id] && v.id !== 'settings');
     const settingsView = VIEWS.find(v => v.id === 'settings');
     // 메뉴 묶음: 매일 보는 것 → 처리하는 업무 → 찾아보는 자료 → 사람. 어디에도 없는 화면은 마지막 묶음에 붙는다.
@@ -406,12 +410,13 @@
       mini: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M5 2.5v11"/></svg>',
       hide: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M5 10.5l3-3 3 3"/></svg>',
     };
-    const navModes = `<div class="nav-modes" role="group" aria-label="사이드바 보기 방식">${[['open', '고정 펴기'], ['mini', '작게 접기'], ['hide', '위로 접기(호버)']].map(([k, lb]) => `<button type="button" data-act="navMini" data-v="${k}" class="${curMode === k ? 'on' : ''}" aria-pressed="${curMode === k}" aria-label="${lb}" data-tip="${lb}">${NAV_MODE_IC[k]}</button>`).join('')}</div>`;
-    const navGroups = navModes + NAV_GROUPS.map(([label, ids], gi) => {
-      const vs = topViews.filter(v => ids.includes(v.id) || (gi === NAV_GROUPS.length - 1 && !grouped.has(v.id)));
+    const navModes = `<div class="nav-modes" role="group" aria-label="사이드바 보기 방식"><button type="button" class="nve-go" data-act="navEdit" aria-label="메뉴 순서·숨기기" data-tip="메뉴 순서·숨기기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M5 3 3 5M5 3l2 2M11 13V3M11 13l-2-2M11 13l2-2"/></svg></button>${[['open', '고정 펴기'], ['mini', '작게 접기'], ['hide', '위로 접기(호버)']].map(([k, lb]) => `<button type="button" data-act="navMini" data-v="${k}" class="${curMode === k ? 'on' : ''}" aria-pressed="${curMode === k}" aria-label="${lb}" data-tip="${lb}">${NAV_MODE_IC[k]}</button>`).join('')}</div>`;
+    const groups = navM.custom ? [['', navM.ids.slice(0, -1)]] : NAV_GROUPS;
+    const navGroups = navModes + groups.map(([label, ids], gi) => {
+      const vs = navM.custom ? ids.map(id => topViews.find(v => v.id === id)).filter(Boolean) : topViews.filter(v => ids.includes(v.id) || (gi === groups.length - 1 && !grouped.has(v.id)));
       return vs.length ? `<div class="nav-g" role="group"${label ? ` aria-label="${label}"` : ''}>${label ? `<div class="nav-label">${label}</div>` : ''}${vs.map(item).join('')}</div>` : '';
     }).join('');
-    const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav';
+    const nav = $('#nav'), focused = root.activeElement?.closest('#nav a'), toggleFocused = root.activeElement?.dataset.act === 'toggleApprovalNav', modeFocused = root.activeElement?.closest('#nav .nav-modes button');
     const top = nav.scrollTop, left = nav.scrollLeft;
     // 같은 메뉴면 다시 그리지 않는다(자동 새로고침·탭 복귀 때 메뉴 깜빡임 방지). 초점과 스크롤도 그대로 남는다.
     if (!htmlSet(nav, navGroups + '<div class="nav-end">' + (settingsView ? item(settingsView) : '') + (typeof favNavHtml === 'function' ? favNavHtml() : '') + (() => { const v = versionInfo(); return `<div class="foot"><a data-act="openChangelog" role="button" tabindex="0" class="navver ${v.state}" data-name="업데이트 내역" data-note="${esc(['v' + VERSION + (v.label ? ' ' + v.label : ''), v.applied && v.applied + ' 적용'].filter(Boolean).join(' · '))}" aria-label="${esc('설치된 버전 v' + VERSION + (v.label ? ', ' + v.label : '') + (v.applied ? ', ' + v.applied + ' 적용' : '') + '. 업데이트 내역 열기')}"><span class="lb"><span class="vl"><i class="vdot" aria-hidden="true"></i><b><span class="vv">v</span>${esc(VERSION)}</b>${v.label ? `<span class="vs"> · ${esc(v.label)}</span>` : ''}</span>${v.applied ? `<small>${esc(v.applied)} 적용</small>` : ''}</span></a></div>`; })() + '</div>')) return;
@@ -419,7 +424,8 @@
     if (typeof favBack === 'function') favBack();
     nav.scrollTop = top; navRow(nav, left);
     if (navFlyId && !$('#navFly').contains(root.activeElement)) { const a = [...nav.querySelectorAll('a')].find(x => navFlyKey(x) === navFlyId); if (a) navFlyShow(a); else navFlyHide(); } // 건수가 바뀌면 열린 안내도 맞춘다
-    if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
+    if (modeFocused) nav.querySelector(`.nav-modes button[data-act="${modeFocused.dataset.act}"]${modeFocused.dataset.v ? `[data-v="${modeFocused.dataset.v}"]` : ''}`)?.focus({preventScroll: true}); // 초점을 잃으면 호버 메뉴가 닫힌다
+    else if (toggleFocused) nav.querySelector('[data-act="toggleApprovalNav"]')?.focus({preventScroll: true});
     else if (focused) nav.querySelector(focused.dataset.v ? `a[data-v="${focused.dataset.v}"]` : '.navver')?.focus({preventScroll: true});
   }
   // 붙박이 옆 칸은 본 칸 끝까지, 본 칸이 더 길면 화면에 보이는 데까지만 키운다(맨 위에서 아래가 잘리지 않고, 내려가면 따라 늘어난다).

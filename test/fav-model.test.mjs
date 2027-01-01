@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {favUrl, favClean, favAdd, favEdit, favMove, favDrop, favPut, favMerge, favMark, favHost, favShown, favMissing, favIconOk, favIconSite, favIconPale, FAV_DEFAULTS, FAV_MAX, FAV_NAME} from '../src/live/fav-model.mjs';
+import {favUrl, favClean, favAdd, favEdit, favMove, favDrop, favPut, favMerge, favMark, favHost, favShown, favMissing, favIconOk, favIconSite, favIconPale, favNoFrame, favOpenAs, favHow, favHowAll, favHowOf, favSame, favSyncCompose, favSyncRead, favSyncMerge, favSyncOpens, FAV_DEFAULTS, FAV_MAX, FAV_NAME} from '../src/live/fav-model.mjs';
 import {setxBuild, setxParse} from '../src/live/settings-transfer.mjs';
 
 // v1.268 왼쪽 메뉴 즐겨찾기. 주소는 지어낸 것이다.
@@ -124,11 +124,11 @@ function port(name, origin = 'https://gw.bwyf.or.kr') {
 function background() {
   const on = hub(), mem = {}, open = new Map(), log = []; let next = 100;
   const chrome = {runtime: {onConnect: {addListener: on.add}}, scripting: {}, storage: {session: {get: async k => ({[k]: mem[k]}), set: async o => { Object.assign(mem, o); }}},
-    windows: {update: async (id, o) => { log.push(['window', id, o.focused]); }},
+    windows: {update: async (id, o) => { log.push(['window', id, o.focused]); }, create: async o => { const id = next++; open.set(id, {windowId: 9}); log.push(['popup', o.url, o.type, o.width, o.height]); return {id: 9, tabs: [{id, windowId: 9}]}; }},
     tabs: {create: async o => { const id = next++; open.set(id, o); log.push(['create', o.url, o.openerTabId, o.index]); return {id, windowId: 1}; }, update: async (id, o) => { if (!open.has(id)) throw new Error('No tab'); log.push(['front', id, o.active]); return {id, windowId: open.get(id).windowId}; }}};
   const ctx = vm.createContext({chrome, setTimeout, clearTimeout, Date, JSON, Promise, Array, Set, Object, Error, URL, RegExp, String, Math, Number, AbortController, fetch: async () => { throw new Error('no fetch'); }, atob: x => x});
   vm.runInContext(ext('background.js'), ctx, {filename: 'background.js'});
-  const ask = async url => { const p = port('fav-open'); on.fire(p); p._msg({url}); for (let i = 0; i < 100 && !p.sent.length; i++) await new Promise(r => setTimeout(r, 5)); return p.sent[0]; };
+  const ask = async (url, more = {}) => { const p = port('fav-open'); on.fire(p); p._msg({url, ...more}); for (let i = 0; i < 100 && !p.sent.length; i++) await new Promise(r => setTimeout(r, 5)); return p.sent[0]; };
   return {ask, log, open, on};
 }
 
@@ -230,4 +230,46 @@ test('메뉴 맨 아래(설정 밑)에 즐겨찾기 단추 하나만 둔다: 담
     const ctx = vm.createContext({favList: () => list, ic: () => ''}); const html = vm.runInContext(src.slice(i, j) + ';favNavHtml()', ctx);
     assert.equal((html.match(/<(a|button)\b/g) || []).length, 1); assert.doesNotMatch(html, /href|example\.com/); assert.match(html, list.length ? /data-act="favMenu"/ : /data-act="favManage"/);
   }
+});
+
+test('여는 방식: 고른 것만 저장하고, 막힌 사이트는 비서 안을 골라도 새 탭으로 연다', () => {
+  const l = mk('a.example.com', 'b.example.com'), kpi = favClean(FAV_DEFAULTS)[0];
+  assert.equal(favOpenAs(l[0]), 'tab'); assert.equal('open' in favHow(l, l[0].id, 'tab')[0], false);
+  const one = favHow(l, l[0].id, 'in'); assert.deepEqual(one.map(favOpenAs), ['in', 'tab']); assert.equal(favHowOf(one), ''); assert.equal(favHowOf(l), 'tab'); assert.equal(favHowOf([]), '');
+  assert.equal(favOpenAs({...kpi, open: 'in'}), 'tab'); assert.equal(favOpenAs({...kpi, open: 'win'}), 'win');
+  const all = favHowAll([...l, kpi], 'in'); assert.deepEqual(all.map(favOpenAs), ['in', 'in', 'tab']); assert.equal(favHowOf(all), 'in', '열 수 없는 것 때문에 섞인 것으로 보지 않는다');
+  assert.deepEqual(favHowAll(favHowAll(all, 'win'), 'tab'), [...l, kpi]);
+  assert.equal(favEdit(one, l[0].id, {url: 'a.example.com', name: '새 이름'}).item.open, 'in', '이름을 고쳐도 남는다'); assert.equal(favMove(one, l[0].id, 1)[1].open, 'in');
+  assert.equal(favAdd(l, {url: 'c.example.com', open: 'win'}).item.open, 'win'); assert.equal('open' in favClean([{url: 'a.example.com', open: '"><x'}])[0], false);
+});
+
+test('비서 안에서 열 수 없는 주소: http, 그룹웨어 자신, 막아 둔 사이트. 퍼가기 주소와 모르는 사이트는 연다', () => {
+  for (const no of ['http://a.example.com/', 'https://gw.bwyf.or.kr/#/x', 'https://www.google.com/', 'https://docs.google.com/spreadsheets/d/1', 'https://github.com/x', 'https://bwyf-kpi.vercel.app/', 'x']) assert.ok(favNoFrame(no), no);
+  for (const ok of ['https://a.example.com/', 'https://youth-survey-tool.vercel.app/', 'https://to-hwpx.vercel.app/#/start', 'https://www.youtube.com/embed/abc', 'https://docs.google.com/forms/d/e/1/viewform?embedded=true', 'https://notgithub.com/']) assert.equal(favNoFrame(ok), '', ok);
+});
+
+test('여는 방식도 다른 PC와 맞춘다. 예전 기록과 섞여도 목록을 잃지 않는다', () => {
+  const l = mk('a.example.com', 'b.example.com'), mine = favHow(l, l[1].id, 'in');
+  const meta = t => ({title: '[GW 비서] 즐겨찾기 - 지우지 마세요', meta: {fav: JSON.parse(/\{.*\}/s.exec(t)[0]).fav}});
+  const c = favSyncCompose(mine), back = favSyncRead([meta(c.text)]);
+  assert.equal(back.ok, true); assert.equal(favSame(back.list, mine), true); assert.equal(favSame(l, mine), false, '방식만 바꿔도 맞출 것이 있다');
+  assert.equal(favSyncMerge(l, l, mine).list[1].open, 'in', '다른 PC에서 바꾼 방식을 받는다'); assert.equal(favSyncMerge(l, mine, l).list[1].open, 'in', '이 PC에서 바꾼 방식을 지킨다');
+  const old = favSyncRead([meta(c.text.replace(/,"m":"\w*"/, ''))]); assert.equal(old.ok, true); assert.equal(old.old, true); assert.equal(back.old, undefined);
+  assert.equal(favSyncOpens(old.list, mine)[1].open, 'in', '예전 버전이 고쳐 쓴 기록이 이 PC의 방식을 지우지 않는다');
+  assert.equal(favSyncRead([meta(favSyncCompose(l).text)]).old, undefined, '모두 새 탭으로 바꾼 것은 지운 것이 아니라 고른 것이다');
+});
+
+test('확장: 새 창은 주소줄 없는 창으로 열고, 다시 누르면 그 창을 앞으로. 탭으로 연 것과 섞이지 않는다', async () => {
+  const b = background(), u = 'https://a.example.com/', win = {win: true, w: 1200, h: 99999};
+  assert.equal((await b.ask(u)).reused, false); assert.equal((await b.ask(u, win)).reused, false);
+  assert.deepEqual(b.log[1], ['popup', u, 'popup', 1200, 1600]);
+  assert.equal((await b.ask(u, win)).reused, true); assert.deepEqual(b.log.at(-1), ['window', 9, true]);
+  assert.equal((await b.ask('javascript:alert(1)', win)).ok, false);
+});
+
+test('비서 안: 연 사이트가 그룹웨어 탭을 옮기지 못하고, 새 버전 교체는 쓰는 동안 미룬다', () => {
+  const box = readFileSync(new URL('../src/live/wc/core/fav-box.js', import.meta.url), 'utf8'), gov = readFileSync(new URL('../src/live/wc/safety/governance.js', import.meta.url), 'utf8');
+  const sand = /setAttribute\('sandbox', '([^']+)'/.exec(box)[1].split(' ');
+  assert.ok(sand.includes('allow-scripts')); assert.equal(sand.some(x => x.startsWith('allow-top-navigation')), false);
+  assert.match(gov, /favBoxHold\(\)\)\) return false/); assert.ok(box.indexOf('el.src = f.url') < box.indexOf('lastElementChild.append(el)'));
 });

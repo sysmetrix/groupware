@@ -15,7 +15,8 @@
     syncLocal(); // 다른 탭이 방금 저장한 것까지 본다
     const saved = store.get('settings', null), seen = saved && Array.isArray(saved.favLinks) ? store.get('favBase', null) : null; // 설정이 지워진 PC는 '모두 삭제함'이 아니라 처음 맞추는 PC다
     if (seen && seen.t > t0 && seen.t < Date.now() + 60e3) return {stale: true}; // 이미 더 새로 읽은 목록과 맞췄다(늦게 도착한 옛 답)
-    const had = R.favClean(S.settings.favLinks), remote = R.favSyncRead(live), known = !!(remote && remote.ok); // had: 저장된 목록만 견준다(보이기만 하는 기본 즐겨찾기는 이 사람이 넣은 것이 아니다)
+    const had = R.favClean(S.settings.favLinks), remote = R.favSyncRead(live), fill = !!(remote && remote.old && had.some(f => f.open)); if (fill) remote.list = R.favSyncOpens(remote.list, had); // 예전 버전이 고쳐 쓴 기록이면 여는 방식을 지키고 다시 적는다
+    const known = !!(remote && remote.ok); // had: 저장된 목록만 견준다(보이기만 하는 기본 즐겨찾기는 이 사람이 넣은 것이 아니다)
     const own = known ? 2 : S.settings.favOwn;
     if (wrote && remote && !remote.ok) { s.halt = '1'; s.err = '그룹웨어에 저장한 내용이 이 PC와 달라 멈췄습니다'; return null; }
     const sent = seen || (saved && Array.isArray(saved.favLinks)) ? store.get('favSent', null) : null;
@@ -28,7 +29,7 @@
       renderNav(); if (typeof favRowsKeep === 'function') favRowsKeep();
     }
     if (remote) store.set('favBase', {t: t0, list: remote.list}); else store.del('favBase');
-    return {live, list: m.list, push: remote ? !remote.ok || live.length > 1 || !live[0].done || !R.favSame(m.list, remote.list) : m.list.length > 0 || !!own};
+    return {live, list: m.list, push: remote ? fill || !remote.ok || live.length > 1 || !live[0].done || !R.favSame(m.list, remote.list) : m.list.length > 0 || !!own};
   }
   // 할 일 목록을 읽을 때마다 부른다(todo/todo.js todoLoad).
   function favSyncIngest(rows, complete, t0) {
@@ -55,7 +56,7 @@
         if (r.stale) continue;
         if (!r.push) { s.err = ''; s.at = Date.now(); return; }
         const c = R.favSyncCompose(r.list), keep = r.live[0];
-        if (!c.ok) { s.err = '주소가 길어 그룹웨어 저장 한도(1,500자)를 넘었습니다. 일부를 삭제하면 다시 맞춥니다'; return; }
+        if (!c.ok) { s.err = '주소와 이름이 길어 그룹웨어 저장 한도(1,500자)를 넘었습니다. 일부를 삭제하면 다시 맞춥니다'; return; }
         store.set('favSent', {t: Date.now(), list: r.list});
         try {
           if (!keep) {

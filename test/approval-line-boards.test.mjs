@@ -51,7 +51,7 @@ test('수집기 approvalLines: 쓰는 라인만 순서대로, 구성원을 못 �
 });
 test('수집기 binderTree·binderDocs: 철만 펴고, 고른 철과 쪽만 묻는다', async () => {
   const tree = {list: [{gbn: 't', children: [{gbn: 'y', labelText: '2026', children: [{gbn: 'w', labelText: '기획', children: [{gbn: 'a', aiKeyCode: 'mg_1', labelText: '평가', aiStopYear: '2026'}]}]}]}]};
-  assert.deepEqual(plain(await run('binderTree()', () => Promise.resolve(tree))), [{key: 'mg_1', name: '평가', group: '기획', year: '2026'}]);
+  assert.deepEqual(plain(await run('binderTree()', () => Promise.resolve(tree))), [{key: 'mg_1', name: '평가', group: '기획', year: '2026', scope: 'dept'}]);
   let body; const d = plain(await run("binderDocs({key: 'mg_1', page: 2})", (p, b) => { body = b; return Promise.resolve({totalCount: 101, list: [{diKeyCode: '9', diTitle: '제목', riRegDate: '2026-12-01'}]}); }));
   assert.equal(body.searchAiKeyCode, 'mg_1'); assert.equal(body.page, '2'); assert.equal(body.sfrDt, ''); assert.deepEqual(d, {total: 101, docs: [{docId: '9', title: '제목', kind: 'departmentDocs', reg: '2026-12-01'}]});
   await assert.rejects(run("binderDocs({key: '../x'})", () => { throw new Error('부르면 안 됨'); }), e => e.code === 'BAD_QUERY');

@@ -96,11 +96,18 @@
   HOME_ACTS.selDoc = (el, v, e) => { HOME_ACTS.apOpen(el, v, e); };
   HOME_ACTS.reloadRouting = async (el, v, e) => { toast('배부·접수 이력을 읽는 중…'); await loadRouting(true); render(); };
   HOME_ACTS.mailFilter = (el, v, e) => { S.mailFilter = v; S.mailFilterAuto = false; renderMain(); if (v === 'receipt' && typeof mailReceiptOpen === 'function') mailReceiptOpen(); };
-  HOME_ACTS.dfMode = (el, v) => { dfState().mode = v === 'binder' ? 'binder' : 'find'; renderMain(); };
+  HOME_ACTS.dfMode = (el, v) => { dfState().mode = ['binder', 'resources'].includes(v) ? v : 'find'; renderMain(); };
+  HOME_ACTS.dfRsRun = () => { dfResourcesRun(); };
+  HOME_ACTS.dfRsCatalog = () => { dfResourcesCatalog(); };
+  HOME_ACTS.dfRsSource = (el, v) => { const rs = dfResources(); if (rs.busy) return; rs.kw = $('#dfRsQ')?.value ?? rs.kw; rs.selected = rs.selected.includes(v) ? rs.selected.filter(x => x !== v) : [...rs.selected, v]; renderMain(); };
+  HOME_ACTS.dfRsMore = (el, v) => { dfResourcesRun(v); };
+  HOME_ACTS.dfRsOpen = (el, v) => { dfRsOpen(el, v); };
   HOME_ACTS.bbsReload = () => { bbsLoad(); };
   HOME_ACTS.bbsPick = (el, v) => { bbsPick(v); };
   HOME_ACTS.bbsMore = () => { bbsPosts(); };
   HOME_ACTS.bbsUnread = (el, v) => { BBS.unread = v === 'unread'; renderMain(); };
+  // bndScope는 NAV_AT.docs의 기록물철 범위를 거르는 동작이다(철을 자동으로 고르지 않는다).
+  HOME_ACTS.bndScope = (el, v) => { bndScope(v); };
   HOME_ACTS.bndReload = () => { bndLoad(); };
   HOME_ACTS.bndPick = (el, v) => { bndPick(v); };
   HOME_ACTS.bndMore = () => { bndDocs(); };
@@ -132,7 +139,7 @@
   // 읽어 둔 결과(soft)가 있으면 그대로 보이고, 없으면(새로고침 뒤 등) 다시 읽는다.
   if (typeof NAV_AT === 'object') {
     const pickOf = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
-    const BBS_KEEP = ['no', 'posts', 'page', 'total', 'more', 'unread'], BND_KEEP = ['year', 'key', 'docs', 'loaded', 'total', 'page', 'more'];
+    const BBS_KEEP = ['no', 'posts', 'page', 'total', 'more', 'unread'], BND_KEEP = ['scope', 'year', 'key', 'docs', 'loaded', 'total', 'page', 'more'];
     const DF_KEEP = ['kw', 'items', 'total', 'page', 'searched', 'query', 'done', 'incomplete', 'totalUnknown', 'widened'];
     Object.assign(NAV_AT, {
       approval: {at: () => S.apTab, put: t => { approvalSetTab(t); }},
@@ -154,15 +161,17 @@
         then: kw => { if (kw && S.search.asked !== kw) { S.search.kw = kw; runSearch(); } },
       },
       docs: {
-        at: () => { const st = dfState(); return st.mode === 'binder' ? ['binder', BND.year, BND.key] : ['find', st.query && (st.busy || st.searched) ? st.query.kw : '', '']; },
-        soft: () => { const st = dfState(); return st.mode === 'binder' ? (BND.busy || BND.dBusy ? null : {bnd: pickOf(BND, BND_KEEP)}) : st.busy ? null : {df: {...pickOf(st, DF_KEEP), filter: {...st.filter}}}; },
-        put: ([mode, a, b], s) => {
+        at: () => { const st = dfState(); return st.mode === 'binder' ? ['binder', BND.year, BND.key, BND.scope || 'dept'] : st.mode === 'resources' ? ['resources', '', ''] : ['find', st.query && (st.busy || st.searched) ? st.query.kw : '', '']; },
+        soft: () => { const st = dfState(); return st.mode === 'binder' ? (BND.busy || BND.dBusy ? null : {bnd: pickOf(BND, BND_KEEP)}) : st.mode === 'resources' ? null : st.busy ? null : {df: {...pickOf(st, DF_KEEP), filter: {...st.filter}}}; },
+        put: ([mode, a, b, scope], s) => {
           const st = dfState(); st.mode = mode;
-          if (mode === 'binder') { if (s && s.bnd && s.bnd.key === b && BND.tree && BND.owner === currentKey) { BND.dseq++; Object.assign(BND, s.bnd, {dBusy: false, dErr: ''}); } return; }
+          if (mode === 'resources') { if (st.resources) { st.resources.seq++; st.resources.catalogSeq++; st.resources = null; } return; }
+          if (mode === 'binder') { if ((BND.scope || 'dept') !== (scope || 'dept')) { BND.scope = scope || 'dept'; BND.seq++; BND.dseq++; Object.assign(BND, {tree: null, docs: [], year: '', key: '', busy: false, dBusy: false, err: '', dErr: ''}); return; } if (s && s.bnd && s.bnd.key === b && BND.tree && BND.owner === currentKey && (s.bnd.scope || 'dept') === (BND.scope || 'dept')) { BND.dseq++; Object.assign(BND, s.bnd, {dBusy: false, dErr: ''}); } return; }
           st.seq++; Object.assign(st, s && s.df && (s.df.query ? s.df.query.kw : '') === a ? s.df : {kw: '', items: [], total: 0, page: 0, searched: '', query: null}, {busy: false, err: ''});
         },
         then: ([mode, a, b]) => {
           if (mode === 'find') { if (a && !dfState().query) dfRun(a); return; }
+          if (mode === 'resources') return;
           if (BND.tree && BND.owner === currentKey) { if (BND.year !== a || BND.key !== b) { if (a) BND.year = a; bndPick(b); } } else BND.want = b;
         },
       },

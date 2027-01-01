@@ -8,8 +8,8 @@ import {fileURLToPath} from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const scriptPath = path.join(root, 'scripts', '90-menu-smoke.browser.js');
 const viewsPath = path.join(root, 'src', 'live', 'wc', 'core/views.js');
-// v1.258: 보고를 업무 흐름에 통합해 '흐름·보고'(Alt+7, 기존 보고 자리)로 합쳤다. 왼쪽 메뉴 9개가 VIEWS 맨 앞 9개(Alt+1~9)다.
-const sidebar = ['home', 'today', 'calendar', 'attendance', 'budget', 'approval', 'monitor', 'policy', 'settings'];
+// v1.287: VIEWS 맨 앞 9개는 왼쪽 메뉴에 보이는 순서이며 그대로 숫자 단축키 1~9다.
+const sidebar = ['home', 'monitor', 'today', 'calendar', 'attendance', 'budget', 'approval', 'policy', 'settings'];
 const subtabs = ['mail', 'notifications', 'bbs', 'search', 'docs', 'people', 'mytodo', 'board', 'resource', 'gcal', 'gsync', 'overview', 'report', 'briefing', 'kpi'];
 
 test('work90 menu smoke is syntactically valid and read-only', async () => {
@@ -33,7 +33,8 @@ test('work90 menu smoke matches the 9 sidebar and embedded-view contracts', asyn
   assert.deepEqual(parents, {mail: 'approval', notifications: 'approval', bbs: 'approval', search: 'approval', docs: 'approval', people: 'approval', mytodo: 'today', board: 'today', resource: 'calendar', gcal: 'calendar', gsync: 'settings', overview: 'monitor', report: 'monitor', briefing: 'monitor', kpi: 'monitor'});
   // 왼쪽 메뉴 9개가 VIEWS 맨 앞에 있어야 숫자 단축키 1~9가 메뉴 순서와 같다.
   assert.deepEqual(declared.slice(0, 9), sidebar.slice(0, 9));
-  assert.equal(declared[6], 'monitor');
-  assert.equal(declared[7], 'policy');
-  assert.match(views, /const NAV_GROUPS = \[\['', \['home', 'monitor'\]\], \['핵심', \['today', 'calendar', 'attendance', 'budget'\]\], \['문서·소통', \['approval', 'policy'\]\]\];/);
+  // 화면에 그려지는 순서(NAV_GROUPS를 펼친 것 + 맨 아래 설정)가 번호 순서와 같아야 한다.
+  const groups = views.match(/const NAV_GROUPS = (\[\[.*\]\]);/)?.[1];
+  assert.ok(groups);
+  assert.deepEqual([...vm.runInNewContext(groups).flatMap(g => [...g[1]]), 'settings'], declared.slice(0, 9));
 });
