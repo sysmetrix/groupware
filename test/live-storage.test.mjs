@@ -17,6 +17,19 @@ function fixture(shared = new Map(), gw = {}) {
 }
 const todos = a => JSON.parse(JSON.stringify(a.S.todos));
 const key = k => 'bwyfgw:wc:A:' + k;
+test('사이드바는 기본 축소, 기존 모드와 구형 선택은 저장·재시작에도 유지한다', () => {
+  for (const [raw, expected] of [[{}, 'mini'], [{theme:'dark'}, 'mini'], [{navMode:'open'}, 'open'], [{navMode:'mini'}, 'mini'], [{navMode:'hide'}, 'hide'], [{navMini:false}, 'open'], [{navMini:true}, 'mini']]) {
+    const shared = new Map([[key('settings'), JSON.stringify(raw)]]);
+    const a = fixture(shared);
+    assert.equal(a.api.S.settings.navMode, expected, JSON.stringify(raw));
+    assert.equal(a.api.S.settings.navMini, expected !== 'open');
+    a.api.S.settings.fontSize = 'l';
+    a.api.saveLocal();
+    assert.equal(JSON.parse(shared.get(key('settings'))).navMode, expected, '저장 ' + JSON.stringify(raw));
+    assert.equal(fixture(shared).api.S.settings.navMode, expected, '재시작 ' + JSON.stringify(raw));
+  }
+  assert.equal(fixture().api.S.settings.navMode, 'mini');
+});
 test('기록과 중복 sync는 다시 그리지 않고 실제 state와 모르는 키는 처리한다', () => {
   const {api: {S}, listeners} = fixture();
   S.undo = [{}];

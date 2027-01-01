@@ -12,9 +12,9 @@ const overlays = rd('wc/core/overlays.js');
 const keys = rd('wc/core/timers-keys.js');
 const css = rd('wc.css');
 
-test('사이드바 기본값은 펴져 있으며(navMode: open, navMini: false) 3모드 전환과 [ 키 2단 전환(작게↔위로)을 지원한다', () => {
-  assert.match(storage, /const DEFAULT_SETTINGS = \{[^\n]*navMini:\s*false,\s*navMode:\s*'open'/);
-  assert.match(storage, /if \(!raw\.navOpenDefV1\)/);
+test('사이드바 기본값은 작게 접고 기존 설정을 보존하며 3모드 전환과 [ 키를 지원한다', () => {
+  assert.match(storage, /const DEFAULT_SETTINGS = \{[^\n]*navMini:\s*true,\s*navMode:\s*'mini'/);
+  assert.match(storage, /includes\(raw\.navMode\)/);
   assert.match(home, /HOME_ACTS\.navMini = \(_el, v\) =>/);
   assert.match(home, /v === 'key' \? \(cur === 'mini' \? 'hide' : 'mini'\)/);
   assert.match(home, /cur === 'open' \? 'mini' : cur === 'mini' \? 'hide' : 'open'/);

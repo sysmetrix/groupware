@@ -3,9 +3,9 @@
 GW 비서 화면의 값(토큰)과 지키는 규칙의 요약이다. 정본은 `src/live/wc.css`와 `docs/design/principles.md`이고, 시험(`test/design-scale.test.mjs`, `test/design-no-stripes.test.mjs`)이 값이 어긋나는 것을 막는다.
 
 ## 색
-- 주된 버튼 `--pri`(짙은 청록), 고른 것·링크 `--accent`(같은 계열). 빨강 `--hi`는 급한 것에만.
+- 주된 버튼 `--pri`와 고른 것·링크 `--accent`는 흑백 계열이다. 빨강 `--hi`는 급한 것에만 쓴다.
 - 상태색은 `--md`(확인 필요, 황토)·`--ok`(완료, 초록)이며 각각 `-soft` 면 색이 있다. 정상·완료는 색으로 알리지 않는다.
-- 색 면 위에 같은 계열 색 글자를 얹지 않는다. 연한 청록 면(`--accent-soft`·`--sel`)의 글자는 `--fg`, 상태색 연한 면의 글자는 `--hi-text`·`--md-text`·`--ok-text`를 쓴다. 구분은 면 색과 아이콘이 맡는다. 대비 5.5:1 이상을 `test/readability.test.mjs`가 검사한다.
+- 색 면 위에 같은 계열 색 글자를 얹지 않는다. 연한 중립 면(`--accent-soft`·`--sel`)의 글자는 `--fg`, 상태색 연한 면의 글자는 대비가 확보된 `--hi-text`·`--md-text`·`--ok-text`를 쓴다. 구분은 면 색과 아이콘이 맡는다. 대비 5.5:1 이상을 `test/readability.test.mjs`가 검사한다.
 - 밝은 테마는 `.wc`, 어두운 테마는 `.wc.dark`에서 같은 이름으로 정의한다. 토큰 정의 밖에 16진 색을 쓰지 않는다.
 
 ## 면
