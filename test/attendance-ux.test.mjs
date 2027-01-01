@@ -69,3 +69,18 @@ test('날짜 상세 하나만 남기고 예전 아래쪽 중복 상자는 없다
   assert.doesNotMatch(html, /<div class="box[^"]*">[\s\S]{0,120}근태 신청을 준비할 수/);
   assert.equal((html.match(/data-t="leave"/g) || []).length, 2); // 상단 신청 준비 + 날짜 상세
 });
+
+
+test('신청 준비 설명을 도움말을 열지 않아도 볼 수 있다', () => {
+  const html = setup().render();
+  assert.match(html, /서식 확인 후 신청완료와 결재 팝업 열기까지 진행합니다\. 최종 결재는 직접 합니다\./);
+});
+
+test('휴일에 기록이 없으면 근무 여부를 단정하지 않고 조회 결과를 설명한다', () => {
+  const {S, render} = setup();
+  S.a.today = {isWorkday: false};
+  S.raw.data.attendance.today = {};
+  const html = render();
+  assert.match(html, /오늘은 근무일이 아니며, 조회된 출퇴근 기록이 없습니다\./);
+  assert.doesNotMatch(html, /오늘 출퇴근 기록은 아직 없습니다/);
+});

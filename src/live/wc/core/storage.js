@@ -235,7 +235,7 @@
     localBaseline = localValues();
     return true;
   }
-  const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', font: 'noto', theme: 'light', paneWidth: 560, beginner: true, singleKeyShortcuts: true, navMini: false, navMode: 'open', startView: 'home', density: 'normal', homeHide: ['chat'], workStart: '09:00', workEnd: '18:00', attBinders: [], favLinks: []};
+  const DEFAULT_SETTINGS = {refreshMin: 5, notify: false, budget: [], urgentWords: [], mailCount: 100, days: 14, fontSize: 'm', font: 'noto', theme: 'light', paneWidth: 560, beginner: true, singleKeyShortcuts: true, navMini: true, navMode: 'mini', startView: 'home', density: 'normal', homeHide: ['chat'], workStart: '09:00', workEnd: '18:00', attBinders: [], favLinks: []};
   const loadSettings = () => {
     const raw = store.get('settings', {});
     const st = {...DEFAULT_SETTINGS, budget: [], ...raw};
@@ -244,13 +244,12 @@
       if (!cur.includes('chat')) st.homeHide = [...cur, 'chat'];
       st.homeChatOffV1 = true;
     }
-    if (!raw.navOpenDefV1) {
-      st.navMode = 'open';
-      st.navMini = false;
-      st.navOpenDefV1 = true;
-    } else if (!['open', 'mini', 'hide'].includes(st.navMode)) {
-      st.navMode = st.navMini ? 'mini' : 'open';
+    // 메뉴를 고른 기록은 그대로 두고, 기록이 없는 경우에만 좁은 메뉴를 기본으로 쓴다.
+    if (!['open', 'mini', 'hide'].includes(raw.navMode)) {
+      st.navMode = typeof raw.navMini === 'boolean' ? (raw.navMini ? 'mini' : 'open') : DEFAULT_SETTINGS.navMode;
     }
+    st.navMini = st.navMode !== 'open';
+    st.navOpenDefV1 = true;
     return st;
   };
   // v1.61: 알림 받는 시간(설정). 'work'이면 근무일 근무시간에만 바탕화면 알림을 보낸다.
