@@ -83,8 +83,8 @@
   const PAY_ROW_KEYS = [['when', '일시'], ['place', '장소'], ['who', '대상 및 인원'], ['unit', '단가(원)'], ['count', '횟수'], ['note', '비고']];
   function payRowsHtml(rows) {
     const r3 = [0, 1, 2].map(i => rows[i] || {});
-    const inp = (i, k, v) => `<input data-pay-row="${i}" data-pay-k="${k}" data-auto="${esc(String(v ?? ''))}" value="${esc(String(v ?? ''))}" aria-label="${i + 1}번째 줄 ${PAY_ROW_KEYS.find(x => x[0] === k)[1]}" style="width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--line2);border-radius:8px;padding:6px 7px;font-size:13px"${k === 'unit' || k === 'count' ? ' inputmode="numeric"' : ''}>`;
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px"><tr>${PAY_ROW_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'count' ? 'width:52px' : k === 'unit' ? 'width:92px' : ''}">${n}</th>`).join('')}</tr>${r3.map((r, i) => `<tr>${PAY_ROW_KEYS.map(([k]) => `<td style="padding:2px 3px">${inp(i, k, r[k])}</td>`).join('')}</tr>`).join('')}</table>`;
+    const inp = (i, k, v) => `<input data-pay-row="${i}" data-pay-k="${k}" data-auto="${esc(String(v ?? ''))}" value="${esc(String(v ?? ''))}" aria-label="${i + 1}번째 줄 ${PAY_ROW_KEYS.find(x => x[0] === k)[1]}" class="dr-in"${k === 'unit' || k === 'count' ? ' inputmode="numeric"' : ''}>`;
+    return `<table class="dr-tbl"><tr>${PAY_ROW_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'count' ? 'width:52px' : k === 'unit' ? 'width:92px' : ''}">${n}</th>`).join('')}</tr>${r3.map((r, i) => `<tr>${PAY_ROW_KEYS.map(([k, n]) => `<td data-l="${n}">${inp(i, k, r[k])}</td>`).join('')}</tr>`).join('')}</table>`;
   }
   const payRowsRead = () => [0, 1, 2].map(i => Object.fromEntries(PAY_ROW_KEYS.map(([k]) => [k, String(($(`[data-pay-row="${i}"][data-pay-k="${k}"]`) || {}).value || '').trim()]))).filter(r => r.when || r.place || r.who || R.paymentRowAmount(r));
   // 작성 창을 버리지 않고 치워 둔다. 기안이 열리지 않거나 결재라인 고르기를 취소하면 적은 내용과 파일을 그대로 되살린다.
@@ -145,12 +145,12 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,96vw);padding:22px 24px;max-height:92vh;overflow:auto" role="dialog" aria-label="지급 건의 작성">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">지급 건의 작성</h2><div class="muted u-mb-12px">틀: ${esc(base.title)} (${esc(base.docNo)})</div>
-      <div class="kv" style="display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:center"><b>제목</b><input id="payTitle" class="cmd-inp u-w-100p u-minw-0 u-box-sizing-border-box u-background-transparent u-c-inherit u-border-1px-solid-var-line2 u-border-radius-8px u-p-8px-10px u-fs-14px" value="${esc(base.title)}">
-      <b>금액(원)</b><input id="payAmt" class="cmd-inp u-w-100p u-minw-0 u-box-sizing-border-box u-background-transparent u-c-inherit u-border-1px-solid-var-line2 u-border-radius-8px u-p-8px-10px u-fs-14px" value="${R.proposalAmount(base) || ''}" inputmode="numeric">
-      <b>근거 계획서</b><select id="payPlan" style="width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px">${payPlanOptions(plans, plan0 && plan0.id)}</select><span></span><div class="muted u-fs-13px" id="payPlanNote" role="status"></div></div>
+      <div class="kv" style="display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:center"><b>제목</b><input id="payTitle" class="inp dr-w" value="${esc(base.title)}">
+      <b>금액(원)</b><input id="payAmt" class="inp dr-w" value="${R.proposalAmount(base) || ''}" inputmode="numeric">
+      <b>근거 계획서</b><select id="payPlan" class="inp dr-w">${payPlanOptions(plans, plan0 && plan0.id)}</select><span></span><div class="muted u-fs-13px" id="payPlanNote" role="status"></div></div>
       <div class="sh u-mt-14px">지출내역 표 <span class="muted u-fw-400">빈 줄은 넣지 않습니다 · 줄 금액(단가×횟수)의 합계가 지급예정금액이 됩니다</span></div>
       <div id="payRows">${payRowsHtml(rows0)}</div>
-      <div id="payBudBox" hidden style="margin-top:14px"><label class="sh" for="payBud">예산과목 <span class="muted u-fw-400">이번에 쓰는 과목을 고르세요</span></label><select id="payBud" style="width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px;margin-top:6px"></select></div>
+      <div id="payBudBox" hidden style="margin-top:14px"><label class="sh" for="payBud">예산과목 <span class="muted u-fw-400">이번에 쓰는 과목을 고르세요</span></label><select id="payBud" class="inp dr-w" style="margin-top:6px"></select></div>
       <div class="sh u-mt-14px">붙임 파일 <span class="muted u-fw-400">청구서·견적서 등 · 없으면 그대로 두세요</span></div>
       <div class="dfp" id="payFiles"></div>
       <div id="payAttBox" hidden><label class="muted u-fs-13px" for="payAttText">본문에 적을 붙임 줄(고칠 수 있습니다)</label><textarea class="inp" id="payAttText" rows="2" spellcheck="false" style="width:100%;box-sizing:border-box;margin-top:4px;font-size:13px;line-height:1.6;white-space:pre-wrap"></textarea></div>
@@ -279,7 +279,7 @@
     const base = plan ? R.planProject(plan.title) : '', bud = plan ? R.goodsBudget(plan.body || '') : {}, groups = (bud.groups || []).filter(g => g.stat);
     const due = new Date(Date.now() + 7 * 864e5 + 9 * 36e5);
     S.goods = {planId: plan ? plan.id : '', files: [], groups, group: groups.findIndex(g => g.stat === bud.stat && g.note === bud.note)};
-    const inp = (id, v, label, extra = '') => `<input id="${id}" value="${esc(String(v ?? ''))}" aria-label="${esc(label)}" style="width:100%;min-width:0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font-size:13px"${extra}>`;
+    const inp = (id, v, label, extra = '') => `<input id="${id}" value="${esc(String(v ?? ''))}" aria-label="${esc(label)}" class="dr-in"${extra}>`;
     S.paletteOpen = true;
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(820px,96vw);padding:22px 24px;max-height:92vh;overflow:auto" role="dialog" aria-label="물품매입 품의 작성">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
@@ -291,7 +291,7 @@
       ${groups.length > 1 ? `<div class="att-choices" role="radiogroup" aria-label="예산과목 고르기" style="margin-bottom:8px">${groups.map((g, i) => `<label class="att-choice"><input type="radio" name="gdGroup" id="gdG${i}" value="${i}"${i === S.goods.group ? ' checked' : ''}><span>${esc(g.stat)}${g.note ? ' · ' + esc(g.note) : ''}</span></label>`).join('')}</div>` : ''}
       <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">${BUDGET_KEYS.map(([k, n]) => `<label class="u-fs-12px">${n}${inp('gdB_' + k, k === 'policy' ? String(bud[k] || '').replace(/\s+운영$/, '') : bud[k] || '', n)}</label>`).join('')}</div>
       <div class="sh u-mt-12px">물품 명세 <span class="muted u-fw-400">품명이 있는 줄만 넣습니다 · 금액은 단가×수량, 합계 줄과 '-이하 빈칸-'은 자동</span></div>
-      <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px"><tr>${GOODS_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'qty' ? 'width:56px' : k === 'unit' ? 'width:56px' : k === 'price' ? 'width:96px' : ''}">${n}</th>`).join('')}</tr>${GOODS_IDX.map(i => `<tr id="gdTr${i}"${i > 5 ? ' hidden' : ''}>${GOODS_KEYS.map(([k, n]) => `<td style="padding:2px 3px">${inp(`gdR${i}_${k}`, k === 'unit' && i === 0 ? '개' : '', `${i + 1}번째 줄 ${n}`, k === 'price' || k === 'qty' ? ' inputmode="numeric"' : '')}</td>`).join('')}</tr>`).join('')}</table>
+      <table class="dr-tbl goods"><tr>${GOODS_KEYS.map(([k, n]) => `<th style="text-align:left;font-weight:600;padding:2px 3px;${k === 'qty' ? 'width:56px' : k === 'unit' ? 'width:56px' : k === 'price' ? 'width:96px' : ''}">${n}</th>`).join('')}</tr>${GOODS_IDX.map(i => `<tr id="gdTr${i}"${i > 5 ? ' hidden' : ''}>${GOODS_KEYS.map(([k, n]) => `<td data-l="${n}">${inp(`gdR${i}_${k}`, k === 'unit' && i === 0 ? '개' : '', `${i + 1}번째 줄 ${n}`, k === 'price' || k === 'qty' ? ' inputmode="numeric"' : '')}</td>`).join('')}</tr>`).join('')}</table>
       <div class="u-d-flex u-gap-8px u-ai-center u-mt-8px"><button type="button" class="btn sm" id="gdMore">줄 추가</button><span class="u-flex-1"></span><b class="u-fs-13px">합계 비고</b><div style="width:160px">${inp('gdTotalNote', 'VAT 포함', '합계 비고')}</div></div>
       <div class="sh u-mt-12px">붙임 파일 <span class="muted u-fw-400">견적서·시안·사업자등록증 등 · 품의서 양식에는 붙임 줄이 없어 파일만 첨부합니다</span></div>
       <div class="dfp" id="gdFiles"></div>
