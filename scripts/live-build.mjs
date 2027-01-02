@@ -110,6 +110,7 @@ export const MAX_POLICY_CHUNK_BYTES = 500 * 1024;
 // 2296KB(v1.265.0, 2026-12-28, 2272KB에서 상향: 사용자 지시 '보고 메뉴 전면 재개편 및 업무 흐름 통합' - report-model.mjs, 개조식 HWPX·다중 시트 XLSX(doc-export.mjs), wc/report/* 5조각, AI 다듬기(teamReportPolish), 홈 브리핑 출력·CSS. 옛 정적 차트(core/charts.js)와 iframe 브리핑은 제거했다. v1.263~v1.264 누적 후 2272KB를 약 4KB 초과해 최소 상향, 여유 약 20KB).
 // 2320KB(v1.290.0, 2027-01-01, 2296KB에서 상향: 모집 선정 안내(recruit-model.mjs, wc/work/recruit.js — 게시글 채우기·선정·안내 메일·마감 할 일·이수 확인)와 v1.289 메뉴 순서·숨기기. 지연 묶음도 500KB 상한까지 여유가 없어 본 번들에 둔다).
 // 2330KB(v1.296.0, 2027-01-02, 2320KB에서 상향: 사용자 승인 시안 '자동 기입 진행이 완료창으로 이어지고 완료한 줄이 접히는 움직임' - 진행 창·결과 목록(core/overlays.js)·줄 이동(todo/hide-snooze-undo.js)과 CSS 약 +4KB. 같은 날 안 쓰는 CSS와 수집기 중복을 먼저 덜어 여유가 0.2KB였다. 올린 뒤 여유 약 6KB).
+// v1.296.1(2027-01-03): 상한은 그대로 두고 배포 번들을 약 15KB 줄였다(옛 북마크 실행 코드 삭제, 수집기 글자와 한 번만 만드는 정규식 묶기, 압축 설정). 안 쓰는 함수·CSS는 거의 남지 않았으므로 다음에 모자라면 화면 일부를 지연 묶음으로 옮기는 것을 먼저 검토한다.
 export const MAX_SHIPPED_BUNDLE_BYTES = 2330 * 1024;
 export const EXTRA_MODULES = ['recruit-model.mjs', 'draft-model.mjs', 'draft-table.mjs', 'tool-share.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'fav-model.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'flow-model.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'monitor-model.mjs', 'route-model.mjs', 'report-model.mjs', 'kpi-close-model.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
@@ -117,27 +118,6 @@ const CSS_MARK = "'/*@WC_CSS@*/'";
 const lf = s => s.replace(/\r\n?/g, '\n');
 // 글자 크기를 키우면 .wc 전체에 zoom이 걸려 vh·vw도 같은 배율로 커지고 창이 화면 밖으로 나간다. 싣기 전에 배율(--vz)로 나눠 새 규칙에도 저절로 적용한다.
 export const zoomViewportUnits = css => css.replace(/(?<![\w.-])(\d*\.?\d+)(dvh|dvw|vh|vw)(?![\w-])/g, 'calc($1$2/var(--vz,1))');
-
-const runner = `
-(() => {
-  const KEY = 'bwyfgw:state';
-  // One-shot briefing in a new tab (kept for the v1 bookmark and quick checks).
-  window.BWYFGW_RUN = async function run(options = {}) {
-    const win = options.window === false ? null : window.open('', '_blank');
-    if (win) win.document.write('<meta charset="utf-8"><title>그룹웨어 브리핑</title><p style="font:15px sans-serif;padding:24px">그룹웨어 자료를 읽는 중입니다… (읽기 전용)</p>');
-    try {
-      const raw = await window.BWYFGW.collect(options);
-      let prev = null; try { prev = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
-      const analysis = BWYFGW_REPORT.analyze(raw, prev && Date.parse(prev.at) < Date.parse(raw.collectedAt) ? prev : null);
-      if (!raw.sessionExpired) localStorage.setItem(KEY, JSON.stringify(BWYFGW_REPORT.nextState(raw, prev)));
-      if (win) { win.document.open(); win.document.write(BWYFGW_REPORT.renderHtml(analysis)); win.document.close(); }
-      return {raw, analysis};
-    } catch (e) {
-      if (win) win.document.body.innerHTML = '<p style="font:15px sans-serif;padding:24px;color:#c00">실행하지 못했습니다: ' + String((e && e.message) || e).replace(/</g, '&lt;') + '</p>';
-      throw e;
-    }
-  };
-})();`;
 
 // Default administrator policy. Kept byte-identical across versions so an untouched file is recognised as "not configured".
 export const DEFAULT_POLICY = `// GW 통합 업무센터 관리자 정책. 이 파일만 수정해 배포하면 조직 전체 설정을 바꿀 수 있습니다.
@@ -510,6 +490,32 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS, seg
   return out;
 }
 
+// 정규식을 이만큼(바이트) 넘을 때만 묶는다. 바꾼 자리(new RegExp(a[123],"u"))가 약 20바이트다.
+export const PACK_REGEX_MIN_BYTES = 30;
+/**
+ * v1.296.1: 조각 맨 바깥에서 한 번만 만드는 긴 정규식을 new RegExp(wcPackedText[i], 깃발) 로 바꾼다.
+ * 함수 안의 정규식은 부를 때마다 새로 만들어 느려지므로 건드리지 않는다. 바꾼 식이 원래 정규식과 같은지 하나씩 대조하고, 다르면 그대로 둔다.
+ */
+export function packTopRegex(src, texts, min = PACK_REGEX_MIN_BYTES) {
+  const OFF = '(function boot(){'.length, reps = [];
+  let ast;
+  try { ast = parseFragment(src); } catch { return src; } // 구문 오류는 뒤의 검사가 줄 번호와 함께 알린다
+  walkAst(ast, n => {
+    if (/^(Defun|Function|Arrow|Accessor|ConciseMethod|Class|ClassExpression|DefClass)$/.test(n.TYPE)) return !(n.TYPE === 'Function' && n.name && n.name.name === 'boot' && n.start.pos < OFF);
+    if (n.TYPE !== 'RegExp') return;
+    const start = n.start.pos - OFF, {source, flags = ''} = n.value, raw = `/${source}/${flags}`;
+    if (Buffer.byteLength(source) < min || source.includes('\0') || src.slice(start, start + raw.length) !== raw) return;
+    const same = vm.runInNewContext('(a => { const r = new RegExp(s, f); return a.source === r.source && a.flags === r.flags; })(' + raw + ')', {s: source, f: flags});
+    if (same) reps.push({start, end: start + raw.length, source, flags});
+  });
+  let out = src;
+  for (const r of reps.sort((a, b) => b.start - a.start)) {
+    let i = texts.indexOf(r.source); if (i < 1) i = texts.push(r.source) - 1;
+    out = out.slice(0, r.start) + `new RegExp(wcPackedText[${i}]${r.flags ? `, '${r.flags}'` : ''})` + out.slice(r.end);
+  }
+  return out;
+}
+
 /** Assembles the bundle text from sources. Pure: same input, same output. Returns a line map for error reporting. */
 export function assemble({collector, css, parts, template, briefing: briefingSrc, brand, policyModel, recorderModel, reportModel, kpiModel}, {chunk: wantChunk = false} = {}) {
   if (parts.length < 10) throw new Error('work center parts missing');
@@ -569,7 +575,7 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
     if (!brand?.startsWith('iVBORw0KGgo')) throw new Error('GW 비서 CI PNG가 없습니다');
     shell.src = shell.src.replace('/*@WC_CI@*/', () => brand);
   }
-  for (const part of parts) part.src = packLongStrings(part.src, texts, part.file);
+  for (const part of parts) part.src = packLongStrings(wantChunk ? packTopRegex(part.src, texts) : part.src, texts, part.file);
   let cssExpr;
   if (texts.length === 1) cssExpr = packCss(wcCssSlim);
   else {
@@ -594,7 +600,7 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   const exported = [...briefingSrc.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z0-9_]+)/gm)].map(m => m[1]);
   const version = (workcenter.match(/const VERSION = '([^']+)'/) || [])[1] || '';
   // v1.0.0: 브라우저 쪽(R.이름)과 공개 API에서 실제로 부르는 것만 내보낸다. 나머지(노드 보고서·시험 전용)는 압축기가 지운다.
-  const outside = collector + runner + workcenter + (policyChunk ? policyChunk.src : ''); // 정책 묶음이 R.이름 으로 부르는 순수 함수도 본 번들의 R 에 있어야 한다
+  const outside = collector + workcenter + (policyChunk ? policyChunk.src : ''); // 정책 묶음이 R.이름 으로 부르는 순수 함수도 본 번들의 R 에 있어야 한다
   if (model) {
     // 모델이 묶음 안에서 본 번들 R 에서 꺼내 쓰는 이름만 허용한다(그 밖의 자유 변수는 묶음이 실행될 때 ReferenceError 가 되므로 빌드가 멈춘다).
     const t = parseFragment(model.body), free = t.globals ? [...t.globals.keys()] : [], ok = new Set([...model.uses, 'Array', 'Boolean', 'Date', 'Error', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'RegExp', 'Set', 'String', 'Symbol', 'URL', 'URLSearchParams', 'Intl', 'isFinite', 'isNaN', 'parseFloat', 'parseInt', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'undefined', 'NaN', 'Infinity', 'TextEncoder', 'TextDecoder', 'window', 'console']);
@@ -605,24 +611,29 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
   const shipped = exported.filter(n => PUBLIC_REPORT_API.has(n) || forced.has(n) || new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(outside));
   if (model) {
     // 옮긴 이름을 본 번들이 아직 부르면 번들이 도는 중에 깨진다: R.이름 참조와 briefing 안의 맨 이름 참조를 모두 막는다.
-    const mainText = collector + runner + workcenter, declared = new Set();
+    const mainText = collector + workcenter, declared = new Set();
     walkAst(parseFragment(model.body), n => { if (/^Symbol(Defun|Const|Let|Var)$/.test(n.TYPE) && n.scope && n.scope.TYPE === 'Toplevel' || (/^Symbol(Defun|Const|Let|Var)$/.test(n.TYPE) && n.scope && n.scope.parent_scope && n.scope.parent_scope.TYPE === 'Toplevel' && n.scope.name && n.scope.name.name === 'boot')) declared.add(n.name); });
     const bad = [...model.exports.filter(n => new RegExp(`\\b(?:R|BWYFGW_REPORT)\\.${n}\\b`).test(mainText)), ...[...declared].filter(n => new RegExp(`(?<![\\w$.])${n}(?![\\w$])`).test(briefing))];
-    if (bad.length) { const at = n => { for (const [lab, txt] of [['collector', collector], ['runner', runner], ['workcenter', workcenter], ['briefing', briefing]]) { const i = txt.search(new RegExp(`(?<![\\w$])${n}(?![\\w$])`)); if (i >= 0) return `${lab}: …${txt.slice(Math.max(0, i - 60), i + 40).replace(/\n/g, ' ')}…`; } return ''; }; throw new Error(`정책 묶음으로 옮긴 정책 모델 이름을 본 번들이 아직 씁니다: ${[...new Set(bad)].slice(0, 8).map(n => n + ' ← ' + at(n)).join(' | ')}`); }
+    if (bad.length) { const at = n => { for (const [lab, txt] of [['collector', collector], ['workcenter', workcenter], ['briefing', briefing]]) { const i = txt.search(new RegExp(`(?<![\\w$])${n}(?![\\w$])`)); if (i >= 0) return `${lab}: …${txt.slice(Math.max(0, i - 60), i + 40).replace(/\n/g, ' ')}…`; } return ''; }; throw new Error(`정책 묶음으로 옮긴 정책 모델 이름을 본 번들이 아직 씁니다: ${[...new Set(bad)].slice(0, 8).map(n => n + ' ← ' + at(n)).join(' | ')}`); }
   }
   // v1.267: 계산 모듈의 긴 글자(안내 문장·AI 지침)도 화면 조각처럼 압축 묶음에 넣는다. 화면 조각과 범위가 달라 묶음도 따로 둔다.
   // 이름 참조를 살피는 위 검사가 끝난 뒤에 바꾼다. 배포 조립에서만 하므로 시험·검사가 읽는 기본 조립은 원문 그대로다.
   let briefingBody = briefing;
   if (wantChunk) {
     if (/(?<![\w$])wcPackedText(?![\w$])/.test(briefing)) throw new Error('wcPackedText 는 빌드 전용 이름입니다: briefing');
-    const bt = [''], body = packLongStrings(briefing, bt, 'briefing.mjs');
+    const bt = [''], body = packLongStrings(packTopRegex(briefing, bt), bt, 'briefing.mjs');
     if (bt.length > 1) briefingBody = `const wcPackedText = (${packCss(bt.join('\0'))}).split("\\x00");${body}`;
+  }
+  // v1.296.1: 수집기의 긴 글자(조회 주소·안내 문장)도 같은 방식으로 묶는다. 수집기는 혼자서도 도는 범위라 묶음을 따로 둔다. 안전 검사(읽기 전용 주소)는 소스를 읽으므로 그대로다.
+  if (wantChunk) {
+    if (/(?<![\w$])wcPackedText(?![\w$])/.test(collector)) throw new Error('wcPackedText 는 빌드 전용 이름입니다: collector');
+    const head = /^\(\(\) => \{\n'use strict';\n/m, ct = [''], body = head.test(collector) ? packLongStrings(collector, ct, 'collector.browser.js') : collector;
+    if (ct.length > 1) collector = body.replace(head, m => `${m.slice(0, -1)}const wcPackedText = (${packCss(ct.join('\0'))}).split("\\x00");\n`);
   }
   const segs = [
     {label: 'header', text: `/* BWYF groupware live bundle v${version} — generated by scripts/live-build.mjs */\n`},
     {label: 'collector.browser.js', text: `${collector}\n`},
     {label: 'briefing.mjs', text: `(() => {\n${briefingBody}\nwindow.BWYFGW_REPORT = Object.freeze({${shipped.join(', ')}});\n})();\n`},
-    {label: 'runner', text: `${runner}\n`},
     ...wcSegs, {label: 'footer', text: '\n'},
   ];
   const bundle = segs.map(s => s.text).join('');

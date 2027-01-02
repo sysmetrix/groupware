@@ -25,7 +25,6 @@ const bRateBudget = (executed, budget) => typeof R === 'object' && R && typeof R
     Object.assign(b, {table: null, full: null, ledger: null, monthly: null, prevAll: null, prevErr: '', prevBusy: 0, prevReq: (b.prevReq || 0) + 1, pendingLedger: '', all: null, allRecs: null, allErr: '', allBusy: false, monthlyBusy: false, busy: false, month: '', budgetTab: 'subjects'});
   }
   const budgetNoData = y => `<div class="empty" role="status"><div class="ill">${ic('alert')}</div><b>${esc(y)}년 예산 자료가 아직 그룹웨어에 없습니다</b>0원이라는 뜻이 아닙니다. 예산이 등록되면 여기에 보입니다.<div class="acts u-jc-center">${(go => `<button type="button" class="btn primary" data-act="bYearGo" data-v="${go}">${go}년 보기</button>`)(Number(y) === budgetThisYear() ? Number(y) - 1 : budgetThisYear())}</div></div>`;
-  const bKey = (p, f) => `${p}|${f || ''}`;
   const isPinned = (p, f) => S.settings.budget.some(x => x && x.project === p && (x.filter || '') === (f || ''));
   // 별 단추: 단위사업·세목을 내 사업에 넣고 뺀다. h·hn은 세목이 든 단위사업의 코드와 이름(세목일 때만).
   function budgetPinBtn({project, code, name, h = '', hn = ''}, text = false) {

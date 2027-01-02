@@ -307,21 +307,6 @@ export function tdFlowMissing(flow = []) {
   return out;
 }
 
-// ---------- 일정표(그룹웨어 간트 보기에 해당) ----------
-// from(ISO)부터 days일 동안 보이는 막대. 시작·기한이 모두 없는 할 일은 뺀다. 칸 번호는 0부터.
-export function tdTimeline(todos = [], from = '', days = 28) {
-  if (!tdValidIso(from)) return [];
-  const f = tdDayNum(from), l = f + days - 1, out = [];
-  for (const t of todos) {
-    const e = t.due ? tdDayNum(t.due) : null, s = t.start ? tdDayNum(t.start) : e;
-    if (e === null || s === null) continue;
-    const a = Math.min(s, e), b = Math.max(s, e);
-    if (b < f || a > l) continue;
-    out.push({t, col: Math.max(a, f) - f, span: Math.min(b, l) - Math.max(a, f) + 1, cutL: a < f, cutR: b > l});
-  }
-  return out.sort((x, y) => x.col - y.col || y.span - x.span || String(x.t.title).localeCompare(String(y.t.title), 'ko'));
-}
-
 // ---------- 반복 ----------
 const tdHolSet = hol => new Set((Array.isArray(hol) ? hol : []).map(h => tdIso(typeof h === 'string' ? h : h && h.date)).filter(Boolean));
 const tdIsOff = (iso, hs) => { const w = new Date(iso + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6 || hs.has(iso); };
@@ -383,12 +368,6 @@ export function tdWeekRange(now = new Date()) {
   const wd = new Date(t0 + 'T00:00:00Z').getUTCDay();
   const mon = tdDayNum(t0) - ((wd + 6) % 7);
   return {start: tdFromNum(mon), end: tdFromNum(mon + 6)};
-}
-export function tdIsInThisWeek(iso = '', now = new Date()) {
-  const d = tdIso(iso);
-  if (!d || !tdValidIso(d)) return false;
-  const {start, end} = tdWeekRange(now);
-  return d >= start && d <= end;
 }
 export function tdDdayAutoDue(todos = [], now = new Date(), seen = {}) {
   const {end} = tdWeekRange(now), s = seen && typeof seen === 'object' ? seen : {};

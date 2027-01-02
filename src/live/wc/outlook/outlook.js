@@ -286,7 +286,7 @@
 
   // ---------- 둘러보기(데모): 지어낸 자료만, 바깥에 호출하지 않는다 ----------
   function olDemoWeather() {
-    const base = new Date(Date.now() + 9 * 3600_000), ymd = d => d.toISOString().slice(0, 10), hh = k => String((base.getUTCHours() + k) % 24).padStart(2, '0');
+    const base = new Date(Date.now() + 9 * 3600_000), ymd = d => d.toISOString().slice(0, 10);
     const time = [], t2 = [], pop = [], code = [], isd = [];
     for (let k = 0; k < 72; k++) { const d = new Date(base.getTime() + k * 3600_000); time.push(ymd(d) + 'T' + String(d.getUTCHours()).padStart(2, '0') + ':00'); t2.push(Math.round((4 + 5 * Math.sin((d.getUTCHours() - 9) / 24 * 2 * Math.PI)) * 10) / 10); pop.push(k > 5 && k < 11 ? 70 : 10); code.push(k > 5 && k < 11 ? 61 : k % 7 === 0 ? 2 : 3); isd.push(d.getUTCHours() >= 7 && d.getUTCHours() < 18 ? 1 : 0); }
     const days = [0, 1, 2].map(k => ymd(new Date(base.getTime() + k * 86400_000)));

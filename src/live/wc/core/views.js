@@ -171,7 +171,6 @@
     if (!S.open) return;
     renderHead(); renderBand(); renderNav(); renderMain(); renderPane();
   }
-  const STATE_ORDER = ['overdue', 'urgent', 'todo', 'check', 'confirm', 'wait', 'info'];
   const STATE_NAME = {overdue: '기한 경과', urgent: '긴급', todo: '할 일', check: '확인 필요', confirm: '종결 여부 확인', wait: '대기 중', info: '참고'};
   const STATE_GROUP = {overdue: '긴급 업무', urgent: '긴급 업무', todo: '할 일', check: '확인이 필요한 일', confirm: '종결 여부만 확인', wait: '대기 중', info: '참고'};
   const stateOf = x => x.state || (x.scope === 'ref' ? 'info' : x.priority === 'high' ? 'urgent' : 'todo');

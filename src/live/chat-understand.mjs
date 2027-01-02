@@ -369,12 +369,6 @@ export function cuRisks(items = [], {today = '', until = ''} = {}) {
   }
   return out.sort((p, q) => p.level - q.level);
 }
-/** 집행 상태만 정리한다. 경과율로 빠름·느림을 판정하거나 계획 없는 잔액을 추정하지 않는다. */
-export function cuBudgetHealth(projects = []) {
-  return (Array.isArray(projects) ? projects : []).filter(p => p && Number(p.budget) > 0).map(p => ({
-    name: cuStr(p.name, 40), budget: Number(p.budget), executed: Number(p.executed) || 0, balance: Number(p.balance) || 0, rate: Number(p.rate) || 0, flag: Number(p.balance) < 0 ? 'over' : 'ok'
-  })).sort((p, q) => (p.flag === 'over' ? 0 : 1) - (q.flag === 'over' ? 0 : 1));
-}
 
 // ---------- 자유 질문 2차 (v0.93.0): 문서 금액, 공지 관련성 ----------
 /** 문서 글자에서 금액(원)과 앞뒤 맥락을 뽑는다. 큰 금액부터, 같은 금액은 한 번. [{won, text, label}] */

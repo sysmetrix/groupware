@@ -634,7 +634,6 @@ const rpAuditEndInfo = (body = '', dateIso = '', title = '') => {
   const ym = (line.match(/(20\d{2})/) || [])[1] || titleYear || (String(dateIso || '').match(/^(20\d{2})/) || [])[1];
   return ym ? {end: `${ym}-12-31`, approx: false} : {end: '', approx: false};
 };
-const rpAuditEnd = (body = '', dateIso = '', title = '') => rpAuditEndInfo(body, dateIso, title).end;
 /** 본문 상단(첫 6줄)의 "1. 부서-1234(2026. 6. 10.)호, 5678호와 관련" 문구에서 관련 문서번호 보조 추출. */
 export function rpBodyRefs(body = '') {
   const head = String(body || '').split(/\r?\n/).slice(0, 6).join('\n');

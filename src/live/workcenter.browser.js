@@ -9,7 +9,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.296.0';
+  const VERSION = '1.296.1';
   let api = null, bootErr = '';
   // 처음 부를 때 한 번 시작한다. 시작하다 실패하면 이유를 두었다가, 다시 해서 성공하면 자료를 읽은 뒤 오류 기록에 남긴다(core/data.js).
   const run = read => {

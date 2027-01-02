@@ -254,12 +254,6 @@ test('cuRisks: 기한 경과·휴가 전 기한·오래 미확인 요청 메일�
   assert.ok(before.some(x => x.key === 'a' && x.level === 2 && /11\/27까지 회신해 두면/.test(x.why.join(' '))));
 });
 
-test('cuBudgetHealth: 경과율 비교 없이 실제 초과만 표시한다', () => {
-  const h = CU.cuBudgetHealth([{name: 'A', budget: 100, executed: 20, balance: 80, rate: 20}, {name: 'E', budget: 100, executed: 120, balance: -20, rate: 120}], 85);
-  assert.deepEqual(h.map(x => [x.name, x.flag]), [['E', 'over'], ['A', 'ok']]);
-  assert.ok(h.every(x => !('gap' in x)));
-});
-
 // ---------- v0.92.0 저장 공간 ----------
 test('저장 공간: 문서 첨부를 읽은 뒤 뷰어 캐시를 지우고, 저장 공간이 모자라면 뷰어 캐시부터 지운다', () => {
   const col = fs.readFileSync(new URL('../src/live/collector.browser.js', import.meta.url), 'utf8');

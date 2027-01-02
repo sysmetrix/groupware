@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {segBar} from './lib/ui.mjs';
 const src = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
 const ledgerCode = src.slice(src.indexOf('  async function loadLedgerAll()'), src.indexOf('  async function loadMonthly()'));
-const viewCode = src.slice(src.indexOf('  const bKey ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
+const viewCode = src.slice(src.indexOf('  const isPinned ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
 const row = (code, level, executed, extra = {}) => ({code, name: code, level, executed, budget: 100, balance: 100-executed, rate: executed, path: code+'|', ...extra});
 function context(table, filter = '', ledger = async ({bgtCd}) => ({rows: [{date:'20260101', amount: 0, name:bgtCd}], checkSum:0})) {
   const S = {view:'budget', a:{budget:{elapsedPct:50,url:''}}, settings:{budget:[]}, budget:{table, full:table, filter, project:'P', catalog:[{project:'P',name:'사업전체'}], seq:0, q:'', month:'03'}};

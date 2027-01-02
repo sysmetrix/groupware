@@ -252,13 +252,6 @@ test('v1.20 여러 개 추가: 글머리를 떼고 빈 줄을 건너뛰며 30줄
   assert.deepEqual(r.rows.map(x => x.line), [0, 2, 3, 4, 5], '빈 줄을 건너뛰어도 행마다 원래 줄 번호를 남긴다');
 });
 
-test('v1.20 일정표: 기간 막대를 보이는 칸에 맞춰 자른다', () => {
-  const L = [{id: 'a', title: 'A', start: '2026-11-20', due: '2026-11-25'}, {id: 'b', title: 'B', due: '2026-11-30'}, {id: 'c', title: 'C'}, {id: 'd', title: 'D', start: '2026-12-20', due: '2026-12-30'}];
-  const bars = T.tdTimeline(L, '2026-11-23', 14);
-  assert.deepEqual(bars.map(b => [b.t.id, b.col, b.span, b.cutL, b.cutR]), [['a', 0, 3, true, false], ['b', 7, 1, false, false]]);
-  assert.deepEqual(T.tdTimeline(L, 'bad'), []);
-});
-
 test('v1.108 업무 종류: 제목 "종류(사업명) 세부"를 읽고 다시 만든다', () => {
   assert.deepEqual(T.tdTitleParse('보고서(2026년 재단 성과(KPI)관리 시스템 구축·운영 - 3분기 KPI 실적)'), {kind: '보고서', name: '2026년 재단 성과(KPI)관리 시스템 구축·운영 - 3분기 KPI 실적', detail: ''});
   assert.deepEqual(T.tdTitleParse('지급(소셜리빙랩) 강사비 3차'), {kind: '지급', name: '소셜리빙랩', detail: '강사비 3차'});
@@ -309,9 +302,6 @@ test('v1.109.9 말로 쓴 할 일: 맨 앞 종류 낱말을 종류로 읽고 이
 test('이번 주 D-day 자동 켜짐: 이번 주·기한 경과만 고르고, 이미 켜짐·완료·읽기전용·본 적 있는 항목은 제외한다', () => {
   const now = new Date('2026-12-17T01:00:00Z'); // 목요일(KST 12/17) -> 월 12/14 ~ 일 12/20
   assert.deepEqual(T.tdWeekRange(now), {start: '2026-12-14', end: '2026-12-20'});
-  assert.equal(T.tdIsInThisWeek('2026-12-14', now), true);
-  assert.equal(T.tdIsInThisWeek('2026-12-20', now), true);
-  assert.equal(T.tdIsInThisWeek('2026-12-21', now), false);
   const todos = [
     {id: 'td1', title: '이번 주', due: '2026-12-18', dday: false, done: false, readonly: false},
     {id: 'td2', title: '기한 경과', due: '2026-12-10', dday: false, done: false, readonly: false},

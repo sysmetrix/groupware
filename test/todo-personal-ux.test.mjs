@@ -16,7 +16,7 @@ test('개인 목록·편집: 빈 상태, 오류 복구, 미추가 입력 보존�
   try {
     const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"><div id="host"></div><pre id="result">pending</pre><script>
     const root = document.querySelector('#host').attachShadow({mode:'open'}), $ = s => root.querySelector(s);
-    const R = {TD_IMPS:[['0','보통']], tdSortBy: a=>a, tdTimeline:()=>[], tdDoneWithin:()=>false};
+    const R = {TD_IMPS:[['0','보통']], tdSortBy: a=>a, tdDoneWithin:()=>false};
     const GW = {}, HOME_ACTS = {}, S = {view:'mytodo',settings:{}}, today = ()=>'2026-12-08', ic = ()=>'', messages=[];
     const toast = s => messages.push(s), esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
     const closeOverlay = () => $('#overlay').replaceChildren();
