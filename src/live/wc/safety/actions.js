@@ -9,6 +9,7 @@
   HOME_ACTS.govUpdate = (el, v, e) => { govUpdate(); };
   HOME_ACTS.updateNow = (el, v, e) => { updateNow(); };
   HOME_ACTS.govAck = (el, v, e) => { govAck(); };
+  HOME_ACTS.govNotice = (el, v, e) => { showNoticeIfNeeded(true); };
   HOME_ACTS.cleanSynap = async (el, v, e) => { {
         const keys = LS.keys().filter(k => k.startsWith('synap_'));
         if (!keys.length) { toast('정리할 그룹웨어 미리보기 캐시가 없습니다.'); return; }

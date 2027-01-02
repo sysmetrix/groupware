@@ -22,7 +22,7 @@
       return `<details class="cl-item${isCur ? ' cur' : ''}" ${i < 3 ? 'open' : ''}><summary class="cl-sum"><div class="cl-sum-main"><div class="cl-top"><b class="cl-ver">v${esc(c.v)}</b>${isCur ? '<span class="bdg confirm">현재 버전</span>' : ''}<span class="cl-date">${esc(c.date)}</span></div><div class="cl-title">${esc(c.title)}</div></div></summary><ul class="cl-ul">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
     };
     // 새것이 많으면 제목만 펼쳐 두고, 세 개까지는 내용도 편다.
-    const detailRows = news.length ? `<div class="cl-count"><b>지난번 확인 뒤 바뀐 것 ${news.length}건</b>${news.length > 3 ? ' · 제목을 누르면 내용이 보입니다' : ''}</div>${news.map((c, i) => row(c, news.length > 3 ? 9 : i)).join('')}<div class="cl-count">이전 업데이트</div>${detailed.filter(c => !isNew(c)).map(c => row(c, 9)).join('')}` : detailed.map(row).join('');
+    const detailRows = news.length ? `<div class="cl-count"><b>지난번 확인 뒤 바뀐 것 ${news.length}건</b>${news.length > 3 ? ' · 제목을 누르면 내용이 보입니다' : ''}</div>${news.map((c, i) => row(c, news.length > 3 ? 9 : i)).join('')}${news.length < detailed.length ? '<div class="cl-count">이전 업데이트</div>' : ''}${detailed.filter(c => !isNew(c)).map(c => row(c, 9)).join('')}` : detailed.map(row).join('');
     const olderRows = older.length
       ? `<div class="cl-older-sec"><div class="cl-older-h">이전 버전 요약 <span class="muted">(${older.length}건 · 자세한 내용은 <a href="https://github.com/sysmetrix/groupware/releases" target="_blank" rel="noopener">GitHub 릴리스</a>)</span></div><ul class="cl-older">${older.map(c => `<li class="cl-old-row"><b class="cl-old-ver">v${esc(c.v)}</b><span class="cl-old-date">${esc(c.date)}</span><span class="cl-old-t">${esc(c.title)}</span></li>`).join('')}</ul></div>`
       : '';

@@ -231,39 +231,20 @@
     });
   }
   async function askText(title, label, value = '', placeholder = '') { const v = await askForm({title, fields: [{label, value, placeholder}]}); return v ? v[0] : null; }
+  const guideLink = cls => `<a class="btn${cls}" href="https://sysmetrix.github.io/groupware/guide.html" target="_blank" rel="noopener">${ic('ext')}화면으로 보는 안내서</a>`;
   function toggleHelp(force) {
     S.helpOpen = force === undefined ? !S.helpOpen : force; S.paletteOpen = false; S.menuOpen = '';
     if (!S.helpOpen) { closeOverlay(); return; }
     lastOverlayFocus = root.activeElement;
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg help-dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><h2 class="u-mt-0">GW 비서 사용법</h2>
-<p class="help-lead">필요한 일을 고르고, 자료를 확인한 뒤 처리하세요.</p>
-<p class="help-actions"><a class="btn primary" href="https://sysmetrix.github.io/groupware/guide.html" target="_blank" rel="noopener">화면으로 보는 안내서 열기</a><span class="muted">설치 · 첫 사용 · 업무별 따라 하기</span></p>
-<section class="help-section" aria-labelledby="help-start"><h3 id="help-start">빠르게 시작</h3><div class="help-cards">
-<div class="help-card"><span class="help-num">1</span><div><b>메뉴 열기</b><p>왼쪽 메뉴에 적힌 숫자를 누르거나 클릭</p></div></div>
-<div class="help-card"><span class="help-num">2</span><div><b>내용 찾기</b><p>위 검색창에 낱말이나 명령을 쓰고 ↑↓로 골라 Enter</p></div></div>
-<div class="help-card"><span class="help-num">3</span><div><b>원본 확인</b><p>문서·메일을 열고 그룹웨어 원문과 첨부 확인</p></div></div>
-<div class="help-card"><span class="help-num">4</span><div><b>안전하게 처리</b><p>보류·숨기기·내 할 일 지정은 줄 오른쪽 메뉴</p></div></div>
-</div></section>
-<section class="help-section" aria-labelledby="help-special"><h3 id="help-special">자주 쓰는 화면</h3><div class="help-cards help-cards-3">
-<div class="help-card"><span class="help-icon">오늘</span><div><b>할 일</b><p>긴급순으로 확인하고, 처리 후 완료 여부를 확인</p></div></div>
-<div class="help-card"><span class="help-icon">정책</span><div><b>정책 동향</b><p>주제·자료를 고르고 ‘담기’로 근거 모으기</p></div></div>
-<div class="help-card"><span class="help-icon">개인</span><div><b>개인 ToDo</b><p>종류와 사업을 골라 추가, 반복·기한은 줄을 눌러 편집</p></div></div>
-</div></section>
-<section class="help-section" aria-labelledby="help-keys"><h3 id="help-keys">단축키</h3><div class="help-keygrid">
-<div class="help-key"><kbd>1–9</kbd><span>왼쪽 메뉴 열기</span></div><div class="help-key"><kbd>Alt</kbd><kbd>H</kbd><span>홈으로</span></div>
-<div class="help-key"><kbd>[</kbd><span>왼쪽 메뉴 접기·펴기</span></div><div class="help-key"><kbd>↑</kbd><kbd>↓</kbd><span>왼쪽 메뉴 안에서 이동</span></div>
-<div class="help-key"><kbd>J</kbd><kbd>K</kbd><span>목록에서 이동</span></div><div class="help-key"><kbd>Enter</kbd><span>선택한 내용 열기</span></div>
-<div class="help-key"><kbd>E</kbd><span>완료 표시</span></div><div class="help-key"><kbd>X</kbd><span>목록에서 숨기기</span></div>
-<div class="help-key"><kbd>S</kbd><span>익일 재표시</span></div><div class="help-key"><kbd>T</kbd><span>내 할 일로 추가</span></div>
-<div class="help-key"><kbd>F</kbd><span>연속 처리</span></div><div class="help-key"><kbd>R</kbd><span>새로고침</span></div>
-<div class="help-key"><kbd>Shift</kbd><kbd>/</kbd><span>도움말 열기</span></div>
-<div class="help-key"><kbd>/</kbd><span>검색</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>K</kbd><span>명령 찾기</span></div>
-<div class="help-key"><kbd>Shift</kbd><kbd>D</kbd><span>화면 밝기 전환</span></div><div class="help-key"><kbd>Ctrl</kbd><kbd>Z</kbd><span>마지막 동작 되돌리기</span></div>
-<div class="help-key"><kbd>0</kbd><span>즐겨찾기(목록에서 1–9)</span></div><div class="help-key"><kbd>G</kbd><span>메일·구글 등으로(다음 글자)</span></div>
-<div class="help-key"><kbd>Alt</kbd><kbd>&#96;</kbd><span>GW 비서 열기·닫기</span></div><div class="help-key"><kbd>N</kbd><span>홈의 이름 가리기·보이기</span></div>
-</div><p class="help-note">메뉴 번호: ${R.navMenuModel(S.settings).ids.slice(0, 9).map((id, i) => `${i + 1} ${esc((VIEWS.find(v => v.id === id) || {label: id}).label)}`).join(' · ')}. 입력칸 밖에서 누르며, 한 글자 단축키를 꺼 두면 Alt+숫자만 됩니다. 순서·숨기기는 메뉴 빈 곳을 오른쪽 클릭하거나 Ctrl+K에서 ‘메뉴 순서’를 찾습니다.</p><p class="help-note">G 다음 글자: ${Object.entries(R.NAV_GO).filter(([, id]) => viewAvailable(id)).map(([k, id]) => `${k.slice(3)} ${esc((VIEWS.find(v => v.id === id) || {label: id}).label)}`).join(' · ')}.</p><p class="help-note">한글 입력 중에도 열기·닫기 단축키가 동작합니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다.</p></section>
-<p class="help-actions"><button class="btn primary" data-act="closeHelp">닫기</button><span class="muted">Esc로도 닫힙니다</span></p></div></div>`;
-
+    const nm = id => esc((VIEWS.find(v => v.id === id) || {label: id}).label);
+    // 묶음마다 '제목|키=설명|…' 한 줄(짧은 글자로 쪼개면 번들에서 압축되지 않는다). 키는 빈칸으로 나눈다.
+    const keys = t => { const [h, ...l] = t.split('|'); return `<div><h3>${h}</h3>${l.map(x => { const [k, d] = x.split('='); return `<div class="help-key"><span class="k">${k.split(' ').map(y => `<kbd>${y}</kbd>`).join('')}</span><span>${d}</span></div>`; }).join('')}</div>`; };
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg gd help-dlg" data-stop="1" role="dialog" aria-label="사용법"><button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button><p class="gd-eye">GW 비서 사용법</p><h2>다섯 곳만 알면 됩니다</h2>
+<div class="help-map"><div class="help-pic" aria-hidden="true"><i class="a">1</i><i class="b">2</i><i class="c">3</i><i class="d">4</i><div><i>5</i><s></s><s></s><s></s></div></div>
+<ol><li><b>메뉴</b><span>누르거나 메뉴에 적힌 숫자 키</span></li><li><b>찾기·명령</b><span>메일·문서·할 일·사람 검색, 명령 실행</span></li><li><b>빠른 작업</b><span>근태·예약·기안 시작</span></li><li><b>내 이름</b><span>설정, 화면 밝기, 글자 크기, 사용법</span></li><li><b>목록</b><span>누르면 원문, 줄 오른쪽 메뉴에서 보류·숨기기</span></li></ol></div>
+<div class="help-keygrid">${['이동|1–9=왼쪽 메뉴 열기|0=즐겨찾기(목록에서 1–9)|G=메일·구글 등으로(다음 글자)|Alt H=홈으로|[=왼쪽 메뉴 접기·펴기|↑ ↓=왼쪽 메뉴 안에서 이동', '목록에서|J K=이동|Enter=선택한 내용 열기|E=완료 표시|T=내 할 일로 추가|S=익일 재표시|X=목록에서 숨기기|F=연속 처리', '어디서나|Alt &#96;=GW 비서 열기·닫기|Ctrl K=명령 찾기|/=검색|Ctrl Z=마지막 동작 되돌리기|R=새로고침|Shift D=화면 밝기 전환|N=홈의 이름 가리기·보이기|Shift /=도움말 열기'].map(keys).join('')}</div>
+<details><summary>메뉴 번호와 더 알아 두기</summary><p>메뉴 번호: ${R.navMenuModel(S.settings).ids.slice(0, 9).map((id, i) => `${i + 1} ${nm(id)}`).join(' · ')}</p><p>G 다음 글자: ${Object.entries(R.NAV_GO).filter(([, id]) => viewAvailable(id)).map(([k, id]) => `${k.slice(3)} ${nm(id)}`).join(' · ')}</p><p>단축키는 입력칸 밖에서 누릅니다. 한 글자 단축키를 꺼 두면 Alt+숫자만 됩니다. 메뉴 순서·숨기기는 메뉴 빈 곳을 오른쪽 클릭하거나 Ctrl+K에서 ‘메뉴 순서’를 찾습니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다. 정책 동향은 주제·자료를 고르고 ‘담기’로 근거를 모읍니다. 개인 ToDo의 반복·기한은 줄을 눌러 편집합니다.</p></details>
+<div class="gd-foot"><button class="btn ghost" data-act="govNotice">처음 안내 다시 보기</button>${guideLink(' primary')}</div></div></div>`;
   }
   // 글자 크기를 키우면 .wc 전체에 화면 배율(zoom)이 걸린다. 화면에서 잰 자리(getBoundingClientRect·clientX)는 화면 px이고
   // style에 넣는 값은 .wc 안 px이라, 자리를 잴 때는 아래 두 함수로 배율을 나눠 맞춘다.

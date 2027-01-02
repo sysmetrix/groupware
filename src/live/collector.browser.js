@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.294.1';
+  const VERSION = '1.295.0';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -268,6 +268,8 @@
   // 이 화면에서 처음 확인한 로그인 사용자. 스크립트가 로그인 화면(같은 문서의 #/ 경로)에서 먼저 실렸다가 그대로 로그인하는 경우가 있어,
   // 실릴 때가 아니라 로그인 정보를 처음 읽은 때 기록한다. 그 뒤 다른 사용자로 바뀌면 쓰기를 막는다.
   let loadedEmpSeq = '';
+  // 그룹웨어에 쓰기 전에 자료를 읽을 때의 사람과 지금 로그인한 사람이 같은지 본다. 다르면 쓰지 않는다.
+  function sameLogin(ctx) { if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요'); }
   function context() {
     let ui;
     try { ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); } catch { ui = null; }
@@ -540,7 +542,7 @@
     if (chk.conflict) throw new GwError('CONFLICT', '같은 시간에 이미 예약이 있습니다');
     if (chk.limit) throw new GwError('LIMIT', '예약 한도를 넘었습니다');
     const u = ctx;
-    if (!u.empSeq || String(u.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요');
+    sameLogin(u);
     // v1.26: 그룹웨어 자원 예약 창이 보내는 값과 같게 회사 정보(companyInfo)·언어(langCode)·내용(descText)을 함께 보낸다.
     const body = {companyInfo: {compSeq: u.compSeq, groupSeq: u.groupSeq, deptSeq: u.deptSeq, emailAddr: u.emailAddr, emailDomain: u.emailDomain}, resSeq: String(resSeq), reqText: name, apprYn: detail.apprYn, alldayYn: 'N', startDate: start, endDate: end, descText: String(desc || '').replace(/\r\n/g, '\n').slice(0, 1000), resSubscriberList: [{groupSeq: u.groupSeq, compSeq: u.compSeq, deptSeq: u.deptSeq, empSeq: u.empSeq}], uidList: '', repeatType: '10', repeatEndDay: '', linkSchList: [], newSchList: [], langCode: u.langCode || 'kr'};
     if (!WRITE_ALLOWED.has('/schres/rs121A06')) throw new GwError('NOT_ALLOWED', '쓰기 허용 목록 오류');
@@ -594,7 +596,7 @@
   }
   async function todoOwned(id) {
     const ctx = context();
-    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요');
+    sameLogin(ctx);
     const d = await todoDetail(id);
     if (d.loginUserTodoOwnerYn !== 'Y' || d.loginUserTodoCreateYn !== 'Y' || String(d.ownerEmpSeq) !== String(ctx.empSeq) || String(d.createEmpSeq) !== String(ctx.empSeq) || d.prjSeq) throw new GwError('NOT_MINE', '내가 만든 개인 ToDo만 GW 비서에서 바꿀 수 있습니다');
     return {ctx, d};
@@ -602,7 +604,7 @@
   // 담당자 확인: 내가 담당자이고 그룹웨어가 진행 처리를 허용한 ToDo(다른 사람이 준 것·프로젝트 ToDo 포함). 그룹웨어 화면에서도 담당자는 진행률·완료를 바꾼다.
   async function todoAssigned(id) {
     const ctx = context();
-    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요');
+    sameLogin(ctx);
     const d = await todoDetail(id);
     if (d.loginUserTodoOwnerYn !== 'Y' || String(d.ownerEmpSeq) !== String(ctx.empSeq) || d.proccessYn === 'N') throw new GwError('NOT_MINE', '내가 담당자인 ToDo만 진행률을 바꿀 수 있습니다');
     return {ctx, d};
@@ -713,7 +715,7 @@
   // 만들기. parent가 있으면 하위 ToDo(체크리스트 한 줄). 응답이 늦으면 목록을 다시 읽어 같은 제목의 새 항목이 있는지 본다(중복 생성 방지).
   async function todoCreate({title, start = '', due = '', contents = '', important = false, importance, dday = false, manHour = '', parent = '', files} = {}) {
     const ctx = context();
-    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요');
+    sameLogin(ctx);
     const name = todoName(title), end = todoYmd(due), st = todoYmd(start) || end, text = todoText(contents), imp = todoImp(importance, important);
     if (st && end && st > end) throw new GwError('BAD_INPUT', '시작일이 기한보다 뒤입니다');
     if (parent) await todoOwned(parent);
@@ -799,7 +801,7 @@
     if (!/^[\w-]{6,60}$/.test(alertId)) throw new GwError('BAD_ID', '알림 ID가 올바르지 않습니다');
     if (!WRITE_ALLOWED.has('/event/event02A03')) throw new GwError('NOT_ALLOWED', '쓰기 허용 목록 오류');
     const ctx = context();
-    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요');
+    sameLogin(ctx);
     let r;
     try { r = await transport('/event/event02A03', {header: {groupSeq: ctx.groupSeq, empSeq: ctx.empSeq, pid: '', tid: ''}, body: {companyInfo: {compSeq: ctx.compSeq, bizSeq: ctx.bizSeq, deptSeq: ctx.deptSeq, emailAddr: ctx.emailAddr, emailDomain: ctx.emailDomain}, alertIds: [alertId]}}, {timeoutMs: 10000, retries: 0}); }
     catch (e) { if (isUnk(e)) throw new GwError('UNKNOWN', UNK_HEAD + '반영 여부를 확인하지 못했습니다'); throw e; }
@@ -1445,7 +1447,7 @@
     if (!list.length || list.some(x => !/^\d{1,20}$/.test(x))) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다');
     if (list.length > 100) throw new GwError('BAD_ARG', '메일은 한 번에 100통까지 바꿀 수 있습니다');
     const ctx = context();
-    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요');
+    sameLogin(ctx);
     let path, body, to = '';
     if (op === 'seen' || op === 'unseen') { path = '/mail/mail002A15'; body = {mbox: str(box, 60) || 'INBOX', uids: id, type: op}; }
     else if (op === 'flag' || op === 'unflag') { path = '/mail/mail002A20'; body = {uid: id, flagged: op === 'flag' ? '1' : '0'}; }

@@ -19,7 +19,7 @@ test('접은 메뉴와 좁은 창에서도 GW 비서 이름을 표시한다', ()
   assert.match(css, /@media\(max-width:900px\)\{#wc header \.home\{padding:0 6px\}#wc header \.home \.brand-name b\{display:none\}\}/);
   assert.doesNotMatch(shell, /class="home" data-act="home"[^>]*><span class="logo">/);
   assert.match(css, /#wc header \.home:is\(:hover,:focus-visible\) \.bn-b\{transform:none;opacity:1\}/);
-  assert.match(css, /prefers-reduced-motion:reduce\)\{#wc header \.home:hover \.logo\{transform:none\}/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{#wc header \.home :is\(\.bn-a,\.bn-b\)\{transition:none\}/);
 });
 
 test('머리줄은 바탕과 이어져 그림자가 없고 본문만 둥근 면이며, 검색칸에 초점이 가면 고리가 생긴다', () => {
