@@ -88,7 +88,13 @@
   function resPaintStatus() {
     const st = resFormState(), s = resState(), el = $('#resStatus'), b = $('#resBookBtn');
     if (el) { el.textContent = (st.tone === 'good' ? '✓ ' : st.tone === 'bad' ? '✗ ' : '') + st.text; el.className = 'res-status res-' + st.tone; }
-    if (b) b.disabled = !st.ok || s.confirm;
+    if (b) { const busy = resBtnBusy(s); b.disabled = !st.ok || busy; if (!busy && b.classList.contains('keep')) { b.classList.remove('keep', 'new'); b.style.minWidth = ''; b.innerHTML = resBtnHtml(s); } }
+  }
+  // 예약 단추: 누른 자리에서 '예약 중'과 결과를 보인다. 결과는 잠깐(4초) 보이고, 그 전에 칸을 고치면 바로 원래 단추로 돌아간다(같은 예약을 두 번 누르지 않게 그동안은 잠근다).
+  const resBtnBusy = s => !!(s.confirm || s.done && s.done.btn);
+  function resBtnHtml(s) {
+    const appr = ((s.list || []).find(r => r.resSeq === s.sel) || {}).apprYn === 'Y';
+    return s.confirm ? `<span class="spin"></span>${appr ? '신청 중' : '예약 중'}` : resBtnBusy(s) ? `${ic('check')}${s.done.appr ? '승인 대기' : '예약됨'}` : appr ? '예약 신청 (승인 요청)' : '예약하기';
   }
 
   // v1.218 자원별 하루 보기: 자원을 하나씩 눌러 보지 않아도 그날 어느 자원이 언제 비었는지 한눈에 본다. 빈 곳을 누르면 그 자원·시간이 예약 칸에 들어간다.
@@ -144,7 +150,7 @@
         ${when}
         <label class="res-f"><span>내용 <small class="muted">(선택)</small></span><input class="inp" id="resDesc" value="${esc(s.form.desc || '')}" placeholder="${appr ? '예) 행선지·목적 (승인 담당자가 봅니다)' : '예) 사용 목적'}" autocomplete="off"></label>
         <div class="res-act"><p id="resStatus" class="res-status res-${st.tone}" role="status" aria-live="polite">${st.tone === 'good' ? '✓ ' : st.tone === 'bad' ? '✗ ' : ''}${esc(st.text)}</p>
-          <button class="btn primary" id="resBookBtn" data-act="resBook" ${!st.ok || s.confirm ? 'disabled' : ''}>${s.confirm ? '예약을 신청하는 중…' : appr ? '예약 신청 (승인 요청)' : '예약하기'}</button></div>
+          <span class="res-go">${s.done && !s.mineOff ? '<button type="button" class="btn" data-act="resMineGo">내 예약 보기</button>' : ''}<button class="btn primary wait-btn${resBtnBusy(s) ? ' keep' : ''}${s.done && s.done.btn === 2 ? ' new' : ''}" id="resBookBtn" data-act="resBook" ${resBtnBusy(s) && s.btnW ? `style="min-width:${+s.btnW}px"` : ''} ${!st.ok || resBtnBusy(s) ? 'disabled' : ''}>${resBtnHtml(s)}</button></span></div>
         ${s.check && !s.check.ok ? `<div role="alert" class="box warn u-mt-10px">${s.check.errors.map(x => `<div>✗ ${esc(x)}</div>`).join('')}</div>` : ''}
         ${s.done ? `<div role="status" aria-live="polite" class="box tip u-mt-10px"><b>${esc(s.done.head)}</b> ${esc(s.done.text)}<div class="muted">${s.done.appr ? '승인되면 아래 내 예약 현황에서 ‘승인 완료’로 바뀝니다. ' : ''}변경·취소는 그룹웨어 자원 화면의 ‘나의예약현황’에서 합니다.</div></div>` : ''}
       </section>`;
@@ -152,7 +158,7 @@
     const inactive = b => ['RJ', 'CR', 'CA', 'AC'].includes(String(b.status || '').trim());
     const hidden = mine ? mine.filter(inactive).length : 0;
     const mineList = mine ? mine.filter(b => s.showInactive || !inactive(b)).sort((a, b) => (a.end < resToday() + '0000') - (b.end < resToday() + '0000') || a.start.localeCompare(b.start)) : null;
-    const mineHtml = s.mineOff ? '' : `<h2>내 예약 현황 ${mineList && (!mine.more || mineList.length) ? `<span class="muted">${mineList.length}건 · 승인 대기 ${mineList.filter(x => ['RE', '10'].includes(x.status)).length}건</span>` : ''}</h2>
+    const mineHtml = s.mineOff ? '' : `<h2 id="resMine" tabindex="-1">내 예약 현황 ${mineList && (!mine.more || mineList.length) ? `<span class="muted">${mineList.length}건 · 승인 대기 ${mineList.filter(x => ['RE', '10'].includes(x.status)).length}건</span>` : ''}</h2>
       ${mine ? `<div class="bar"><button type="button" class="btn sm" data-act="resHistory" aria-pressed="${!!s.showInactive}">${s.showInactive ? '취소·반려 숨기기' : `취소·반려 보기${hidden ? ` ${hidden}건` : ''}`}</button><span class="muted">최근 30일~앞으로 90일 · 조회된 예약${mine.more ? ' · 예약이 더 있을 수 있습니다' : ''}</span></div>` : ''}
       ${mineErr ? retry('내 예약 현황을 확인할 수 없습니다', mineErr) : !mine ? '<div class="list"><div class="empty" role="status">내 예약 현황을 조회하는 중입니다…</div></div>' : mineList.length ? `<div class="list">${mineList.slice(0, s.mineShowAll ? undefined : 15).map(b => `<div class="row res-mine"><span class="muted">${esc(fmtB(b))}</span><div class="mn"><div class="t">${esc(b.title)}</div><div class="muted">${esc(b.name)}${b.desc ? ' · ' + esc(b.desc) : ''}</div></div><div class="w">${resBadge(b.status)}${b.url ? `<button type="button" class="btn sm" data-act="openUrl" data-url="${esc(b.url)}" data-title="${esc(b.title || b.name)}" aria-label="${esc(`${fmtB(b)} ${b.name} ${b.title} 예약, 그룹웨어에서 열기`)}">열기</button>` : ''}</div></div>`).join('')}</div>${mineList.length > 15 ? `<button type="button" class="btn sm" data-act="resMineMore">${s.mineShowAll ? '간단히 보기' : `나머지 ${mineList.length - 15}건 더 보기`}</button>` : ''}` : mine.more ? '' : `<div class="gv-empty">${hidden && !s.showInactive ? '표시할 예약이 없습니다. 취소·반려 이력은 위에서 확인할 수 있습니다.' : '조회된 내 예약이 없습니다'}</div>`}`;
     const body = !s.list ? err ? retry('자원 정보를 읽지 못했습니다', err) : '<div role="status">자원 목록을 조회하는 중입니다…</div>'
@@ -170,6 +176,7 @@
         <h2>다가오는 예약 <span class="muted">${esc(sel ? sel.name : '')}${upcoming ? ` · ${upcoming.length}건${upcoming.length > 12 ? ' · 최대 12건 표시' : ''}` : ''}</span></h2>
         ${scoped && s.request.upFrom ? `<div class="muted">${ymdDash(s.request.upFrom)}~${ymdDash(s.request.upTo)}</div>` : ''}
         ${upcomingErr ? retry('다가오는 예약을 확인할 수 없습니다', upcomingErr) : !upcoming ? '<div class="list"><div class="empty" role="status">다가오는 예약을 조회하는 중입니다…</div></div>' : upcoming.length ? `<div class="list">${upcoming.slice(0, 12).map(b => `<div class="row res-mine"><span class="muted">${esc(fmtB(b))}</span><div class="mn"><div class="t">${esc(b.title)} ${resBadge(b.status)}</div></div><div class="w">${esc(b.who)}${me && b.who === me ? ' (나)' : ''}</div></div>`).join('')}</div>` : '<div class="gv-empty">다가오는 예약이 없습니다</div>'}`;
+    if (s.done && s.done.btn === 2) s.done.btn = 1; // 체크를 그리는 움직임은 처음 한 번만
     return `${pgh('일정·예약')}${typeof natLine === 'function' ? natLine('resource') : ''}${body}`;
   }
 
@@ -349,7 +356,7 @@
     const when = period ? `${ymdDash(p.sd)} ${p.st} ~ ${ymdDash(p.ed)} ${p.et}(${v.days}일)` : `${ymdDash(p.date)}(${wdName(p.date)}) ${p.start}~${p.end}`;
     const whenLog = period ? `${ymdDash(p.sd)} ${p.st} ~ ${ymdDash(p.ed)} ${p.et}` : `${ymdDash(p.date)} ${p.start}~${p.end}`;
     const owner = s.owner, submittedRev = ++s.rev;
-    s.check = null; s.done = null; s.confirm = true; renderMain();
+    s.check = null; s.done = null; s.confirm = true; s.btnW = ($('#resBookBtn') || {}).offsetWidth || 0; renderMain();
     // 사용 기록: 올린 뒤 예약 현황을 다시 읽어 같은 예약이 보일 때만 완료(done)로 적는다
     const end = typeof usageTask === 'function' ? usageTask('reserve') : () => {};
     const start12 = period ? v.start12 : p.date + p.start.replace(':', ''), end12 = period ? v.end12 : p.date + p.end.replace(':', '');
@@ -360,15 +367,16 @@
       outcome = out.identityVerified === true ? 'done' : 'unsure';
       if (S.res !== s || !resOwnerValid(owner)) return;
       const appr = !!out.needsApproval;
-      s.done = {head: appr ? '예약을 신청했습니다(승인 대기).' : '예약했습니다.', text: `${sel.name} ${when} “${p.title}”`, appr};
+      s.done = {head: appr ? '예약을 신청했습니다(승인 대기).' : '예약했습니다.', text: `${sel.name} ${when} “${p.title}”`, appr, btn: s.rev === submittedRev && s.sel === p.resSeq && s.date === p.date ? 2 : 0}; // 기다리는 사이 자원·날짜·예약명을 바꿨으면 단추에는 붙이지 않고 아래 글로만 알린다
+      { const d = s.done; setTimeout(() => { d.btn = 0; if (S.res === s && S.view === 'resource') resPaintStatus(); }, 4000); }
       logActionRecord({command: `자원 예약: ${sel.name}`, type: '자원', target: p.title, summary: `${whenLog} 예약을 올렸습니다${appr ? '(승인 대기)' : ''}.`, steps: [], verified: true});
       if (s.rev === submittedRev) { s.form.title = resDefaultTitle(sel); s.form.desc = ''; s.form.auto = true; s.pform.auto = true; }
-      toast(appr ? '예약을 신청했습니다. 관리자 승인을 기다립니다.' : '예약했습니다.');
+      if (S.view !== 'resource') toast(appr ? '예약을 신청했습니다. 관리자 승인을 기다립니다.' : '예약했습니다.'); // 예약 화면에서는 누른 단추와 그 아래 글로 알린다
       s.confirm = false; s.mine = null; s.mineErr = '';
-      const done = s.done; await resLoad(true);
+      await resLoad(true);
       const flat = x => String(x || '').replace(/\s+/g, ' ').trim();
       if (resInScope(s) && s.sel === p.resSeq && [...(s.bookings || []), ...(s.span || [])].some(b => !['RJ', 'CR', 'CA', 'AC'].includes(String(b.status || '').trim()) && b.start === start12 && b.end === end12 && flat(b.title) === flat(p.title))) outcome = 'done';
-      if (S.res === s) { s.done = done; resRender(); }
+      if (S.res === s) resRender();
     } catch (e) {
       if (e.code === 'UNKNOWN' || e.code === 'TIMEOUT') outcome = 'unsure';
       if (S.res !== s || !resOwnerValid(owner)) return;
@@ -391,6 +399,7 @@
     if (id === 'resStart' || id === 'resEnd') resState().form.auto = false;
     if (id === 'resPST' || id === 'resPET') resState().pform.auto = false;
     resSyncForm();
+    if (resState().done) resState().done.btn = 0;
     resPaintStatus();
   }, true);
   // 다른 영역(비서 대화)이 예약을 올린 뒤 예약 목록을 다시 읽게 한다(R2: S.res 는 일정·예약 영역만 바꾼다).

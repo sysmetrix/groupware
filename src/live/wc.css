@@ -1229,8 +1229,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 
 /* ---------- 움직임: 화면을 바꿨을 때 한 번 ---------- */
 .wc main{animation:none}
-.wc.m-view main>*{animation:stIn var(--t2) var(--e-out) both}
-.wc.m-view main .row:nth-child(-n+8),.wc.m-view main .hm-card,.wc.m-view main .box,.wc.m-view main .card2{animation:stIn var(--t3) var(--e-out) both;animation-delay:calc(var(--i,0)*28ms)}
+.wc.m-view main>*{animation:viewIn .16s ease-out both}@keyframes viewIn{from{opacity:0}}
 @keyframes stIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* 하루 띠: 칸이 왼쪽부터 그려지고 바늘이 지금으로 간다 */
 .wc.m-view .dr-b{animation:stDraw var(--t3) var(--e-out) both;animation-delay:calc(180ms + var(--i,0)*70ms)}
@@ -1240,9 +1239,6 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @keyframes stPane{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 /* 밝게·어둡게: 색만 부드럽게 넘어간다 */
 .wc.m-theme,.wc.m-theme *{transition:background-color .35s ease,border-color .35s ease,color .35s ease!important}
-/* 숫자가 바뀌었을 때 */
-.wc .m-tick{display:inline-block;animation:stTick var(--t3) var(--e-out)}
-@keyframes stTick{from{transform:translateY(40%);opacity:0}to{transform:none;opacity:1}}
 /* ---------- 좁은 화면 ---------- */
 @media (max-width:1050px){.wc{--navW:168px}.wc.navmini{--navW:64px}.wc main{padding:22px 20px 48px;--mpt:22px}}
 @media (max-width:640px){.wc,.wc.navmini{--navW:72px}.wc nav .foot{display:none}.wc nav .nav-g{margin-bottom:8px}.wc nav a{padding:0;min-height:38px}.wc main{padding:18px 14px 40px;margin-right:6px;--mpt:18px}}
@@ -3446,6 +3442,8 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(prefers-reduced-motion:no-preference){.wc .xc-lane.hl .xc-ln{opacity:1;background:repeating-linear-gradient(90deg,var(--dr) 0 6px,transparent 6px 11px);background-size:11px 2px;animation:xcFlow .9s linear infinite}@keyframes xcFlow{to{background-position:11px 0}}}
 @media(prefers-reduced-motion:reduce){.wc .xc-lane,.wc .xc-nd,.wc .xc-hub,.wc .xc-tab,.wc .xc-scr,.wc .xc-ln{transition:none}.wc .xc-nd:active,.wc .xc-hub:active,.wc .xc-tab:active{transform:none}}
 
+/* 기다림이 있는 단추: 누른 자리에서 진행과 결과를 보인다. 누르기 전 너비를 지킨다(style의 min-width). */
+.wc .btn.wait-btn{min-width:132px;gap:8px}#wc .btn.wait-btn.primary{background:var(--pri);color:var(--pri-fg)}#wc .btn.wait-btn.primary:hover{background:var(--pri-h)}#wc .btn.wait-btn.keep:disabled{opacity:1;filter:none}.wc .res-go{display:flex;gap:8px;margin-left:auto}.wc .wait-btn.new .i path{stroke-dasharray:24;animation:doneTick .28s var(--e-out)}
 /* 자동 기입: 진행 창(.fil)과 결과 창(.dlg.fil)은 같은 자리·같은 폭이라 한 창이 바뀌는 것처럼 이어진다(core/overlays.js progShow) */
 #wc .fil{position:absolute;right:24px;bottom:24px;z-index:31;width:min(400px,calc(100% - 24px));max-height:min(80%,720px);padding:20px 22px;overflow:auto}
 #wc .fil h2{font-size:16px;margin:0 36px 2px 0}#wc .fil p{margin:0}#wc .fil.on{animation:none}#wc .fil.on>:is(h2,.muted,.acts,.fil-n,.box){animation:stIn .2s var(--e-out)}
@@ -3455,7 +3453,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .fil-l .new.ok path{stroke-dasharray:24;animation:doneTick .28s var(--e-out)}
 #wc .fil .fil-n{margin:10px 0 0;font-size:13px;line-height:1.6;color:var(--fg-secondary);word-break:keep-all}
 .wc .fil-o{display:grid;grid-template-rows:0fr;animation:filOut .24s var(--e-out)}.wc .fil-o ul{min-height:0;margin:0;overflow:hidden}@keyframes filOut{from{grid-template-rows:1fr}}
-@media(prefers-reduced-motion:reduce){.wc .fil-o{display:none}.wc .fil *{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.wc .fil-o{display:none}.wc .fil *,.wc .wait-btn .i path{animation:none!important}}
 /* 안내창(처음 안내·사용법·진단·데이터 관리): 결론 한 줄, 그림 하나, 나머지는 접기. 상자 대신 가는 선과 여백으로 나눈다. */
 #wc .dlg.gd{width:min(680px,95vw);max-height:90vh;padding:32px 36px 28px}
 #wc .gd h2{font-size:24px;letter-spacing:-.035em;margin:4px 40px 8px 0}#wc .gd h3{margin:26px 0 10px;font-size:14px}

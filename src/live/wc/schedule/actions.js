@@ -20,6 +20,7 @@
   HOME_ACTS.resPDur = (el, v, e) => { resPDur(el.dataset.v); };
   HOME_ACTS.resReload = (el, v, e) => { resReload(); };
   HOME_ACTS.resHistory = (el, v, e) => { resHistory(); };
+  HOME_ACTS.resMineGo = () => { const h = $('#resMine'); if (h) { h.scrollIntoView({block: 'start', behavior: motionOff() ? 'auto' : 'smooth'}); h.focus({preventScroll: true}); } };
   HOME_ACTS.resMineMore = (el, v, e) => { resMineMore(); };
   HOME_ACTS.calLayer = (el, v, e) => { const cf = teamCfg(); cf.layers[el.dataset.v] = !cf.layers[el.dataset.v]; renderMain(); };
   const teamScopeRepaint = () => { if (S.view === 'home' && typeof homePartialRefresh === 'function') homePartialRefresh(); else renderMain(); };
@@ -49,9 +50,9 @@
     calendarSetDay(v); renderMain(); $('.cal-day')?.scrollIntoView({block: 'nearest'});
   };
   HOME_ACTS.calTeamReload = (el, v, e) => { delete (S.team || {})[monthKey()]; if (appsError()) S.appsC = null; renderMain(); };
-  HOME_ACTS.calPrev = (el, v, e) => { S.cal.offset--; teamCfg().day = ''; renderMain(); };
-  HOME_ACTS.calNext = (el, v, e) => { S.cal.offset++; teamCfg().day = ''; renderMain(); };
-  HOME_ACTS.calToday = (el, v, e) => { S.cal.offset = 0; teamCfg().day = today().replace(/-/g, ''); renderMain(); };
+  HOME_ACTS.calPrev = (el, v, e) => { S.cal.offset--; teamCfg().day = ''; renderMain(); if (typeof motionSlide === 'function') motionSlide('#main .cal-layout', -1); };
+  HOME_ACTS.calNext = (el, v, e) => { S.cal.offset++; teamCfg().day = ''; renderMain(); if (typeof motionSlide === 'function') motionSlide('#main .cal-layout', 1); };
+  HOME_ACTS.calToday = (el, v, e, n = -S.cal.offset) => { S.cal.offset = 0; teamCfg().day = today().replace(/-/g, ''); renderMain(); if (typeof motionSlide === 'function') motionSlide('#main .cal-layout', n); };
   HOME_ACTS.calItem = (el, v, e) => { if (el.dataset.k && S.a.actions.some(x => x.key === el.dataset.k)) { if (go('today')) selectAction(el.dataset.k, {openDocument: true}); } else if (el.dataset.url) openUrl(el.dataset.url, {title: el.dataset.title || el.textContent.trim()}); };
   // 달력의 달별 일정·구글 겹쳐 보기·일정 등록(calendar-month.js)
   HOME_ACTS.calNew = (el, v) => { calNewEvent(v); };
@@ -60,7 +61,7 @@
   HOME_ACTS.calGoogle = () => { const on = !calGoogleOn(); CAL_G.on = on; CAL_G.err = ''; gcalCfg().together = on; saveLocal(); if (on && !gvUsable() && !CAL_G.m[monthKey()]) calGoogleLoad(monthKey()); else renderMain(); };
   HOME_ACTS.calGoogleReload = () => { calGoogleLoad(monthKey()); };
   // 구글 캘린더 달력 화면(gcal-view.js)과 일정 등록 창(new-event.js)
-  HOME_ACTS.gvMove = (el, v) => { gvMove(Number(v)); };
+  HOME_ACTS.gvMove = (el, v) => { const at = () => gcalModeOf(gcalCfg()) === 'WEEK' ? R.gviewWeekStart(gvState().date) : gvMk(), was = at(); gvMove(Number(v)); if (typeof motionSlide === 'function') motionSlide('#gvBody', at() - was); };
   HOME_ACTS.gvDay = (el, v) => { gvPick(v); };
   HOME_ACTS.gvEv = (el, v) => { gvPick(v, el.dataset.k); };
   HOME_ACTS.gvReload = () => { gvLoad(gvMk(), true); renderMain(); };

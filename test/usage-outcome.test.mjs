@@ -173,7 +173,7 @@ test('지출 자동 작성: 결재 직전까지 모두 확인했을 때만 완�
 async function reserve(reply, rows) {
   const c = harness(), s = {owner: 'U1', date: '20261211', sel: '5', list: [{resSeq: '5', name: '예시 차량'}], bookings: [], rev: 0, form: {title: '예시 방문', start: '09:00', end: '10:00', desc: ''}, pform: {}};
   c.S.res = s;
-  Object.assign(c, {gated: () => false, resState: () => s, resOwnerValid: o => o === c.currentKey, resSyncForm() {}, resIsPeriod: () => false, resInScope: () => true, renderMain() {}, resRender() {}, ymdDash: x => x, wdName: () => '', resDefaultTitle: () => '', logActionRecord() {}, logError() {}, resLoad: async () => { s.bookings = rows; }, GW: {reserveResource: reply}});
+  Object.assign(c, {gated: () => false, resState: () => s, resOwnerValid: o => o === c.currentKey, resSyncForm() {}, resIsPeriod: () => false, resInScope: () => true, renderMain() {}, resRender() {}, ymdDash: x => x, wdName: () => '', resDefaultTitle: () => '', logActionRecord() {}, logError() {}, resLoad: async () => { s.bookings = rows; }, $: () => null, setTimeout() {}, GW: {reserveResource: reply}});
   c.R.validateBooking = () => ({ok: true, errors: []}); c.R.resConflict = () => null;
   runInContext(cut(read('schedule/resource.js'), '  async function resBook(', '  function resGo(') + ';globalThis.resBook = resBook;', c);
   await c.resBook();
