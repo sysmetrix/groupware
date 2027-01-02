@@ -243,7 +243,7 @@
 <div class="help-map"><div class="help-pic" aria-hidden="true"><i class="a">1</i><i class="b">2</i><i class="c">3</i><i class="d">4</i><div><i>5</i><s></s><s></s><s></s></div></div>
 <ol><li><b>메뉴</b><span>누르거나 메뉴에 적힌 숫자 키</span></li><li><b>찾기·명령</b><span>메일·문서·할 일·사람 검색, 명령 실행</span></li><li><b>빠른 작업</b><span>근태·예약·기안 시작</span></li><li><b>내 이름</b><span>설정, 화면 밝기, 글자 크기, 사용법</span></li><li><b>목록</b><span>누르면 원문, 줄 오른쪽 메뉴에서 보류·숨기기</span></li></ol></div>
 <div class="help-keygrid">${['이동|1–9=왼쪽 메뉴 열기|0=즐겨찾기(목록에서 1–9)|G=메일·구글 등으로(다음 글자)|Alt H=홈으로|[=왼쪽 메뉴 접기·펴기|↑ ↓=왼쪽 메뉴 안에서 이동', '목록에서|J K=이동|Enter=선택한 내용 열기|E=완료 표시|T=내 할 일로 추가|S=익일 재표시|X=목록에서 숨기기|F=연속 처리', '어디서나|Alt &#96;=GW 비서 열기·닫기|Ctrl K=명령 찾기|/=검색|Ctrl Z=마지막 동작 되돌리기|R=새로고침|Shift D=화면 밝기 전환|N=홈의 이름 가리기·보이기|Shift /=도움말 열기'].map(keys).join('')}</div>
-<details><summary>메뉴 번호와 더 알아 두기</summary><p>메뉴 번호: ${R.navMenuModel(S.settings).ids.slice(0, 9).map((id, i) => `${i + 1} ${nm(id)}`).join(' · ')}</p><p>G 다음 글자: ${Object.entries(R.NAV_GO).filter(([, id]) => viewAvailable(id)).map(([k, id]) => `${k.slice(3)} ${nm(id)}`).join(' · ')}</p><p>단축키는 입력칸 밖에서 누릅니다. 한 글자 단축키를 꺼 두면 Alt+숫자만 됩니다. 메뉴 순서·숨기기는 메뉴 빈 곳을 오른쪽 클릭하거나 Ctrl+K에서 ‘메뉴 순서’를 찾습니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다. 정책 동향은 주제·자료를 고르고 ‘담기’로 근거를 모읍니다. 개인 ToDo의 반복·기한은 줄을 눌러 편집합니다.</p></details>
+<div class="gd-more"><p>메뉴 번호: ${R.navMenuModel(S.settings).ids.slice(0, 9).map((id, i) => `${i + 1} ${nm(id)}`).join(' · ')}</p><p>G 다음 글자: ${Object.entries(R.NAV_GO).filter(([, id]) => viewAvailable(id)).map(([k, id]) => `${k.slice(3)} ${nm(id)}`).join(' · ')}</p><p>단축키는 입력칸 밖에서 누릅니다. 한 글자 단축키를 꺼 두면 Alt+숫자만 됩니다. 메뉴 순서·숨기기는 메뉴 빈 곳을 오른쪽 클릭하거나 Ctrl+K에서 ‘메뉴 순서’를 찾습니다. 목록에서 문서를 열면 열람 기록이 남을 수 있습니다. 정책 동향은 주제·자료를 고르고 ‘담기’로 근거를 모읍니다. 개인 ToDo의 반복·기한은 줄을 눌러 편집합니다.</p></div>
 <div class="gd-foot"><button class="btn ghost" data-act="govNotice">처음 안내 다시 보기</button>${guideLink(' primary')}</div></div></div>`;
   }
   // 글자 크기를 키우면 .wc 전체에 화면 배율(zoom)이 걸린다. 화면에서 잰 자리(getBoundingClientRect·clientX)는 화면 px이고
@@ -443,7 +443,7 @@
       const cur = last && last.name === '중단' ? '' : last && last.name === '신청완료' && !last.ok ? last.name : plan[at + 1], list = el.querySelector('ul'); // 신청완료는 누른 뒤 결과를 확인할 때까지 진행 중이다
       const state = x => { const mine = steps.filter(s => s.name === x); return x === cur ? 'cur' : !mine.length ? '' : mine.every(s => s.ok) ? 'ok' : 'bad'; };
       list.innerHTML = names.map(x => `<li class="${esc(state(x))}${last && last.name === x ? ' new' : ''}">${x === cur ? '<span class="spin"></span>' : ic(state(x) === 'bad' ? 'alert' : state(x) ? 'check' : 'more')}${esc(x)}</li>`).join('');
-      el.querySelector('p').textContent = `${names.filter(x => state(x) && x !== cur).length} / ${names.length}${cur ? ' · ' + cur : ''}`;
+      el.querySelector('p').textContent = `${names.filter(x => state(x) && x !== cur).length} / ${names.length}${cur ? ' · ' + cur : last && last.name === '중단' ? ' · 멈췄습니다' : ''}`;
       const c = list.querySelector('.cur'); if (c) list.scrollTop = c.offsetTop - list.clientHeight / 2;
     };
     Object.defineProperty(steps, 'push', {value: (...x) => { const n = push.apply(steps, x); try { draw(); } catch {} return n; }});
@@ -454,13 +454,13 @@
     if (!progEl || steps && progEl.steps !== steps) return '';
     clearTimeout(progTimer);
     if (ms) { progTimer = setTimeout(() => progEnd(steps), ms); return ''; }
-    const html = progEl.querySelector('ul').outerHTML; progEl.remove(); progEl = null;
-    return `<div class="fil-o" aria-hidden="true">${html}</div>`;
+    const list = progEl.querySelector('ul'); progEl.remove(); progEl = null;
+    return list ? `<div class="fil-o" aria-hidden="true">${list.outerHTML}</div>` : '';
   }
-  // 결과 목록: 확인이 필요한 것과 사용자가 할 일이 적힌 것은 늘 보이고, 나머지 확인한 항목은 접는다.
+  // 결과 목록: 확인이 필요한 것과 사용자가 할 일이 적힌 것은 내용까지, 나머지 확인한 항목은 이름만 한 줄로 보인다(토글로 숨기지 않는다. 자세한 내용은 작업 내역에 있다).
   function fillSteps(steps) {
-    const todo = s => !s.ok || /세요|못/.test(s.detail), li = s => `<li class="${s.ok ? todo(s) ? '' : 'ok' : 'bad'}">${ic(s.ok ? 'check' : 'alert')}<div><b>${esc(s.name)}</b><small>${esc(s.detail)}</small></div></li>`, ok = steps.filter(s => !todo(s));
-    return `<ul class="fil-l">${steps.filter(todo).sort((a, b) => !!a.ok - !!b.ok).map(li).join('')}</ul>${ok.length ? `<details><summary>나머지 단계 <b>${ok.length}</b></summary><ul class="fil-l">${ok.map(li).join('')}</ul></details>` : ''}`;
+    const todo = s => !s.ok || /세요|못/.test(s.detail), li = s => `<li class="${s.ok ? todo(s) ? '' : 'ok' : 'bad'}">${ic(s.ok ? 'check' : 'alert')}<div><b>${esc(s.name)}</b><small>${esc(s.detail)}</small></div></li>`, ok = steps.filter(s => !todo(s)), safe = ok.find(s => s.name === '안전장치');
+    return `${steps.some(todo) ? `<ul class="fil-l">${steps.filter(todo).sort((a, b) => !!a.ok - !!b.ok).map(li).join('')}</ul>` : ''}<p class="fil-n">${ok.length > (safe ? 1 : 0) ? `확인함: ${ok.filter(s => s !== safe).map(s => esc(s.name)).join(' · ')}<br>` : ''}${safe ? esc(safe.detail) : ''}</p>`;
   }
   // v1.177 내 카드: 고른 칸 표시만 옮기고(다시 그리지 않아 미끄러지는 움직임이 보인다) 값 글자를 맞춘다.
   function acctSegSync() {

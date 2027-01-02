@@ -576,7 +576,7 @@
     } catch (e) { step('중단', false, e.message, 1); }
     finally { AUTO.running = false; if (typeof progEnd === 'function') progEnd(steps, 1500); if (popupOpened && pop && owner === currentKey && owner === getUserKey() && typeof attWatchApprovalPopup === 'function') attWatchApprovalPopup(pop, pd, spec, knownSubIds); if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }
     if (owner !== currentKey || owner !== getUserKey()) return {status: 'failed', submitAttempted: steps.some(s => s.name === '신청완료')}; // 계정이 바뀌었으면 앞 사람의 값을 기록·화면에 남기지 않는다
-    step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : popupOpened ? '최종 결재는 누르지 않았습니다. 열린 전자결재 팝업에서 확인한 뒤 [결재]를 누르세요' : '최종 결재는 누르지 않았습니다. 전자결재 팝업은 확인되지 않았습니다', 1);
+    step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : popupOpened && !pop.closed ? '최종 결재는 누르지 않았습니다. 열린 전자결재 팝업에서 확인한 뒤 [결재]를 누르세요' : '최종 결재는 누르지 않았습니다. 지금 열려 있는 전자결재 팝업은 확인되지 않습니다', 1);
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
     const submitAttemptedResult = steps.some(s => s.name === '신청완료');
     const submitVerifiedResult = steps.some(s => s.name === '신청완료' && s.ok);

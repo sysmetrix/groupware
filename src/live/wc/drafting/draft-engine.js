@@ -465,17 +465,17 @@
       if (steps.some(s => s.name === '기록물철' && !s.ok)) notes = notes.filter(n => !/기록물철은/.test(n));
     }
     const saved = steps.find(s => s.name === '임시저장' && s.ok && s.docId);
-    const main = steps.filter(s => !s.ok && !s.keep), pick = draftPick = main.length === 1 && main[0].name === '기록물철' ? draftBinderBtn() : null;
+    const main = steps.filter(s => !s.ok && !s.keep), pick = main.length === 1 && main[0].name === '기록물철' && steps.some(s => s.name === '임시저장') ? draftBinderBtn() : null; // 기안 창에 채운 결과일 때만
     const head = !got ? (fill.length ? '자동 기입을 확인하지 못했습니다' : '자동 기입하지 못했습니다') : bad ? pick ? '기록물철을 직접 골라 주세요' : main.length === 1 ? `${main[0].name} 확인이 필요합니다` : `직접 확인할 항목이 ${main.length || bad}개 있습니다` : saved ? '임시저장했습니다' : bodyFilled ? '자동 기입 완료 · 상신 전 확인 단계' : '초안 틀만 입력했습니다';
     const summary = !got ? (fill.length ? '기안에 채운 칸을 확인하지 못했습니다. 화면을 확인하세요.' : '기안을 채우지 못했습니다.') : bad ? `${got}/${fill.length}개 항목 자동 기입, ${bad}개는 직접 확인이 필요합니다.` : bodyFilled ? `${got}개 항목을 지난 결재문서 패턴대로 기입하고 다시 읽어 확인했습니다.` : `${got}개 항목(본문 제외)을 기입했습니다. ${frameOnly}`;
     const rec = logActionRecord({command: title, type: '기안', target: title, summary, steps: steps.map(s => `${s.ok ? '✓' : '✗'} ${s.name}: ${s.detail}`), status: !got ? 'error' : bad ? 'partial' : 'success', verified: !bad, details: notes.join(' / ')});
     if (typeof overlayYield === 'function' && overlayYield(summary + (got && bad && !bodyFilled ? ' 본문은 직접 확인하세요.' : '') + (saved ? ' 임시저장했습니다. 임시보관문서에서 확인한 뒤 결재하세요.' : ' 상신하지 않았습니다.'), rec)) return;
-    S.paletteOpen = true; // Esc·바깥 클릭으로 닫히게
+    S.paletteOpen = true; draftPick = pick; // Esc·바깥 클릭으로 닫히게
     $('#overlay').innerHTML = `<div class="modal peek"><div class="dlg fil${was ? ' on' : ''}" data-stop="1" role="dialog" aria-label="자동 기입 결과">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
           <h2>${esc(head)}</h2>
           <div class="muted u-mb-10px">${esc(title)}<br>${esc(saved && !bad ? `${got}개 항목 확인 · 상신은 하지 않았습니다` : summary)}</div>${was}
-          ${fillSteps(steps)}
+          ${fillSteps(saved && !bad ? steps.filter(s => s.name !== '안전장치') : steps)}
           ${got && !bodyFilled ? `<div class="box warn u-mt-10px"><b>${esc(frameOnly)}</b></div>` : ''}
           ${notes.length ? `<div class="box warn u-mt-10px">${notes.map(esc).join('<br>')}</div>` : ''}
           <div class="acts u-mt-12px">${saved ? `<button class="btn sm primary" data-act="openTempDoc" data-id="${esc(saved.docId)}" data-url="${esc(draftTempUrl(saved.docId))}" data-title="임시저장 문서: ${esc(title)}">${ic('ext')}저장한 문서 열어 확인</button><button class="btn sm" data-act="closeHelp">닫기</button>` : `${pick ? '<button class="btn sm primary" data-act="fillBinder">기록물철 고르기</button>' : ''}<button class="btn sm${pick ? '' : ' primary'}" data-act="closeHelp">확인하고 계속 작성</button>`}</div>

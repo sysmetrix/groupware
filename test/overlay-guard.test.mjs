@@ -646,11 +646,12 @@ test('진행 창: 그리다 실패해도 기입은 이어지고, 결과 창이 �
   h.timers[0](); assert.equal(h.made[0].gone, true); assert.equal(h.progEnd(), '', '두 번 치워도 탈이 없다');
 });
 
-test('결과 목록: 확인이 필요한 것과 할 일이 적힌 것은 접지 않는다', () => {
-  const g = progCtx(), h = g.fillSteps([{name: '제목', ok: true, detail: '일치'}, {name: '공개', ok: true, detail: '상신 전에 확인하세요.'}, {name: '기록물철', ok: false, detail: '못 찾음'}]);
-  const [open, folded] = h.split('<details>');
+test('결과 목록: 확인이 필요한 것은 내용까지, 나머지는 이름을 한 줄로 보이고 토글로 숨기지 않는다', () => {
+  const g = progCtx(), h = g.fillSteps([{name: '제목', ok: true, detail: '일치'}, {name: '공개', ok: true, detail: '상신 전에 확인하세요.'}, {name: '기록물철', ok: false, detail: '못 찾음'}, {name: '안전장치', ok: true, detail: '상신은 하지 않았습니다'}]);
+  assert.doesNotMatch(h, /<details/);
+  const [open, rest] = h.split('<p class="fil-n">');
   assert.ok(open.includes('기록물철') && open.indexOf('기록물철') < open.indexOf('공개')); assert.ok(!open.includes('제목'));
-  assert.match(folded, /나머지 단계 <b>1<\/b>[^]*제목/);
+  assert.match(rest, /^확인함: 제목<br>상신은 하지 않았습니다/);
 });
 
 test('기안 결과: 기록물철만 남았으면 고르기 단추를 주고, 저장했으면 상신하지 않았다고 적는다', () => {
