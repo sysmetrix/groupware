@@ -287,7 +287,8 @@
   }
 
   // ---------- 데이터 관리 ----------
-  const DATA_LABEL = {usageTest: ['시험용 사용 기록', 'AI 도구가 화면을 시험한 횟수(사용 기록과 따로 셈)'], policyCache: ['정책 동향 목록', '공개된 법률안·공모·정부 발표 등(지워도 다시 받음)'], policyPopG: ['경기도 시·군 인구', '공개 통계(지워도 다시 받음)'], docLines: ['내 문서의 결재선', '내가 상신한 문서를 누가 언제 결재했는지(제목 없음, 종결 문서를 다시 읽지 않으려고 둠)'], flowSeen: ['업무 흐름에서 이전 확인 상태', '일마다의 상태와 처리 주체가 누구였는지(제목 없음, 변동 사항을 찾는 데만 씀)'], hookFlow: ['밖에 알린 업무 흐름', '일마다의 상태와 처리 주체가 누구였는지(같은 일을 두 번 알리지 않는 데만 씀)'], gwTodoCache: ['그룹웨어 ToDo 사본', '그룹웨어에서 읽은 개인 ToDo의 최근 사본'], todosLegacy: ['예전 형식 할 일', '이 PC에만 있던 예전 할 일(옮기기 전)'], tdAlertSeen: ['ToDo 알림 확인 표시', '이미 알려 드린 ToDo 알림'], tdPrefs: ['ToDo 보기 설정', '정렬·보기 선택'], autos: ['자동화 목록', '정해 둔 시각에 실행하는 조회'], chatHist: ['비서 대화 기록', ''], chatHistV: ['대화 기록 형식', ''], chatModels: ['AI 모델 목록 사본', ''], chatCool: ['AI 모델 대기 표시', ''], chatFocus: ['비서가 기억하는 직전 대상', ''], dfSaved: ['문서 찾기 저장 검색어', ''], dfRecent: ['문서 찾기 최근 검색어', ''], gsyncExisting: ['구글 일정 대조 결과', ''], done: ['완료 표시(이전 형식)', ''], ai: ['AI 연결 설정', '키는 계정별로 따로 보관합니다'], meta: ['저장소 정보', '이 자료의 계정 이름 표시'], perf: ['조회 속도 기록', '읽는 데 걸린 시간(ms) 최근 30회'], usage: ['사용 기록', '화면·버튼·비서 도구의 이름과 횟수(설정의 사용 기록에서 내보내기·지우기)'], patterns: ['학습한 내 결재문서(기안 패턴)', '결재문서 본문·기록물철을 학습한 자료'], macros: ['기록기 기록', '내가 저장한 동작 기록'], actionHistory: ['자동 작업 기록', '자동 기안·재생 결과(바뀐 흔적이 있으면 알림)'], errors: ['오류 기록', '최근 오류 30건'], settings: ['설정', '화면·예산·알림 설정'], todos: ['내 할 일', ''], hidden: ['숨기기 표시', ''], snooze: ['보류 표시', ''], plan: ['오늘 계획', ''], history: ['처리 이력', ''], updateInfo: ['업데이트 확인 결과', ''], routing: ['배부 추천 이력', '문서 배부 추천용 임시 자료(12시간)'], state: ['처리 상태', '처리 완료·확인 표시'], forms: ['양식 목록 사본', ''], activity: ['활동 기록', ''], weekly: ['주간 보고 초안', ''], weeklyRecovery: ['주간 보고 복구본', '다른 탭과 동시 편집할 때 보관한 초안'], newKeys: ['새 항목 표시', ''], seenActivity: ['확인한 활동', '']};
+  // '저장 이름|보이는 이름|설명;…' 한 줄로 둔다(짧은 글자로 쪼개면 번들에서 압축되지 않는다). 새 저장 이름은 여기에 이름을 붙인다(test/guide-dialogs.test.mjs).
+  const DATA_LABEL = Object.fromEntries('usageTest|시험용 사용 기록|AI 도구가 화면을 시험한 횟수(사용 기록과 따로 셈);policyCache|정책 동향 목록|공개된 법률안·공모·정부 발표 등(지워도 다시 받음);policyPopG|경기도 시·군 인구|공개 통계(지워도 다시 받음);docLines|내 문서의 결재선|내가 상신한 문서를 누가 언제 결재했는지(제목 없음, 종결 문서를 다시 읽지 않으려고 둠);flowSeen|업무 흐름에서 이전 확인 상태|일마다의 상태와 처리 주체가 누구였는지(제목 없음, 변동 사항을 찾는 데만 씀);hookFlow|밖에 알린 업무 흐름|일마다의 상태와 처리 주체가 누구였는지(같은 일을 두 번 알리지 않는 데만 씀);gwTodoCache|그룹웨어 ToDo 사본|그룹웨어에서 읽은 개인 ToDo의 최근 사본;todosLegacy|예전 형식 할 일|이 PC에만 있던 예전 할 일(옮기기 전);tdAlertSeen|ToDo 알림 확인 표시|이미 알려 드린 ToDo 알림;tdPrefs|ToDo 보기 설정|정렬·보기 선택;autos|자동화 목록|정해 둔 시각에 실행하는 조회;chatHist|비서 대화 기록;chatHistV|대화 기록 형식;chatModels|AI 모델 목록 사본;chatCool|AI 모델 대기 표시;chatFocus|비서가 기억하는 직전 대상;dfSaved|문서 찾기 저장 검색어;dfRecent|문서 찾기 최근 검색어;gsyncExisting|구글 일정 대조 결과;done|완료 표시(이전 형식);ai|AI 연결 설정|키는 계정별로 따로 보관합니다;meta|저장소 정보|이 자료의 계정 이름 표시;perf|조회 속도 기록|읽는 데 걸린 시간(ms) 최근 30회;usage|사용 기록|화면·버튼·비서 도구의 이름과 횟수(설정의 사용 기록에서 내보내기·지우기);patterns|학습한 내 결재문서(기안 패턴)|결재문서 본문·기록물철을 학습한 자료;macros|기록기 기록|내가 저장한 동작 기록;actionHistory|자동 작업 기록|자동 기안·재생 결과(바뀐 흔적이 있으면 알림);errors|오류 기록|최근 오류 30건;settings|설정|화면·예산·알림 설정;todos|내 할 일;hidden|숨기기 표시;snooze|보류 표시;plan|오늘 계획;history|처리 이력;updateInfo|업데이트 확인 결과;routing|배부 추천 이력|문서 배부 추천용 임시 자료(12시간);state|처리 상태|처리 완료·확인 표시;forms|양식 목록 사본;activity|활동 기록;weekly|주간 보고 초안;weeklyRecovery|주간 보고 복구본|다른 탭과 동시 편집할 때 보관한 초안;newKeys|새 항목 표시;seenActivity|확인한 활동;aiMore|AI 추가 전송 동의;favSeen|즐겨찾기 안내 확인 표시;favIco|즐겨찾기 그림 사본;favBase|즐겨찾기 맞춤 기준|그룹웨어에 둔 목록과 맞출 때 씀;favSent|즐겨찾기 보낸 기록;hookLog|업무 변화 기록|밖에 알리거나 자동화가 읽는 최근 변화;hookSeen|업무 변화 알림 확인 표시;flowRecent|최근 연 업무;flowPins|빠른 이동 순서;lastView|마지막으로 본 화면;homeLayout|홈 화면 배치;nameBlind|이름 가리기 선택;outlookCache|날씨·뉴스 사본|지워도 다시 받음;outlookLocAsked|위치 확인 시각;outlookLoc|날씨 볼 위치;policyCmpTried|정책 주제 비교 시각;policyPast|지난 정책 자료|공개 자료의 이전 목록;policySnap|정책 주제별 건수 기록;policyBasket|정책 근거 모음|담아 둔 공개 자료;policyBasketTopic|정책 근거의 주제;policyInsight|정책 시사점 메모|내가 적은 내용;policyVisit|정책 동향 방문일;policyView|정책 동향 보기 설정;policyKeys|공공데이터 연결 키|정책 동향에서 내가 넣은 키;policySyncDirty|연결 키 맞춤 대기 표시;kpiPlans|KPI 계획서 연결;kpiSum|KPI 마감 요약;planAt|오늘 계획에 담은 날;docTitles|문서 제목 사본;doneMarks|완료 표시;doneLocal|이 PC의 완료 표시;tdTitleUndo|ToDo 제목 되돌리기 자료;tdDdayAutoSeen|ToDo D-day 자동 표시 기록;recruit|모집 선정 안내 명단|모집 정보와 신청자 명단(그 창에서 지움);expAuditIgnore|지출 점검 제외 표시;expAuditLast|지출 점검 이전 결과'.split(';').map(x => { const [k, label, note = ''] = x.split('|'); return [k, [label, note]]; }));
   function inventory() {
     const p = 'bwyfgw:wc:' + currentKey + ':';
     const rows = [];
@@ -312,7 +313,7 @@
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(760px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="데이터 관리">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <h2 class="u-m-0-0-4px u-fs-18px">데이터 관리</h2>
-      <div class="muted u-mb-10px">설정과 학습 자료는 이 브라우저(사용자별)에, 할 일과 일부 완료 기록은 그룹웨어 개인 ToDo에 저장됩니다. ${allowed('aiAssistant') ? '연결·실행한 경우에만 AI(Google Gemini·OpenAI ChatGPT·Anthropic Claude, 직원 이름·연락처·계좌는 가림, 첨부 그림은 보낼 때마다 물음)·구글 캘린더로 보내며, 새 버전 확인·뉴스·날씨·공공데이터는 인터넷에서 받습니다.' : '새 버전 확인·뉴스·날씨·공공데이터만 인터넷에서 받습니다.'} 학습한 결재문서는 ${POLICY.retentionDays}일이 지나면 자동으로 지워집니다.</div>
+      ${govPlaces()}<p class="gd-cap">${allowed('aiAssistant') ? 'AI(Google Gemini·OpenAI ChatGPT·Anthropic Claude)와 구글 캘린더에는 연결·실행한 경우에만 보냅니다. ' : ''}새 버전·뉴스·날씨·공공데이터는 인터넷에서 받습니다.</p>
       <div class="box ${au.ok ? 'tip' : 'warn'} u-mb-10px">작업 기록 점검: <b>${au.ok ? '이상 없음' : '바뀌거나 빠진 기록이 있을 수 있음 (' + esc(au.reason || '') + ')'}</b>${au.legacy ? ` · 이전 버전 기록 ${au.legacy}건은 점검하지 않음` : ''}</div>
       <table class="u-w-100p u-border-collapse-collapse u-fs-13px"><tbody>
       ${inv.map(r => `<tr class="u-border-top-1px-solid-var-line"><td style="padding:6px 4px"><b>${esc(r.label)}</b>${r.note ? `<div class="muted u-fs-12px">${esc(r.note)}</div>` : ''}</td><td class="u-ta-right u-ws-nowrap">${r.kb}KB</td><td class="u-ta-right">${['patterns', 'macros', 'errors', 'routing', 'forms', 'weekly', 'flowSeen'].includes(r.key) ? `<button class="btn sm danger ghost" data-act="govDel" data-k="${esc(r.key)}">지우기</button>` : ''}</td></tr>`).join('')}
@@ -340,7 +341,7 @@
   // ---------- 진단 ----------
   function diagChecks() {
     const out = [];
-    const add = (name, ok, detail) => out.push({name, ok, detail});
+    const add = (name, ok, detail, wait = false) => out.push({name, ok, detail, wait});
     add('GW 비서 버전', true, `${VERSION} (수집기 ${GW.version})`);
     add('관리자 정책', POLICY.enabled, POLICY.enabled ? `${POLICY.orgName || '기본 정책'} · 꺼진 기능 ${Object.entries(POLICY.features).filter(([, v]) => !v).map(([k]) => FEATURE_NAME[k]).join(', ') || '없음'}` : '관리자가 GW 비서를 끈 상태입니다');
     let ui = null; try { ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); } catch {}
@@ -352,23 +353,23 @@
     let w = false, totalChars = 0; try { LS.set('bwyfgw:diag', '1'); LS.del('bwyfgw:diag'); w = true; for (const k of LS.indexKeys()) totalChars += (LS.get(k) || '').length; } catch {}
     add('브라우저 저장소', w && !S.storageError && totalChars < 4700000, w ? `쓰기 ${S.storageError ? '부분 실패' : '가능'} · 내 자료 ${Math.round(inventory().reduce((a, r) => a + r.kb, 0))}KB · 브라우저 전체 ${Math.round(totalChars / 1024)}K자 (${Math.min(100, Math.round(totalChars / 52428.8))}%)` : '저장할 수 없습니다(저장 공간 부족 또는 차단)');
     const pat = store.get('patterns', null), n = pat && pat.docs ? Object.keys(pat.docs).length : 0;
-    add('기안 패턴 학습', n > 0, n ? `${n}건 학습됨` : '아직 학습 전입니다(새로 만들기 → 결과보고를 열면 자동 학습)');
-    add('그룹웨어 자료 모양', !S.contract || S.contract.ok, !S.contract ? '아직 자료를 읽지 않았습니다' : S.contract.ok ? '읽은 자료의 제목·날짜·번호가 예전 모양 그대로입니다' : S.contract.issues.slice(0, 4).map(i => `${R.CONTRACT_AREA_LABEL[i.area] || i.area} ${i.where}: ${i.detail}`).join(' / '));
-    if (typeof R.contractOdRows === 'function') for (const r of R.contractOdRows(S.contractOd)) add(`자료 모양 · ${r.label}`, r.state !== 'check', r.text);
+    add('기안 패턴 학습', true, n ? `${n}건 학습됨` : '아직 학습 전입니다(새로 만들기 → 결과보고를 열면 자동 학습)', !n);
+    add('그룹웨어 자료 모양', !S.contract || S.contract.ok, !S.contract ? '아직 자료를 읽지 않았습니다' : S.contract.ok ? '읽은 자료의 제목·날짜·번호가 예전 모양 그대로입니다' : S.contract.issues.slice(0, 4).map(i => `${R.CONTRACT_AREA_LABEL[i.area] || i.area} ${i.where}: ${i.detail}`).join(' / '), !S.contract);
+    if (typeof R.contractOdRows === 'function') for (const r of R.contractOdRows(S.contractOd)) add(`자료 모양 · ${r.label}`, r.state !== 'check', r.text, r.state === 'unread');
     const au = auditState();
-    { const p = typeof R.perfSummary === 'function' ? R.perfSummary(store.get('perf', [])) : {n: 0}, sec = ms => (ms / 1000).toFixed(1) + '초'; add('조회 속도', !p.n || p.median < 8000, p.n ? `최근 ${p.n}회 · 중앙값 ${sec(p.median)} · 최대 ${sec(p.max)} · 마지막 ${sec(p.last)}${p.worst ? ` · 가장 느린 영역 ${p.worst[0]} ${sec(p.worst[1])}` : ''}${p.failRuns ? ` · 일부 영역 실패 ${p.failRuns}회` : ''}` : '아직 기록이 없습니다(읽을 때마다 걸린 시간만 남기며, 사용 기록을 끄면 남기지 않습니다)'); }
+    { const p = typeof R.perfSummary === 'function' ? R.perfSummary(store.get('perf', [])) : {n: 0}, sec = ms => (ms / 1000).toFixed(1) + '초'; add('조회 속도', !p.n || p.median < 8000, p.n ? `최근 ${p.n}회 · 중앙값 ${sec(p.median)} · 최대 ${sec(p.max)} · 마지막 ${sec(p.last)}${p.worst ? ` · 가장 느린 영역 ${p.worst[0]} ${sec(p.worst[1])}` : ''}${p.failRuns ? ` · 일부 영역 실패 ${p.failRuns}회` : ''}` : '아직 기록이 없습니다(읽을 때마다 걸린 시간만 남기며, 사용 기록을 끄면 남기지 않습니다)', !p.n); }
     add('작업 기록 점검', au.ok, au.ok ? `${au.checked}건 이상 없음` : `이상 감지: ${au.reason}`);
     add('그룹웨어 연결', true, `읽기 전용 ${GW.readOnlyEndpoints().length}개 + 사용자 동작 시 자원예약(/schres/rs121A06)·개인 ToDo(/kiss prj001A01·02·03·07)·알림 읽음 표시(/event/event02A03)`);
     const up = store.get('updateInfo', null);
     if (up && up.latest) { const c = R.compareVersions(up.latest, VERSION), back = typeof updBack === 'function' && updBack(up); add('최신 버전', c <= 0 && !back, back ? `지금 쓰는 v${VERSION}은 문제가 있어 거둬들인 버전입니다. 이전 버전 v${up.latest}이 배포 중입니다` : c > 0 ? `새 버전 ${up.latest} 이 있습니다` : '최신입니다'); }
-    else add('최신 버전', !(up && up.err) && allowed('updateCheck'), !allowed('updateCheck') ? '업데이트 확인이 관리자 설정으로 꺼져 있습니다' : up && up.err ? `확인하지 못함(${up.err})` : '아직 확인 전');
+    else add('최신 버전', !(up && up.err) || !allowed('updateCheck'), !allowed('updateCheck') ? '업데이트 확인이 관리자 설정으로 꺼져 있습니다' : up && up.err ? `확인하지 못함(${up.err})` : '아직 확인 전', true);
     const errs = store.get('errors', []);
     add('최근 오류', errs.length === 0, errs.length ? `${errs.length}건의 과거 오류 기록 (마지막: ${R.maskSensitive(errs[errs.length - 1].where)} · ${Number.isFinite(new Date(errs[errs.length - 1].at).getTime()) ? new Date(errs[errs.length - 1].at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul'}) + ' KST' : '시각 미확인'}). 현재 장애 여부는 별도 확인이 필요합니다` : '없음');
     return out;
   }
   function diagText(rows) {
     const errs = store.get('errors', []).slice(-10).map(e => `- ${new Date(e.at).toISOString()} ${e.where}: ${e.msg}`).join('\n');
-    return R.maskSensitive(`GW 비서 진단 보고서\n생성: ${new Date().toISOString()}\n버전: ${VERSION}\n브라우저: ${navigator.userAgent}\n\n` + rows.map(r => `[${r.ok ? 'OK' : '확인필요'}] ${r.name}: ${r.detail}`).join('\n') + (errs ? `\n\n최근 오류\n${errs}` : ''));
+    return R.maskSensitive(`GW 비서 진단 보고서\n생성: ${new Date().toISOString()}\n버전: ${VERSION}\n브라우저: ${navigator.userAgent}\n\n` + rows.map(r => `[${r.ok ? r.wait ? '확인 전' : 'OK' : '확인필요'}] ${r.name}: ${r.detail}`).join('\n') + (errs ? `\n\n최근 오류\n${errs}` : ''));
   }
   // 진단 창은 먼저 그리고, 업데이트 확인 결과는 도착하면 갱신한다(접속이 느릴 때 빈 화면으로 기다리지 않게).
   async function openDiag() {
@@ -381,12 +382,16 @@
     if (S.paletteOpen && $('#overlay [aria-label="진단"]') && JSON.stringify(store.get('updateInfo', null)) !== before) { if (typeof overlayRedraw === 'function') overlayRedraw(overlayMark(), drawDiag); else drawDiag(); }
   }
   function drawDiag() {
-    const rows = diagChecks();
-    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg" data-stop="1" style="width:min(720px,95vw);padding:22px 24px;max-height:88vh;overflow:auto" role="dialog" aria-label="진단">
+    const rows = diagChecks(), bad = rows.filter(r => !r.ok), wait = rows.filter(r => r.ok && r.wait), good = rows.filter(r => r.ok && !r.wait);
+    const list = l => l.map(r => `<li><b>${esc(r.name)}</b><span>${esc(r.detail)}</span></li>`).join('');
+    const fold = (t, l) => l.length ? `<details><summary>${t} <b>${l.length}</b></summary><ul class="gd-diag">${list(l)}</ul></details>` : '';
+    $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg gd" data-stop="1" role="dialog" aria-label="진단">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-      <h2 class="u-m-0-0-4px u-fs-18px">진단</h2><div class="muted u-mb-10px">문제가 생기면 이 보고서를 복사해 담당자에게 전달하세요. 이메일·전화번호·사번은 자동으로 가려집니다.</div>
-      ${rows.map(r => `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><b style="width:20px;color:${r.ok ? 'var(--ok)' : 'var(--hi)'}">${r.ok ? '✓' : '!'}</b><div class="u-flex-1"><b>${esc(r.name)}</b><div class="muted u-fs-13px">${esc(r.detail)}</div></div></div>`).join('')}
-      <div class="acts u-mt-12px">${typeof updBack === 'function' && updBack(updKnown()) ? '<button class="btn sm primary" data-act="updateNow">이전 버전으로 지금 바꾸기</button>' : ''}<button class="btn sm primary" data-act="govCopyDiag">진단 보고서 복사</button><button class="btn sm" data-act="govUpdate">업데이트 다시 확인</button><button class="btn sm" data-act="openData">데이터 관리</button></div></div></div>`;
+      <p class="gd-eye">진단</p><h2>${bad.length ? `확인할 것이 ${bad.length}건 있습니다` : '확인한 항목에 이상이 없습니다'}</h2>
+      <div class="gd-bar" aria-hidden="true">${[...bad, ...good, ...wait].map(r => `<i class="${r.ok ? r.wait ? 'w' : '' : 'b'}"></i>`).join('')}</div>
+      ${bad.length ? `<ul class="gd-diag bad">${list(bad)}</ul>` : ''}${fold('이상 없음', good)}${fold('아직 쓰지 않아 확인 전', wait)}
+      <p class="gd-cap">문제가 생기면 보고서를 복사해 담당자에게 전달하세요. 이메일·전화번호·사번은 자동으로 가려집니다.</p>
+      <div class="acts">${typeof updBack === 'function' && updBack(updKnown()) ? '<button class="btn primary" data-act="updateNow">이전 버전으로 지금 바꾸기</button>' : ''}<button class="btn primary" data-act="govCopyDiag">진단 보고서 복사</button><button class="btn" data-act="govUpdate">업데이트 다시 확인</button><button class="btn" data-act="openData">데이터 관리</button></div></div></div>`;
   }
   async function govUpdate() {
     // 누른 화면(업데이트 내역 또는 진단)을 그대로 다시 그린다.
@@ -405,21 +410,23 @@
   }
 
   // ---------- 최초 사용 안내 ----------
-  function showNoticeIfNeeded() {
-    if (S.settings.noticeAck === NOTICE_VER) return false;
+  // 비서가 어느 단계까지 하는지: [업무, 막대가 덮는 단계 수, 직접 누르는 단추]
+  const NOTICE_STAGES = ['읽기', '작성', '저장', '결재창'];
+  const NOTICE_STEPS = [['결재·메일·예산', 1, '결재·발송'], ['자원 예약', 2, '예약 확인'], ['기안 문서', 3, '상신'], ['지출결의·근태', 4, '상신']];
+  function showNoticeIfNeeded(again) {
+    if (!again && S.settings.noticeAck === NOTICE_VER) return false;
     S.paletteOpen = true;
-    // AI 기능이 없는 설치본에는 AI 설명을 넣지 않는다.
-    const ai = allowed('aiAssistant');
-    $('#overlay').innerHTML = `<div class="modal"><div class="dlg" data-stop="1" style="width:min(600px,95vw);padding:24px 26px;max-height:88vh;overflow:auto" role="dialog" aria-label="사용 안내">
-      <h2 class="u-m-0-0-8px u-fs-18px">GW 비서 처음 사용 안내</h2>
-      <ul style="line-height:1.8;padding-left:18px;margin:0 0 10px">
-        <li>결재·메일·근태·예산·일정을 <b>내 계정으로 읽어</b> 한 화면에 모아 보여 줍니다.</li>
-        <li><b>결재문서를 대신 상신·결재하거나 메일을 대신 보내지 않습니다.</b> 기안 자동 입력은 임시저장까지 합니다. 지출결의서와 근태 신청은 그룹웨어에 저장하고 결재창을 여는 데까지 합니다. 자원 예약은 확인 단추를 누르면 등록됩니다. 내용·금액·결재선은 직접 확인하세요.</li>
-        <li>설정과 학습 자료는 <b>이 브라우저에</b>, 할 일과 일부 완료 기록은 그룹웨어 개인 ToDo에 저장됩니다. 학습한 결재문서는 ${POLICY.retentionDays}일 뒤 지워집니다. 공용 PC에서는 설정에서 내 자료를 지워 주세요.</li>
-        ${ai ? '<li>AI를 연결하면 질문에 필요한 업무 정보가 그 AI 회사로 갑니다. 직원 이름은 가명으로, 연락처·계좌는 가려 보내지만 완전하지 않습니다. 첨부 그림은 보낼 때마다 묻습니다.</li>' : ''}
-        ${POLICY.orgName ? `<li>배포 기관: ${esc(POLICY.orgName)}</li>` : ''}
-      </ul>
-      <div class="acts u-jc-flex-end"><a class="btn" href="https://sysmetrix.github.io/groupware/guide.html" target="_blank" rel="noopener">${ic('ext')}화면으로 보는 안내서</a><button class="btn primary" data-act="govAck">확인했습니다</button></div></div></div>`;
+    $('#overlay').innerHTML = `<div class="modal"><div class="dlg gd" data-stop="1" role="dialog" aria-label="사용 안내">
+      <p class="gd-eye">GW 비서 처음 사용 안내</p><h2>준비는 비서가, 마지막 단추는 직접</h2>
+      <p>결재문서를 대신 상신·결재하거나 메일을 대신 보내지 않습니다.</p>
+      <div class="gd-lane"><b class="gd-who">비서가 준비</b><b class="gd-me">직접 할 일</b>${NOTICE_STAGES.map(t => `<i>${t}</i>`).join('')}${NOTICE_STEPS.map(([t, n, me]) => `<span>${t}</span><u role="img" aria-label="${NOTICE_STAGES[n - 1]}까지" style="--n:${n}"></u><em>${me}</em>`).join('')}</div>
+      <p class="gd-cap">내용·금액·결재선은 직접 확인하세요. 안 읽은 메일은 열면 읽음으로 바뀝니다. 자원 예약은 확인하면 바로 등록되거나 승인 대기가 됩니다. 확인할 칸이 남은 기안과 계좌이체 지출결의는 중간에 멈춥니다.</p>
+      <h3>내 자료가 저장되고 쓰이는 곳</h3>${govPlaces()}
+      <div class="gd-foot"><span class="muted">${POLICY.orgName ? `배포 기관: ${esc(POLICY.orgName)} · ` : ''}공용 PC에서는 설정에서 내 자료를 지워 주세요.</span>${guideLink('')}<button class="btn primary" data-act="govAck">확인했습니다</button></div></div></div>`;
     return true;
+  }
+  // 처음 안내와 데이터 관리가 같은 말을 쓴다. AI 기능이 없는 설치본에는 AI 칸을 넣지 않는다.
+  function govPlaces() {
+    return `<ul class="gd-at"><li>${ic('side')}<b>이 브라우저</b><span>설정과 학습 자료. 학습한 결재문서는 ${POLICY.retentionDays}일 뒤 지워집니다.</span></li><li>${ic('doc')}<b>그룹웨어 개인 ToDo</b><span>할 일과 일부 완료 기록.</span></li>${allowed('aiAssistant') ? `<li>${ic('spark')}<b>연결한 AI 회사</b><span>연결하면 질문에 필요한 업무 정보를 보냅니다. 이름·연락처·계좌는 가리지만 완전하지 않습니다. 첨부 그림은 가리지 못해 보낼 때마다 묻습니다.</span></li>` : ''}</ul>`;
   }
   function govAck() { S.settings.noticeAck = NOTICE_VER; saveLocal(); closeOverlay(); }

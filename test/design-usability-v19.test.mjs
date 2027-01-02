@@ -116,7 +116,7 @@ test('v1.11.0: 노트북 화면 결재 연속 처리 — 원문을 넓게 열고
   assert.match(pane, /roomyDocFrame\(f, u\)/);
   assert.match(pane, /function roomyDocFrame\(f, u\) \{\n    if \(!\/MicroModuleCode=ea\/\.test\(u\)\) return;/);
   assert.match(pane, /getBoundingClientRect\(\)\.height >= 760\) return;/);
-  assert.match(read('wc.css'), /\.wc \.toast\{left:calc\(var\(--navW,172px\) \+ 20px\);transform:none/);
+  assert.match(read('wc.css'), /\.wc:has\(\.gd\) \.toast\{top:8px;bottom:auto!important\}/); // 안내창의 단추 줄을 알림이 가리지 않는다
 });
 
 test('v1.11.0: 주말에 휴가·출장 준비를 열면 다음 평일, 주말 날짜는 경고, 조사는 받침에 맞게', () => {

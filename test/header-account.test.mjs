@@ -39,11 +39,11 @@ test('내 카드: 화면 모드·글자 크기·바로가기(설정·작업 내�
   for (const act of ['openHistory', 'help']) assert.ok(overlays.includes('data-act="' + act + '"') || overlays.includes("li('" + act + "'"), act);
   assert.doesNotMatch(overlays.slice(overlays.indexOf('acct-list'), overlays.indexOf('</div>', overlays.indexOf('acct-list'))), /외부 연결|acctGo|openChangelog/);
   assert.match(overlays, /li\('view', 'settings', 'gear', '설정'\)/);
-  assert.match(overlays, /class="help-cards"/);
+  assert.match(overlays, /class="help-map"/);
   assert.match(overlays, /class="help-keygrid"/);
-  assert.match(overlays, /<kbd>Ctrl<\/kbd><kbd>K<\/kbd><span>명령 찾기/);
-  assert.match(overlays, /<kbd>1–9<\/kbd><span>왼쪽 메뉴 열기/);
-  assert.doesNotMatch(overlays, /Alt\+1–9|<kbd>Alt<\/kbd><kbd>1–9/);
+  assert.match(overlays, /\|Ctrl K=명령 찾기/);
+  assert.match(overlays, /이동\|1–9=왼쪽 메뉴 열기/);
+  assert.doesNotMatch(overlays, /Alt\+1–9|Alt 1–9/);
   const keyHandler = wc('core/timers-keys.js');
   assert.match(keyHandler, /const id = R\.navMenuModel\(S\.settings\)\.ids\[n - 1\];/);
   assert.match(keyHandler, /if \(num >= 0\) \{ e\.preventDefault\(\); if \(!e\.repeat\) menuDigit\(num\); return; \}/);

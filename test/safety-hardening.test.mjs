@@ -55,7 +55,8 @@ test('P0-3: 번들 CSS 패킹 확장 및 CHANGELOG 축소 실패 감지', async 
 test('P0-4: collector.browser.js 실코드 버그 3종 수정 확인', async () => {
   const col = await read('src/live/collector.browser.js');
   assert.match(col, /isUnk\(e\) && path !== TODO_P \+ 'prj001A01'/);
-  assert.match(col, /async function readAlert\(id\)[\s\S]{0,400}String\(ctx\.empSeq\) !== String\(loadedEmpSeq\)/);
+  assert.match(col, /function sameLogin\(ctx\) \{ if \(!ctx\.empSeq \|\| String\(ctx\.empSeq\) !== String\(loadedEmpSeq\)\) throw new GwError\('IDENTITY'/);
+  assert.match(col, /async function readAlert\(id\)[\s\S]{0,400}const ctx = context\(\);\s+sameLogin\(ctx\);[\s\S]{0,60}transport\(/);
   const bm = col.slice(col.indexOf('async function budgetMonthly'), col.indexOf('async function sentMail'));
   assert.match(bm, /abgtFg: '2'/);
   assert.doesNotMatch(bm, /abgtFg: '1'/);

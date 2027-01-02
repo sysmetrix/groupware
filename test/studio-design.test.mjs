@@ -81,7 +81,6 @@ test('design principles (docs/design/principles.md) hold in the stylesheet: no b
   assert.match(css, /\.wc \.hm-card\{border:0/, 'home sections are not cards');
   const light = css.slice(css.indexOf('.wc{'), css.indexOf('.wc.dark{'));
   const tok = n => (light.match(new RegExp(`${n}:(#[0-9a-f]{6})`)) || [])[1];
-  assert.equal(tok('--accent2'), tok('--accent'));
   assert.notEqual(tok('--pri'), '#191f28', 'primary is the brand colour, not neutral ink');
   assert.match(await read('docs/design/principles.md'), /다섯 가지 원칙/);
   // 홈의 '먼저 할 일'은 색을 칠한 큰 면이 아니다(v1.44). 장식용 번호도 없다

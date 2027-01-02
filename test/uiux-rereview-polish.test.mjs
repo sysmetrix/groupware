@@ -12,7 +12,7 @@ test('묶음 A: 사용법·코치마크·설치 문구가 현재 공간 구조(�
   const settings = read('wc/settings/report-settings.js');
 
   assert.doesNotMatch(overlays, /오른쪽에 내용이 나옵니다|오른쪽에 자세한 내용이 나옵니다/);
-  assert.match(overlays, /문서·메일을 열고 그룹웨어 원문과 첨부 확인/);
+  assert.match(overlays, /<b>목록<\/b><span>누르면 원문/);
   assert.doesNotMatch(overlays, /startCoach|COACH|data-act="coach"/);
   assert.doesNotMatch(overlays, /add\('AI 도우미'/);
   assert.doesNotMatch(overlays, /action\('openAi','AI 도우미'/);

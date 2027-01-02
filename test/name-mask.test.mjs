@@ -77,5 +77,6 @@ test('안내서: 그림까지 담은 파일 하나가 되고, 앱이 여는 주�
   const html = await liteGuideHtml(fileURLToPath(new URL('../src/pages', import.meta.url)));
   assert.doesNotMatch(html, /src="img\//);
   assert.equal(html.match(/data:image\/jpeg;base64,/g).length, 8);
-  for (const f of ['../src/live/wc/safety/governance.js', '../src/live/wc/core/overlays.js']) assert.match(await readFile(new URL(f, import.meta.url), 'utf8'), /sysmetrix\.github\.io\/groupware\/guide\.html/);
+  assert.match(await readFile(new URL('../src/live/wc/core/overlays.js', import.meta.url), 'utf8'), /const guideLink = [^\n]*sysmetrix\.github\.io\/groupware\/guide\.html/);
+  for (const f of ['../src/live/wc/safety/governance.js', '../src/live/wc/core/overlays.js']) assert.match(await readFile(new URL(f, import.meta.url), 'utf8'), /\$\{guideLink\(/);
 });
