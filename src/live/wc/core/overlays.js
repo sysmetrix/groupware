@@ -404,8 +404,15 @@
     if ((el && typeof el.closest === 'function' && el.closest('#overlay')) || typeof askConfirm !== 'function') return confirm(message);
     return askConfirm(title, message, okLabel, danger);
   }
+  // 창을 연 단추가 그사이 다시 그려졌으면 닫는 순간의 같은 단추로, 없으면 본문으로 초점을 돌린다
+  function overlayReturn(el) {
+    if (!el || el.isConnected || !el.dataset) return el;
+    const same = [...root.querySelectorAll('#main [data-act]')].filter(x => x.dataset.act === el.dataset.act);
+    return same.find(x => ['v', 'k', 's', 'e'].every(k => x.dataset[k] === el.dataset[k])) || $('#main');
+  }
   function closeOverlay() {
     S.paletteOpen = false; S.helpOpen = false; S.menuOpen = ''; S.expSelectedCard = null; S.exp = null; $('#overlay').innerHTML = ''; $('#bell')?.setAttribute('aria-expanded', 'false'); $('#acct')?.setAttribute('aria-expanded', 'false'); root.querySelectorAll('header [data-act=menuNew]').forEach(b => b.setAttribute('aria-expanded', 'false')); root.querySelectorAll('[data-act="teamDeptPop"], [data-act="favMenu"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    lastOverlayFocus = overlayReturn(lastOverlayFocus);
     if (lastOverlayFocus && lastOverlayFocus.isConnected && typeof lastOverlayFocus.focus === 'function') { try { lastOverlayFocus.focus(); } catch {} }
     lastOverlayFocus = null;
   }

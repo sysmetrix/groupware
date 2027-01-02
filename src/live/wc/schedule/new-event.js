@@ -151,7 +151,6 @@
       if (!show || hid) toast(`“${f.title}” 일정을 ${ed ? '고쳤습니다.' : `${name}에 저장했습니다.`}${hid ? ' 지금 숨겨 둔 캘린더라 달력에는 보이지 않습니다.' : ''}`);
       if (here()) { // 누른 단추에서 결과를 잠깐 보인 뒤 닫는다
         const ok = $('#askOk'); ok.classList.add('new'); ok.innerHTML = `${ic('check')}${ed ? '수정됨' : '저장됨'}`; $('#evNo').textContent = '닫기'; say(`${name}에 ${ed ? '고친 내용을 ' : ''}저장했습니다.`);
-        if (lastOverlayFocus && !lastOverlayFocus.isConnected) lastOverlayFocus = $('#main [data-act="gcalNew"]') || $('#main'); // 달력을 다시 그려 창을 연 단추가 바뀌었으면 새 단추로 초점을 돌린다
         await wait(700); if (here()) closeOverlay();
       }
       return;
