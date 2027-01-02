@@ -54,7 +54,7 @@ function live() {
     store: {get: (k, d) => (mem.has('U1:' + k) ? JSON.parse(mem.get('U1:' + k)) : d), set: (k, v) => mem.set('U1:' + k, JSON.stringify(v)), del: k => mem.delete('U1:' + k)},
     GW: {collect: () => new Promise(ok => waits.push(() => ok({durationMs: 700, status: {mail: {ok: true, ms: 500}}})))},
     document: {addEventListener: noop}, performance: {now: () => 0}, setInterval: () => 0, setTimeout: noop, requestAnimationFrame: noop, closeOverlay: noop, saveLocal: noop, toast: t => toasts.push(t), ic: () => '', esc: String, $: () => overlay,
-    renderHead: noop, render: noop, ingest: noop, loadForms: noop, isUserBusy: () => false,
+    renderHead: noop, render: noop, ingest: noop, loadForms: noop, isUserBusy: () => false, errorList: () => [],
   });
   const data = read('wc/core/data.js').replaceAll('\r\n', '\n'), a = data.indexOf('  let refreshQuiet'), b = data.indexOf('  // 자주 쓰는 결재 양식', a);
   assert.ok(a > 0 && b > a);

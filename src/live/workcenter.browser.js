@@ -9,31 +9,39 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.295.0';
-  let api = null;
+  const VERSION = '1.295.1';
+  let api = null, bootErr = '';
+  // 처음 부를 때 한 번 시작한다. 시작하다 실패하면 이유를 두었다가, 다시 해서 성공하면 자료를 읽은 뒤 오류 기록에 남긴다(core/data.js).
+  const run = read => {
+    if (!api) {
+      try { api = boot(); } catch (e) { bootErr = String((e && e.message) || e); throw e; }
+      if (read) api.refresh({silent: true}).catch(() => {});
+    }
+    return api;
+  };
   // 시작 시간 재기(core/usage.js). hid: 재는 동안 탭이 한 번이라도 가려졌는지
   const startWatch = () => { const w = {at: performance.now(), wall: Date.now(), hid: document.hidden}; document.addEventListener('visibilitychange', () => { w.hid = true; }, {once: true}); return w; };
   const START = startWatch();
   try { START.used = !!window.BWYFGW_WC.state().booted; } catch {} // 같은 페이지에서 새 판으로 바뀐 것은 시작이 아니다
   const lazy = {
     version: VERSION,
-    open() { if (!api) api = boot(); api.open(); },
+    open() { run().open(); },
     // Extension: create the launcher button only (the work center opens when the user clicks it).
-    mount() { if (!api) { api = boot(); if (new URLSearchParams(location.search).has('gw-view')) api.open(); else api.refresh({silent: true}).catch(() => {}); } return true; },
+    mount() { if (!api) { const view = new URLSearchParams(location.search).has('gw-view'); run(!view); if (view) api.open(); } return true; },
     close() { if (api) api.close(); },
     destroy() { if (api) api.destroy(); api = null; },
-    refresh() { if (!api) api = boot(); return api.refresh(); },
+    refresh() { return run().refresh(); },
     install(src) { if (typeof src !== 'string' || src.length < 1000) return false; try { localStorage.setItem('bwyfgw:wc:src', src); return true; } catch { return false; } },
     state() { return api ? api.state() : {booted: false}; },
     debug() { return api ? api.debug() : null; },
     // 구글 캘린더 대조(스킬 bwyf-gcal-sync): 대조할 날짜·후보를 얻고, 읽어 온 구글 일정을 넣는다.
-    gsyncPlan() { if (!api) api = boot(); return api.gsyncPlan(); },
-    gsyncImport(payload) { if (!api) api = boot(); return api.gsyncImport(payload); },
+    gsyncPlan() { return run().gsyncPlan(); },
+    gsyncImport(payload) { return run().gsyncImport(payload); },
     // 다른 AI 도구에서 쓰기(chat/share.js): 기능 묶음 목록과 실행. 설정이 꺼져 있으면(기본) 자료를 주지 않는다.
-    tools() { if (!api) { api = boot(); api.refresh({silent: true}).catch(() => {}); } return api.tools(); },
-    tool(name, args, opt) { if (!api) { api = boot(); api.refresh({silent: true}).catch(() => {}); } return api.tool(name, args, opt); },
+    tools() { return run(true).tools(); },
+    tool(name, args, opt) { return run(true).tool(name, args, opt); },
     // 비서 안에서 일어난 일(core/hooks.js): 새 메일·결재, 확인 카드 결과, 임시저장 등. 같은 페이지에서는 window 의 'bwyfgw:event' 로도 받는다.
-    events(opt) { if (!api) { api = boot(); api.refresh({silent: true}).catch(() => {}); } return api.events(opt); },
+    events(opt) { return run(true).events(opt); },
   };
   if (window.BWYFGW_WC && typeof window.BWYFGW_WC.destroy === 'function') { try { window.BWYFGW_WC.destroy(); } catch {} }
   window.BWYFGW_WC = Object.freeze(lazy);
@@ -43,6 +51,7 @@
   if (!GW || !R) throw new Error('BWYFGW 수집기와 분석 모듈이 먼저 로드되어야 합니다.');
 
   /*@WC_PARTS@*/
+  S.bootErr = bootErr; bootErr = '';
   schedule();
   startReady();
   return {open, close, destroy, refresh,

@@ -364,11 +364,12 @@
     if (up && up.latest) { const c = R.compareVersions(up.latest, VERSION), back = typeof updBack === 'function' && updBack(up); add('최신 버전', c <= 0 && !back, back ? `지금 쓰는 v${VERSION}은 문제가 있어 거둬들인 버전입니다. 이전 버전 v${up.latest}이 배포 중입니다` : c > 0 ? `새 버전 ${up.latest} 이 있습니다` : '최신입니다'); }
     else add('최신 버전', !(up && up.err) || !allowed('updateCheck'), !allowed('updateCheck') ? '업데이트 확인이 관리자 설정으로 꺼져 있습니다' : up && up.err ? `확인하지 못함(${up.err})` : '아직 확인 전', true);
     const errs = store.get('errors', []);
-    add('최근 오류', errs.length === 0, errs.length ? `${errs.length}건의 과거 오류 기록 (마지막: ${R.maskSensitive(errs[errs.length - 1].where)} · ${Number.isFinite(new Date(errs[errs.length - 1].at).getTime()) ? new Date(errs[errs.length - 1].at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul'}) + ' KST' : '시각 미확인'}). 현재 장애 여부는 별도 확인이 필요합니다` : '없음');
+    const fresh = errs.filter(e => Date.now() - e.at < 86400000).length, last = errs[errs.length - 1]; // 설정의 '확인이 필요합니다'와 같은 24시간 기준
+    add('최근 오류', !fresh, errs.length ? `최근 24시간 ${fresh}건 · 과거 오류 기록 ${errs.length}건 (마지막: ${R.maskSensitive(last.where)} · ${Number.isFinite(new Date(last.at).getTime()) ? new Date(last.at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul'}) + ' KST' : '시각 미확인'}). 현재 장애 여부는 별도 확인이 필요합니다` : '없음');
     return out;
   }
   function diagText(rows) {
-    const errs = store.get('errors', []).slice(-10).map(e => `- ${new Date(e.at).toISOString()} ${e.where}: ${e.msg}`).join('\n');
+    const errs = store.get('errors', []).slice(-10).map(e => `- ${new Date(e.at).toISOString()} ${e.where}: ${e.msg}${e.n ? ` (${e.n}회)` : ''}`).join('\n');
     return R.maskSensitive(`GW 비서 진단 보고서\n생성: ${new Date().toISOString()}\n버전: ${VERSION}\n브라우저: ${navigator.userAgent}\n\n` + rows.map(r => `[${r.ok ? r.wait ? '확인 전' : 'OK' : '확인필요'}] ${r.name}: ${r.detail}`).join('\n') + (errs ? `\n\n최근 오류\n${errs}` : ''));
   }
   // 진단 창은 먼저 그리고, 업데이트 확인 결과는 도착하면 갱신한다(접속이 느릴 때 빈 화면으로 기다리지 않게).

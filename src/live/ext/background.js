@@ -313,13 +313,18 @@ async function readMonth(tabId, name, cals, aborted) {
   }
   return aborted() ? {ok: false, error: 'aborted'} : {ok: false, error: seen && seen.denied ? 'denied' : seen ? 'slow' : 'no-frame'};
 }
+let monthReads = 0; // 읽는 중인 한 달 일정 수. 읽는 동안에는 스스로 새로고침하지 않는다(reloadIfDiskNewer)
 function handleCalMonthPort(port) {
   let gone = false;
   port.onDisconnect.addListener(() => { gone = true; });
   port.onMessage.addListener(async msg => {
     const tabId = port.sender && port.sender.tab && port.sender.tab.id, name = msg && msg.name, cals = Math.max(1, Math.min(12, Math.floor(Number(msg && msg.cals)) || 1));
     let r = {ok: false, error: 'bad-request'};
-    if (typeof tabId === 'number' && typeof name === 'string' && FRAME_NAME_RE.test(name)) { try { r = await readMonth(tabId, name, cals, () => gone); } catch (e) { r = {ok: false, error: 'failed'}; } }
+    if (typeof tabId === 'number' && typeof name === 'string' && FRAME_NAME_RE.test(name)) { 
+      let limit; monthReads++;
+      // 구글 창이 답하지 않아도 30초면 끝낸다(화면은 32초까지 기다린다). 끝나지 않는 읽기가 자기 새로고침을 계속 막지 않게 한다.
+      try { r = await Promise.race([readMonth(tabId, name, cals, () => gone), new Promise(res => { limit = setTimeout(() => res({ok: false, error: 'slow'}), 30000); })]); } catch (e) { r = {ok: false, error: 'failed'}; } finally { clearTimeout(limit); monthReads--; }
+    }
     if (!gone) { try { port.postMessage(Object.assign({type: 'result'}, r)); } catch (e) { /* ignore */ } }
   });
 }
@@ -1194,7 +1199,7 @@ async function diskVersion() { const r = await diskFile('manifest.json'); return
 // 확장을 새로고침하면 chrome.storage.session 이 지워져 '이번 세션만' 저장한 AI 키가 사라진다. 그런 키가 있으면 사람이 직접 새로고침할 때까지 미룬다.
 async function sessionHoldsKeys() { const ss = sessStore(); if (!ss) return false; const all = await ss.get(null); return Object.keys(all || {}).some(k => k.startsWith(AI_KEY_STORE)); }
 async function reloadIfDiskNewer() {
-  if (selfRunning || busy || favVisits || aiOpen) return false; // 탭이 여러 개여도 한 번에 하나만
+  if (selfRunning || busy || monthReads || favVisits || aiOpen) return false; // 탭이 여러 개여도 한 번에 하나만
   selfRunning = true;
   try {
     const running = chrome.runtime.getManifest().version, disk = await diskVersion();
@@ -1206,8 +1211,9 @@ async function reloadIfDiskNewer() {
     if (await sessionHoldsKeys()) return false;
     const K = 'selfReload', last = (await chrome.storage.local.get(K))[K] || {};
     if (last.to === disk && Date.now() - (last.at || 0) < 3600_000) return false; // 같은 판으로 한 시간 안에 이미 시도했으면 되풀이하지 않는다
-    if (busy || favVisits || aiOpen) return false; // 기다리는 사이 작업이 시작됐으면 미룬다
+    if (busy || monthReads || favVisits || aiOpen) return false; // 기다리는 사이 작업이 시작됐으면 미룬다
     await chrome.storage.local.set({[K]: {to: disk, at: Date.now()}});
+    if (busy || monthReads || favVisits || aiOpen) { await chrome.storage.local.set({[K]: last}); return false; } // 적는 사이 시작된 작업도 끊지 않는다. 미룬 것은 시도로 세지 않는다
     chrome.runtime.reload();
     return true;
   } catch (e) { return false; } finally { selfRunning = false; }

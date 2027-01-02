@@ -15,7 +15,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '1.295.0';
+  const VERSION = '1.295.1';
   const ORIGIN = 'https://gw.bwyf.or.kr';
 
   // Endpoints verified on 2026-11-08 as list/read/search calls issued by the app itself.
@@ -131,10 +131,11 @@
   let cachedClient = null;
   const CLIENT_GRACE_MS = 30000;
   let clientMiss = {at: 0, mods: -1}; // 로더는 있는데 클라이언트를 처음 찾지 못한 때와 그때의 모듈 수
+  const findChunk = () => Object.keys(window).find(k => k === 'webpackChunkklago_ui_gw') || Object.keys(window).find(k => k.startsWith('webpackChunk'));
   function findClient() {
     if (cachedClient) return cachedClient;
     if (location.origin !== ORIGIN) throw new GwError('WRONG_ORIGIN', `그룹웨어(${ORIGIN}) 페이지에서 실행해야 합니다.`);
-    const chunkName = Object.keys(window).find(k => k === 'webpackChunkklago_ui_gw') || Object.keys(window).find(k => k.startsWith('webpackChunk'));
+    const chunkName = findChunk();
     if (!chunkName) throw new GwError('APP_NOT_LOADED', '그룹웨어 화면이 아직 로드되지 않았습니다. 로그인 후 메인 화면에서 다시 실행하세요.');
     let req = null;
     window[chunkName].push([[`bwyfgw-${Date.now()}`], {}, r => { req = r; }]);
@@ -196,7 +197,7 @@
     const client = findClient();
     for (let attempt = 0; attempt <= retries; attempt++) {
       let timer;
-      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const ac = newAbort();
       try {
         const res = await Promise.race([
           client.post(path, body, {contextType: path === '/ecm/ecm001A01' ? 'multipart/form-data' : 'application/json', ...(encrypt ? {encrypt: true} : {}), ...(ac ? {signal: ac.signal} : {})}),
@@ -269,7 +270,14 @@
   // 실릴 때가 아니라 로그인 정보를 처음 읽은 때 기록한다. 그 뒤 다른 사용자로 바뀌면 쓰기를 막는다.
   let loadedEmpSeq = '';
   // 그룹웨어에 쓰기 전에 자료를 읽을 때의 사람과 지금 로그인한 사람이 같은지 본다. 다르면 쓰지 않는다.
-  function sameLogin(ctx) { if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요'); }
+  const newAbort = () => typeof AbortController !== 'undefined' ? new AbortController() : null;
+  function readOnly(path) { if (!READ_ONLY.has(path)) throw new GwError('NOT_ALLOWED', '허용되지 않은 API입니다.'); }
+  const rateOf = d => String(d.todoStatus) === '2' ? '100' : String(Number.isFinite(Number(d.processRate)) ? Number(d.processRate) : 0);
+  function mailId(uid) { if (!/^\d{1,20}$/.test(String(uid || ''))) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다'); }
+  function synapKey(key) { if (!/^[A-Za-z0-9_=+-]{10,300}$/.test(String(key || ''))) throw new GwError('BAD_ARG', '문서 뷰어 키가 올바르지 않습니다.'); }
+  // 예산(ERP) 사용자 정보. 읽지 못하면 null
+  function erpInfo() { try { const ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'), erp = ui && ui.erpUserInfo; return typeof erp === 'string' ? JSON.parse(erp) : erp; } catch { return null; } }
+  function sameLogin(ctx) { if (!loadedEmpSeq || !ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다. 새로고침 후 다시 시도하세요'); }
   function context() {
     let ui;
     try { ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); } catch { ui = null; }
@@ -650,7 +658,7 @@
   // 첨부 한 개를 일련번호(fileSn)로 다시 찾는다. 화면이 알던 목록과 그 사이 바뀜 수 있어 매번 상세를 새로 읽는다.
   async function todoFileTarget(id, sn) {
     const d = await todoDetail(id), ctx = context(), sns = todoFileSns(d);
-    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
+    sameLogin(ctx);
     const i = sns.findIndex(x => String(x) === String(sn));
     if (i < 0) throw new GwError('NOT_FOUND', '이 첨부를 ToDo에서 찾지 못했습니다. 다시 읽어 주세요');
     return {authKeyMap: todoAuthKey(d, ctx), sn: sns[i], name: todoFileName(d.fileList[i], i)};
@@ -681,7 +689,7 @@
   }
   async function todoAttachments(id) {
     const d = await todoDetail(id), ctx = context(), sns = todoFileSns(d);
-    if (!ctx.empSeq || String(ctx.empSeq) !== String(loadedEmpSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
+    sameLogin(ctx);
     const ids = await todoExistingIds(d, ctx, sns);
     if (String(context().empSeq || '') !== String(ctx.empSeq)) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
     return ids.map((fileId, i) => {
@@ -695,7 +703,7 @@
   async function todoNewIds(files, scope) {
     if (!files || Array.isArray(files) && !files.length) return [];
     if (!Array.isArray(files) || files.some(f => !(f instanceof File))) throw attachError();
-    if (String(context().empSeq || '') !== String(loadedEmpSeq) || !loadedEmpSeq) throw new GwError('IDENTITY', '로그인 정보가 바뀌었습니다');
+    sameLogin(context());
     const old = todoUploads.get(files);
     if (old) { if (old.scope !== scope) throw attachError(); return old.result; }
     const seen = new Set(), form = new FormData();
@@ -754,7 +762,7 @@
     if (!impChange && (impNow === undefined || impNow === null || impNow === '')) { const l = await todoList(); const row = l.todos.flatMap(t => [t, ...t.children]).find(t => t.todoSeq === String(id)); if (!row) throw new GwError('NOT_FOUND', '목록에서 이 ToDo를 찾지 못해 중요도를 지킬 수 없습니다'); impNow = row.importDegree; }
     // 바꾸지 않으면 지금 값을 그대로 보낸다(예전에는 즉시가 아닌 긴급·중요가 일반으로 바뀌었다)
     const imp = impChange ? todoImp(patch.importance, patch.important) : (/^[0-3]$/.test(String(impNow)) ? String(impNow) : '0');
-    const rate = String(d.todoStatus) === '2' ? '100' : String(Number.isFinite(Number(d.processRate)) ? Number(d.processRate) : 0);
+    const rate = rateOf(d);
     const body = {todoSeq: todoId(id), prjSeq: '', prtSeq: str(d.prtSeq, 20), todoLevel: String(Number(d.todoLevel) || 1), startDate: st, endDate: end, relWorkSeq: str(d.relWorkSeq, 40), todoName: name, contents: text, processRate: rate, uid: '', file: [], paramData: '', dDayYn: has('dday') ? (patch.dday && end ? 'Y' : 'N') : d.dDayYn === 'Y' ? 'Y' : 'N', importDegree: imp,
       ownerCompSeq: ctx.compSeq, ownerDeptSeq: ctx.deptSeq, ownerEmpSeq: ctx.empSeq};
     if (has('manHour')) body.manHour = todoHours(patch.manHour); else if (d.manHour != null) body.manHour = d.manHour;
@@ -789,7 +797,7 @@
   async function todoSetImportance(id, importance) {
     const imp = todoImp(importance);
     const {d} = await todoOwned(id);
-    const rate = String(d.todoStatus) === '2' ? '100' : String(Number.isFinite(Number(d.processRate)) ? Number(d.processRate) : 0);
+    const rate = rateOf(d);
     const r = await todoWrite(TODO_P + 'prj001A09', {todoSeq: todoId(id), importDegree: imp, processRate: rate});
     if (r === undefined || r === null) throw new GwError('SAVE_FAILED', '그룹웨어가 중요도를 저장하지 못했습니다');
     return {ok: true, id, importance: imp};
@@ -1087,7 +1095,7 @@
   let cachedCrypto = null;
   function findCrypto() {
     if (cachedCrypto) return cachedCrypto;
-    const chunkName = Object.keys(window).find(k => k === 'webpackChunkklago_ui_gw') || Object.keys(window).find(k => k.startsWith('webpackChunk'));
+    const chunkName = findChunk();
     let req = null;
     if (chunkName) window[chunkName].push([[`bwyfgw-c-${Date.now()}`], {}, r => { req = r; }]);
     if (req && req.m) for (const id of Object.keys(req.m)) {
@@ -1178,8 +1186,7 @@
     if (!ymd8(f) || !ymd8(t) || f > t) throw new GwError('BAD_QUERY', '승인일 기간을 확인하세요.');
     const day = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
     if ((day(t) - day(f)) / 86400000 > 366) throw new GwError('BAD_QUERY', '카드 사용내역은 1년 이내로 조회하세요.');
-    let erp = null;
-    try { const ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); erp = ui && ui.erpUserInfo; if (typeof erp === 'string') erp = JSON.parse(erp); } catch { erp = null; }
+    const erp = erpInfo();
     const body = {trCds: '', issDtFrom: f, issDtTo: t, searchText: '', docuFg: '', commitFg: CARD_STATE[state] || '0', authFg: ['1', '2', '3'], empCd: String((erp && erp.userCode) || ctx.erpEmpSeq || ''), deptCd: String((erp && erp.deptCode) || '')};
     const d = await call('/nonprofit/cardAuth/0BN00001', body, {encrypt: true, timeoutMs: 30000});
     if (!Array.isArray(d)) throw new GwError('BAD_RESPONSE', '카드 승인내역 형식을 확인할 수 없습니다.');
@@ -1215,8 +1222,7 @@
     if (!ymd8(f) || !ymd8(t) || f > t) throw new GwError('BAD_QUERY', '발행일 기간을 확인하세요.');
     const day = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
     if ((day(t) - day(f)) / 86400000 > 366) throw new GwError('BAD_QUERY', '전자세금계산서는 1년 이내로 조회하세요.');
-    let erp = null;
-    try { const ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); erp = ui && ui.erpUserInfo; if (typeof erp === 'string') erp = JSON.parse(erp); } catch { erp = null; }
+    const erp = erpInfo();
     const co = String((erp && erp.companyCode) || ctx.erpCompSeq || '');
     const body = {issDtFrom: f, issDtTo: t, searchText: '', divObj: [co], docuFg: '4', reflectFg: ETAX_STATE[state] || '0', docuNbText: '지출결의/계산서', evidType: ['2', '4']};
     const d = await call('/nonprofit/etaxAuth/0BN00001', body, {timeoutMs: 30000});
@@ -1260,11 +1266,11 @@
   // Pictures inside a mail body (signatures, pasted images): the same GET the groupware read view makes, no state change.
   // Only this one groupware address is fetched, and only pictures come back, as data for the script-less body frame.
   async function mailInlineImage(url) {
-    if (!READ_ONLY.has('/mail/mail002A30')) throw new GwError('NOT_ALLOWED', '허용되지 않은 API입니다.');
+    readOnly('/mail/mail002A30');
     let u;
     try { u = new URL(String(url || '')); } catch { throw new GwError('BAD_URL', '허용되지 않은 그림 주소입니다.'); }
     if (u.origin !== ORIGIN || u.pathname !== '/mail/mail002A30' || u.username || u.password) throw new GwError('BAD_URL', '허용되지 않은 그림 주소입니다.');
-    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const ac = newAbort();
     const timer = setTimeout(() => { try { ac && ac.abort(); } catch {} }, 8000);
     try {
       // 다른 주소로 넘기는 응답은 따라가지 않는다(이 한 주소만 읽는다는 약속을 지키기 위해). 크기는 받기 전에 먼저 본다.
@@ -1286,7 +1292,7 @@
   // Convert one mail attachment into a Synap document-viewer URL (HWP, PDF, xlsx …; read-only).
   async function mailAttachmentPreview({uid, sn, account = ''} = {}) {
     if (!uid || !sn || !account) throw new GwError('BAD_ARG', '미리보기 정보가 없습니다.');
-    if (!READ_ONLY.has('/ecm/ecm001A07')) throw new GwError('NOT_ALLOWED', '허용되지 않은 API입니다.');
+    readOnly('/ecm/ecm001A07');
     const ctx = context();
     const client = findClient();
     let timer;
@@ -1318,9 +1324,9 @@
   // Read a converted document by its viewer key: status (page count) then one positioned-character XML per page.
   const SYNAP_IMG = /^(jpe?g|png|gif|bmp|tiff?)$/i;
   async function synapPages(key, maxPages = 8, extended = false) {
-    if (!/^[A-Za-z0-9_=+-]{10,300}$/.test(String(key || ''))) throw new GwError('BAD_ARG', '문서 뷰어 키가 올바르지 않습니다.');
+    synapKey(key);
     const get = async (p, ms = 20000) => {
-      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const ac = newAbort();
       const tm = setTimeout(() => { try { ac && ac.abort(); } catch {} }, ms);
       try {
         const r = await fetch(ORIGIN + '/SynapDocViewServer/' + p, {credentials: 'same-origin', redirect: 'error', ...(ac ? {signal: ac.signal} : {})});
@@ -1361,14 +1367,14 @@
   // Page images of a converted document (v0.90.0), for reading scans and pictures with AI after the user agrees.
   // Same viewer GET as the page thumbnails; PNG/JPEG only, at most 4 pages and 2.5MB each, returned as base64.
   async function synapPageImages({key, pages = 1, width = 1600} = {}) {
-    if (!/^[A-Za-z0-9_=+-]{10,300}$/.test(String(key || ''))) throw new GwError('BAD_ARG', '문서 뷰어 키가 올바르지 않습니다.');
+    synapKey(key);
     const n = Math.max(1, Math.min(4, Number(pages) || 1)), long = Math.max(800, Math.min(2000, Number(width) || 1600));
     // w·h는 잘라내기 크기라서, 쪽마다 원래 크기(96dpi)를 보고 긴 변이 long이 되도록 dpi를 낮춘 뒤 그 dpi의 정확한 크기로 받는다
     const dims = async dpi => { try { return JSON.parse(await (await fetch(`${ORIGIN}/SynapDocViewServer/dimension/${key}/0-${n - 1}?dpi=${dpi}&`, {credentials: 'same-origin', redirect: 'error'})).text()); } catch { return []; } };
     const base = await dims(96);
     const out = [];
     for (let p = 0; p < n; p++) {
-      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const ac = newAbort();
       const tm = setTimeout(() => { try { ac && ac.abort(); } catch {} }, 30000);
       try {
         const d0 = base.find(x => x && x.p === p) || {w: 793, h: 1121};
@@ -1422,7 +1428,7 @@
 
   async function mailAttachment({uid, sn, account = ''} = {}) {
     if (!uid || !sn) throw new GwError('BAD_ARG', '첨부 정보가 없습니다.');
-    if (!READ_ONLY.has('/mail/mail002A37')) throw new GwError('NOT_ALLOWED', '허용되지 않은 API입니다.');
+    readOnly('/mail/mail002A37');
     const ctx = context();
     if (!account) throw new GwError('BAD_ARG', '메일 계정 정보가 없습니다. 메일 상세를 먼저 불러오세요.');
     const client = findClient();
@@ -1463,15 +1469,15 @@
   }
   // 이 메일과 주고받은 메일(원래 화면의 [주고받은메일]이 부르는 조회). 읽음 상태는 바뀌지 않는다.
   async function mailThread(uid) {
-    if (!/^\d{1,20}$/.test(String(uid || ''))) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다');
+    mailId(uid);
     const d = await call('/mail/mail003A07', {muid: String(uid)});
     if (!Array.isArray(d && d.Records)) throw new GwError('BAD_RESPONSE', '주고받은 메일 목록을 확인할 수 없습니다');
     return d.Records.map(r => ({uid: str(r.muid, 40), box: str(r.boxName, 60), subject: mask(r.subject, 300), from: str(r.fromAddrName || r.from, 80), to: str(r.toAddrName || r.to, 80), date: str(r.tooltipDate || r.rfc822date, 40), seen: num(r.seen) === 1}));
   }
   // 메일 한 통을 파일로(원래 화면의 [PC에 저장하기]). 그룹웨어는 .eml이 든 zip을 준다.
   async function mailFile({uid, box = ''} = {}) {
-    if (!/^\d{1,20}$/.test(String(uid || ''))) throw new GwError('BAD_ID', '메일 번호가 올바르지 않습니다');
-    if (!READ_ONLY.has('/mail/mail002A11')) throw new GwError('NOT_ALLOWED', '허용되지 않은 API입니다.');
+    mailId(uid);
+    readOnly('/mail/mail002A11');
     context();
     let timer;
     try {
@@ -1954,8 +1960,7 @@
   async function expenseList({from, to} = {}) {
     const f = String(from || '').replace(/-/g, ''), t = String(to || '').replace(/-/g, '');
     if (!ymd8(f) || !ymd8(t) || f > t) throw new GwError('BAD_QUERY', '결의일 기간을 확인하세요.');
-    let erp = null;
-    try { const ui = JSON.parse(sessionStorage.getItem('userInfo') || 'null'); erp = ui && ui.erpUserInfo; if (typeof erp === 'string') erp = JSON.parse(erp); } catch { erp = null; }
+    const erp = erpInfo();
     if (!erp || !erp.userCode || !erp.deptCode) throw new GwError('NO_CONTEXT', '예산(ERP) 사용자 정보를 읽지 못했습니다. 결의서입력 화면을 한 번 연 뒤 다시 시도하세요.');
     const body = {divCd: String(erp.bizareaCode || erp.companyCode || ''), writeDeptCd: String(erp.deptCode), writeEmpCd: String(erp.userCode), frDt: f, toDt: t, mgt: [], bgt: [], account: [], trade: [], docuFg: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '89', '99'], approvalSt: ['-1', '-2', '-3', '0', '1', '2', '3', '4', '5'], paySt: '0', abdocuSt: '0', optionBN01: '2', optionBN14: '0', totalFromAm: 0, totalToAm: 0, tradeFromAm: 0, tradeToAm: 0, trFg: ['1', '2', '3', '4', '8', '9'], sofFg: ''};
     const d = await call('/nonprofit/NCA0020/0BN00001', body, {timeoutMs: 30000});

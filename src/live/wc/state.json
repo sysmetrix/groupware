@@ -88,6 +88,9 @@
     "error": {
       "owner": "core"
     },
+    "bootErr": {
+      "owner": "core"
+    },
     "errors": {
       "owner": "safety"
     },

@@ -60,7 +60,9 @@
     gvCache();
     if (GV.run !== run) { gvPaint(); return; }
     GV.run = null;
-    s.busy = false; s.at = Date.now(); s.err = '';
+    // 확장이 새 판으로 바뀌는 순간에는 연결이 끊긴다. 곧 새로 이어지므로 3초 뒤 한 번만 더 읽는다.
+    if (r && /^(disconnected|no-extension)$/.test(r.error) && !s.again) { s.again = true; setTimeout(() => { if (gvSlot(mk) === s) { GV.wait.unshift(mk); gvPump(); } }, 3000); gvPump(); return; }
+    s.busy = s.again = false; s.at = Date.now(); s.err = '';
     if (!r || !r.ok) { s.err = GV_ERR[r && r.error] || GV_ERR.failed; logError('gcal.month', (r && r.error) || 'failed'); }
     else {
       const d = R.gviewReadMonth(r, mk), cals = gcalList(gcalCfg()), own = d.events.some(e => !/holiday/.test(e.calKey));
