@@ -41,7 +41,9 @@
       S.notLoadedTries = 0; S.notLoadedLogged = false;
       // 로그인 전이라 기다린 기록은 읽기에 성공하면 해결된 것이다. 설정에 '오류 1건'으로 남지 않게 지운다.
       const loginWait = x => !!x && (x.where === '로그인 대기' || (x.where === '자료 읽기' && /아직 로드되지 않았습니다/.test(x.msg || ''))); // 뒤쪽은 예전 판이 남긴 기록
-      if ((S.errors || []).some(loginWait)) { S.errors = S.errors.filter(x => !loginWait(x)); store.set('errors', S.errors); }
+      const errs = errorList();
+      if (errs.some(loginWait)) { S.errors = errs.filter(x => !loginWait(x)); store.set('errors', S.errors); }
+      if (S.bootErr && !discarded && currentKey !== 'default') { logError('시작', S.bootErr); S.bootErr = ''; } // 로그인한 사람을 안 뒤에 적어야 그 사람의 기록에 남는다
       // 첫 로그인처럼 화면이 늦게 떠서 처음 읽기가 비었던 영역은, 자료 읽기가 성공한 바로 이때 다시 읽는다(직접 누르지 않아도 되게).
       if (!discarded && typeof todoAfterRefresh === 'function') todoAfterRefresh();
     } catch (e) {
@@ -100,7 +102,10 @@
   function stopBootListeners() { bootListeners?.abort(); }
   if (typeof window === 'object' && window && typeof window.addEventListener === 'function') { const leave = () => { leavingAt = Date.now(); }; window.addEventListener('beforeunload', leave, bootListenerOptions()); window.addEventListener('pagehide', leave, bootListenerOptions()); }
   const leaveNoise = msg => leavingAt > 0 && Date.now() - leavingAt < 3000 && /Failed to fetch|NetworkError|Load failed|aborted|Failed to execute 'fetch'/i.test(String(msg));
-  function logError(where, msg) { if (leaveNoise(msg)) return; S.errors = [...(S.errors || []), {at: Date.now(), where, msg: String(msg).slice(0, 300)}].slice(-30); store.set('errors', S.errors); }
+  // 다른 탭이 적은 기록을 덮지 않게 보관된 것에 이어 적는다. 1분 안에 되풀이된 같은 오류는 한 줄에 횟수(n)만 센다(30칸을 혼자 채우지 않게).
+  // 보관된 오류 목록. 아직 보관할 수 없을 때(로그인 전·저장 막힘)는 이 화면이 들고 있는 것을 쓴다.
+  const errorList = () => (currentKey === 'default' || S.storageError ? S.errors : store.get('errors', [])) || [];
+  function logError(where, msg) { if (leaveNoise(msg)) return; const l = [...errorList()], e = {at: Date.now(), where, msg: String(msg).slice(0, 300)}, p = l[l.length - 1]; if (p && p.where === where && p.msg === e.msg && e.at - p.at < 60000) { e.n = (p.n || 1) + 1; l.pop(); } S.errors = [...l, e].slice(-30); store.set('errors', S.errors); }
   // 화면을 열 때 따로 읽는 자료(카드·세금계산서·자원·ToDo·원장)의 모양을 검사하고 결과를 진단에 남긴다. 검사 함수가 없으면 문제없음으로 본다.
   function contractNote(kind, payload) {
     const ck = typeof R.contractCheckOnDemand === 'function' ? R.contractCheckOnDemand(kind, payload) : {ok: true, issues: []};

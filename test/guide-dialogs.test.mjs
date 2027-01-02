@@ -65,3 +65,11 @@ test('데이터 관리: 저장하는 이름마다 사람이 읽는 이름이 있
   assert.ok(keys.length > 40);
   assert.deepEqual(keys.filter(k => !label[k] || !/[가-힣]/.test(label[k][0])), []);
 });
+
+test('진단: 오류 기록은 최근 24시간 것만 확인할 것으로 센다', () => {
+  const src = cut("    const errs = store.get('errors', []);\n    const fresh", '    return out;');
+  const look = list => { const out = []; vm.runInNewContext(src, {store: {get: () => list}, R: {maskSensitive: s => s}, add: (n, ok, d) => out.push([ok, d])}); return out[0]; };
+  const old = {at: Date.now() - 3 * 86400000, where: 'gcal.month', msg: 'x'};
+  assert.equal(look([old])[0], true); assert.match(look([old])[1], /최근 24시간 0건 · 과거 오류 기록 1건/);
+  assert.equal(look([old, {...old, at: Date.now()}])[0], false); assert.deepEqual(look([]), [true, '없음']);
+});

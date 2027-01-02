@@ -73,6 +73,17 @@ test('구글 일정 읽는 중이거나 AI 연결이 열려 있으면 미룬다'
   assert.equal(busy.store.has('selfReload'), false, '미룬 것은 시도로 세지 않는다');
   vm.runInContext('busy = false', busy.ctx);
   await busy.check(); assert.equal(busy.state.reloads, 1);
+  const month = await load();
+  vm.runInContext('readMonth = () => new Promise(r => { globalThis.monthDone = r; })', month.ctx);
+  const mp = fakePort('gcal-month'); mp.sender.tab = {id: 7}; let ask; mp.onMessage.addListener = f => { ask = f; };
+  month.onConnect.fire(mp); const reading = ask({name: 'bwyfgw-gmabcdefgh12', cals: 1});
+  await month.check(); assert.equal(month.state.reloads, 0, '한 달 일정을 읽는 중');
+  vm.runInContext('monthDone({ok: true})', month.ctx); await reading;
+  await month.check(); assert.equal(month.state.reloads, 1, '다 읽으면 한다');
+  const late = await load(), L = late.store, set0 = L.set.bind(L); let once = true;
+  L.set = (k, v) => { if (once) { once = false; vm.runInContext('monthReads = 1', late.ctx); } return set0(k, v); };
+  await late.check(); assert.equal(late.state.reloads, 0, '시도를 적는 사이 읽기가 시작됨');
+  vm.runInContext('monthReads = 0', late.ctx); await late.check(); assert.equal(late.state.reloads, 1, '미룬 것은 시도로 세지 않아 바로 다시 한다');
   const ai = await load();
   const port = fakePort('ai-proxy'); ai.onConnect.fire(port);
   await ai.check(); assert.equal(ai.state.reloads, 0, 'AI 연결이 열려 있음');

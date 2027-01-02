@@ -71,6 +71,7 @@ test('확장 한 달 읽기: 같은 탭의 이름이 맞는 창만 읽고, 모�
   assert.deepEqual([r.type, r.ok, r.settled, r.items.length], ['result', true, true, 1]); assert.ok(a.calls.length > 4); assert.ok(a.calls.every(c => c.target.tabId === 7)); assert.deepEqual([...a.calls.at(-1).target.frameIds], [5]);
   assert.equal((await bg(() => [page({net: 1})]).ask({name: 'bwyfgw-gmabcdefgh12', cals: 3})).settled, false, '답이 덜 온 채로 멈추면 덜 읽었다고 알린다');
   assert.equal((await bg(() => [{frameId: 0, result: null}]).ask({name: 'bwyfgw-gmabcdefgh12', cals: 1})).error, 'no-frame');
+  const hung = bg(() => new Promise(() => {}), {speed: 2000}); assert.equal((await hung.ask({name: 'bwyfgw-gmabcdefgh12', cals: 1})).error, 'slow', '구글 창이 답하지 않아도 끝난다');
   const bad = bg(() => []); assert.equal((await bad.ask({name: '../evil', cals: 1})).error, 'bad-request'); assert.equal(bad.calls.length, 0);
 });
 test('확장 한 달 읽기: 구글이 아닌 창과 이름이 다른 창에서는 아무것도 읽지 않는다', () => {
@@ -88,4 +89,22 @@ test('설정 옮기기: 숨긴 캘린더·긴 제목 보기 같은 새 설정도
   const gcal = {email: 'me@example.com', cals, off: [cals[1].id, 'gone@example.com'], wrap: true, together: true, newCal: cals[0].id};
   const out = JSON.parse(setxBuild({gcal}, {version: '1.0.0'})), g = out.settings.gcal;
   assert.deepEqual([g.off, g.wrap, g.together, g.newCal, 'embed' in g], [[cals[1].id], true, true, cals[0].id, false]);
+});
+
+// ── 화면: 확장이 새 판으로 바뀌며 끊겼을 때 ──
+function pump(replies) {
+  const v = read('wc/schedule/gcal-view.js').replace(/\r\n/g, '\n'), a = v.indexOf('  async function gvPump()'), b = v.indexOf('  // 방금 저장한 일정은', a), log = [], waits = [];
+  const ctx = {GV: {bound: true, m: {202701: {busy: true, at: 0, err: '', data: null}}, wait: ['202701'], run: null}, GV_ERR: {disconnected: '끊김', slow: '늦음', failed: '실패'}, S: {view: 'home'}, document: {hidden: false}, logError: (...x) => log.push(x.join(' ')), gvRead: async () => replies.shift(), gvCache() {}, gvSlot: k => ctx.GV.m[k] || null, gvPaint() {}, gvFreshMix() {}, gcalList: () => [], gcalCfg: () => ({}), R: {gviewReadMonth: () => ({events: [], missing: []})}, setTimeout: (f, ms) => waits.push([f, ms])};
+  return {run: vm.runInNewContext(v.slice(a, b) + ';gvPump', ctx), slot: ctx.GV.m[202701], log, waits, swap: () => { ctx.GV.m = {}; }, left: () => replies.length};
+}
+test('한 달 읽기: 확장 연결이 끊기면 3초 뒤 한 번만 더 읽고, 그래도 안 되면 알리고 기록한다', async () => {
+  const ok = pump([{ok: false, error: 'disconnected'}, {ok: true}]); await ok.run();
+  assert.deepEqual([ok.slot.busy, ok.slot.err, ok.log.length, ok.waits.length, ok.waits[0][1]], [true, '', 0, 1, 3000], '기다리는 동안에는 오류로 보이지 않는다');
+  await ok.run(); assert.equal(ok.slot.busy, true, '그 사이 다른 일로 불려도 3초 전에는 다시 읽지 않는다');
+  const again = async p => { p.waits[0][0](); await new Promise(r => setTimeout(r, 5)); };
+  await again(ok); assert.deepEqual([ok.slot.busy, ok.slot.err, !!ok.slot.data, ok.log.length], [false, '', true, 0]);
+  const bad = pump([{ok: false, error: 'no-extension'}, {ok: false, error: 'disconnected'}]); await bad.run(); await again(bad);
+  assert.deepEqual([bad.slot.busy, bad.slot.err, bad.waits.length, bad.log.join()], [false, '끊김', 1, 'gcal.month disconnected']);
+  const moved = pump([{ok: false, error: 'disconnected'}, {ok: true}]); await moved.run(); moved.swap(); await again(moved); assert.equal(moved.left(), 1, '기다리는 사이 계정이나 설정이 바뀌면 옛 조회를 이어 하지 않는다');
+  const slow = pump([{ok: false, error: 'slow'}]); await slow.run(); assert.deepEqual([slow.slot.err, slow.waits.length], ['늦음', 0], '다른 오류는 되풀이하지 않는다');
 });

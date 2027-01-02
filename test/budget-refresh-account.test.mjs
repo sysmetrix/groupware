@@ -28,7 +28,7 @@ test('refresh discards old-account response when the live account changes during
   let resolve, live = 'A'; const pending = new Promise(r => { resolve = r; }); let stored = 0;
   const S = {loading:false, error:'', settings:{budget:[],mailCount:1,days:1}, raw:{principal:{empSeq:'A'}}, a:{}, budget:{}};
   const states = [];
-  const ctx = {S, getUserKey:()=>live, GW:{collect:()=>pending}, render(){states.push({loading:S.loading,error:S.error});}, renderHead(){}, toast(){}, logError(){}, isUserBusy:()=>false, Date, Object, Set, store:{set(){stored++;}}};
+  const ctx = {S, currentKey:'A', getUserKey:()=>live, GW:{collect:()=>pending}, render(){states.push({loading:S.loading,error:S.error});}, renderHead(){}, toast(){}, logError(){}, isUserBusy:()=>false, Date, Object, Set, store:{get:(k,d)=>d,set(){stored++;}}};
   vm.createContext(ctx); vm.runInContext(dataCode + '\nthis.refresh = refresh;', ctx);
   const running = ctx.refresh({silent:true}); live = 'B'; resolve({principal:{empSeq:'A'}}); await running;
   assert.equal(S.raw,null); assert.equal(S.a,null); assert.equal(stored,0); assert.match(S.error,/계정이 변경/); assert.equal(S.loading,false); assert.equal(states.at(-1).loading,false); assert.match(states.at(-1).error,/계정이 변경/);
@@ -52,11 +52,11 @@ function firstLoadCtx({keys, collect}) {
   const S = {userKey: 'default', loading: false, error: '', settings: {budget: [], mailCount: 1, days: 1}, budget: {}};
   const calls = {collect: [], timers: [], logged: [], switched: []};
   let k = 0;
-  const ctx = {S, calls, getUserKey: () => keys[Math.min(k, keys.length - 1)], next() { k++; },
+  const ctx = {S, calls, currentKey: 'u', getUserKey: () => keys[Math.min(k, keys.length - 1)], next() { k++; },
     switchUserStorage(key) { calls.switched.push(key); S.userKey = key; S.settings = {...S.settings, budget: [{project: 'A201', filter: '노121'}]}; return true; },
     GW: {collect: async opt => { calls.collect.push(opt); return collect(opt, calls.collect.length); }},
     setTimeout: fn => { calls.timers.push(fn); }, logError: (w, m) => calls.logged.push(m),
-    ingest() {}, loadForms() {}, render() {}, renderHead() {}, toast() {}, isUserBusy: () => false, Date, Object, Set, store: {set() {}}};
+    ingest() {}, loadForms() {}, render() {}, renderHead() {}, toast() {}, isUserBusy: () => false, Date, Object, Set, store: {get: (k, d) => d, set() {}}};
   vm.createContext(ctx); vm.runInContext(dataCode + '\nthis.refresh = refresh;', ctx);
   ctx.ingest = () => {}; ctx.loadForms = () => {}; ctx.logError = (w, m) => calls.logged.push(m); // 이 시험은 읽는 순서만 본다
   return ctx;

@@ -59,7 +59,7 @@ test('남은 연차: 하루가 안 되면 0일을 붙이지 않고, 0이면 0일
 
 test('화면: 로그인 대기는 읽기에 성공하면 오류 기록에서 지우고, 보드의 끝낸 카드는 접어 둔다', () => {
   assert.match(src('wc/core/data.js'), /logError\(waiting \? '로그인 대기' : '자료 읽기'/);
-  assert.match(src('wc/core/data.js'), /S\.errors\.filter\(x => !loginWait\(x\)\)/);
+  assert.match(src('wc/core/data.js'), /errs\.filter\(x => !loginWait\(x\)\)/);
   assert.match(src('wc/todo/board.js'), /cs\.slice\(0, BOARD_DONE_MAX\)/);
   assert.match(src('wc/todo/actions.js'), /HOME_ACTS\.boardDoneAll/);
 });
