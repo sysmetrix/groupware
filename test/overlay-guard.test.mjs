@@ -602,3 +602,67 @@ test('값을 넣지 않는 단계에 keep 표시를 단다(기안: 기본값 유
   }
   assert.equal((a.match(/화면의 중복근태 목록 확인'\), 1\)/g) || []).length, 3, '중복 근태 안내 3곳');
 });
+
+// ---------- 자동 기입 진행 창(progShow)이 결과 창으로 이어지기 ----------
+function progCtx() {
+  const made = [], timers = [];
+  const el = () => { const ul = {innerHTML: '', clientHeight: 100, querySelector: () => null, get outerHTML() { return '<ul>' + ul.innerHTML + '</ul>'; }}, p = {textContent: ''}; return {className: '', innerHTML: '', gone: false, ul, p, querySelector: q => (q === 'ul' ? ul : p), remove() { this.gone = true; }}; };
+  const ctx = context({document: {createElement: () => { const x = el(); made.push(x); return x; }}, wcEl: {append() {}}, setTimeout: f => timers.push(f), clearTimeout() {}, ic: n => '[' + n + ']'});
+  return {ctx, made, timers, ...run(ctx, '', '({progShow, progEnd, fillSteps})')};
+}
+const rowsOf = x => [...x.ul.innerHTML.matchAll(/<li class="([^"]*)">(?:<span class="spin"><\/span>|\[\w+\])([^<]+)/g)].map(m => m[1].replace(' new', '') + ':' + m[2]);
+
+test('진행 창: 끝난 단계만 체크하고 지금 단계를 보이며, 건너뛴 단계는 뺀다', () => {
+  const g = progCtx(), steps = [];
+  g.progShow('기안', ['제목', '기록물철', '본문', '임시저장'], steps);
+  assert.deepEqual(rowsOf(g.made[0]), ['cur:제목', ':기록물철', ':본문', ':임시저장']);
+  assert.equal(g.made[0].p.textContent, '0 / 4 · 제목');
+  steps.push({name: '제목', ok: true}); steps.push({name: '본문', ok: false});
+  assert.deepEqual(rowsOf(g.made[0]), ['ok:제목', 'bad:본문', 'cur:임시저장']);
+  assert.equal(g.made[0].p.textContent, '2 / 3 · 임시저장');
+  assert.deepEqual(Object.keys(steps), ['0', '1'], '단계 배열에는 다른 값을 남기지 않는다');
+});
+
+test('진행 창: 신청완료는 결과를 확인할 때까지 실패로 보이지 않는다', () => {
+  const g = progCtx(), steps = [];
+  g.progShow('근태', ['신청완료', '전자결재 팝업'], steps);
+  steps.push({name: '신청완료', ok: false});
+  assert.equal(rowsOf(g.made[0])[0], 'cur:신청완료');
+  steps[0].ok = true; steps.push(); assert.equal(steps.length, 1); assert.deepEqual(rowsOf(g.made[0]), ['ok:신청완료', 'cur:전자결재 팝업'], '확인하면 바로 보인다');
+  steps[0].ok = false; steps.push({name: '중단', ok: false});
+  assert.deepEqual(rowsOf(g.made[0]), ['bad:신청완료', 'bad:중단', ':전자결재 팝업'], '멈추면 다음 단계를 진행 중이라고 하지 않는다');
+});
+
+test('진행 창: 그리다 실패해도 기입은 이어지고, 결과 창이 없으면 잠시 뒤 스스로 치운다', () => {
+  const g = progCtx(), steps = [];
+  g.progShow('기안', ['제목'], steps);
+  g.made[0].querySelector = () => { throw new Error('화면이 닫힘'); };
+  assert.equal(steps.push({name: '제목', ok: true}), 1); assert.equal(steps.length, 1);
+  const x = progCtx(), xs = []; x.ctx.wcEl.append = () => { throw new Error('붙이지 못함'); };
+  x.progShow('기안', ['제목'], xs); assert.equal(xs.push({name: '제목', ok: true}), 1, '띄우지 못해도 기입은 그대로 한다');
+  const h = progCtx(), mine = []; h.progShow('기안', ['제목'], mine);
+  assert.equal(h.progEnd([]), ''); assert.equal(h.made[0].gone, false, '다른 기입이 끝나도 내 창은 그대로다');
+  assert.equal(h.progEnd(mine, 1500), ''); assert.equal(h.made[0].gone, false);
+  h.timers[0](); assert.equal(h.made[0].gone, true); assert.equal(h.progEnd(), '', '두 번 치워도 탈이 없다');
+});
+
+test('결과 목록: 확인이 필요한 것은 내용까지, 나머지는 이름을 한 줄로 보이고 토글로 숨기지 않는다', () => {
+  const g = progCtx(), h = g.fillSteps([{name: '제목', ok: true, detail: '일치'}, {name: '공개', ok: true, detail: '상신 전에 확인하세요.'}, {name: '기록물철', ok: false, detail: '못 찾음'}, {name: '안전장치', ok: true, detail: '상신은 하지 않았습니다'}]);
+  assert.doesNotMatch(h, /<details/);
+  const [open, rest] = h.split('<p class="fil-n">');
+  assert.ok(open.includes('기록물철') && open.indexOf('기록물철') < open.indexOf('공개')); assert.ok(!open.includes('제목'));
+  assert.match(rest, /^확인함: 제목<br>상신은 하지 않았습니다/);
+});
+
+test('기안 결과: 기록물철만 남았으면 고르기 단추를 주고, 저장했으면 상신하지 않았다고 적는다', () => {
+  const steps = [{name: '제목', ok: true, detail: ''}, {name: '본문', ok: true, detail: ''}, {name: '기록물철', ok: false, detail: '못 찾음'}, {name: '임시저장', keep: 1, ok: false, detail: '하지 않음'}];
+  const a = reportCtx(); a.show('가나', steps, []);
+  assert.match(a.ctx.overlay.innerHTML, /<h2>기록물철 확인이 필요합니다<\/h2>/); assert.doesNotMatch(a.ctx.overlay.innerHTML, /fillBinder/, '기안 창이 없으면 단추를 주지 않는다');
+  const {ctx} = historyCtx({GW_SEL: {binderInput: 'b'}, draftTempUrl: () => 'u'}), find = ctx.$;
+  ctx.$ = q => (q === '#frame iframe' ? {contentDocument: {querySelector: () => ({parentElement: {querySelector: () => ({})}})}} : find(q));
+  const show = run(ctx, cut('drafting/draft-engine.js', '  function showDraftReport', '  // ---------- 결과보고: 계획서를 이어받아 작성'), 'showDraftReport');
+  show('가나', steps, []);
+  assert.match(ctx.overlay.innerHTML, /<h2>기록물철을 직접 골라 주세요<\/h2>/); assert.match(ctx.overlay.innerHTML, /data-act="fillBinder"/);
+  ctx.overlay.innerHTML = ''; show('가나', [{name: '제목', ok: true, detail: ''}, {name: '본문', ok: true, detail: ''}, {name: '임시저장', ok: true, detail: '', docId: '1'}], []);
+  assert.match(ctx.overlay.innerHTML, /<h2>임시저장했습니다<\/h2>/); assert.match(ctx.overlay.innerHTML, /3개 항목 확인 · 상신은 하지 않았습니다/);
+});

@@ -52,7 +52,7 @@ test('진단: 아직 쓰지 않은 항목은 이상 없음이나 확인할 것�
   const rows = [{name: '가', ok: true, detail: ''}, {name: '나', ok: false, detail: '<x>'}, {name: '다', ok: true, detail: '', wait: true}];
   vm.runInNewContext(cut('  function drawDiag() {', '  async function govUpdate()') + ';drawDiag()', {diagChecks: () => rows, esc, ic: () => '', $: () => el});
   assert.match(el.innerHTML, /확인할 것이 1건 있습니다/);
-  assert.match(el.innerHTML, /이상 없음 <b>1<\/b>/);
+  assert.match(el.innerHTML, /이상 없음 <b>1<\/b>/); assert.doesNotMatch(el.innerHTML, /<details/, '토글로 숨기지 않는다');
   assert.match(el.innerHTML, /아직 쓰지 않아 확인 전 <b>1<\/b>/);
   assert.match(el.innerHTML, /&lt;x>/);
 });

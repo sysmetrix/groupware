@@ -118,6 +118,7 @@
     S.apMore = {}; S.apPages = {}; S.apBusy = {}; S.apFail = {}; S.apQ = {}; S.apSrch = {}; S.apF = {}; S.apFD = {}; S.apFOpen = false;
   }
   function discardOldAccount() {
+    if (typeof progEnd === 'function') progEnd();
     if (typeof clearUserViews === 'function') clearUserViews();
     else { S.raw = null; S.a = null; resetApproval(); S.ovSub = null; S.apEpoch++; }
   }

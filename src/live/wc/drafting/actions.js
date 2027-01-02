@@ -17,6 +17,7 @@
   HOME_ACTS.goodsPickPlan = (el, v, e) => { goodsPickPlan(); };
   HOME_ACTS.goodsRun = (el, v, e) => { goodsRun(el.dataset.id); };
   HOME_ACTS.goodsSubmit = (el, v, e) => { goodsSubmit(); };
+  HOME_ACTS.fillBinder = (el, v, e) => { const b = draftPick; closeOverlay(); if (b && b === draftBinderBtn()) b.click(); else toast('기안 화면이 바뀌어 기록물철 찾기를 열지 못했습니다. 기안 창에서 직접 골라 주세요.'); };
   HOME_ACTS.selectPlanForResult = (el, v, e) => { startResultFromPlan(el.dataset.id); };
   // v1.76.1 임시저장한 문서 열기: 그 사이 결재·삭제되어 임시보관함에 없으면 그룹웨어의 '열람 권한이 없습니다' 창 대신 이유를 알린다
   // (2026-12-06 시험 문서를 지운 뒤 남아 있던 결과 창의 버튼을 눌러 권한 오류가 난 일).

@@ -3446,6 +3446,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(prefers-reduced-motion:no-preference){.wc .xc-lane.hl .xc-ln{opacity:1;background:repeating-linear-gradient(90deg,var(--dr) 0 6px,transparent 6px 11px);background-size:11px 2px;animation:xcFlow .9s linear infinite}@keyframes xcFlow{to{background-position:11px 0}}}
 @media(prefers-reduced-motion:reduce){.wc .xc-lane,.wc .xc-nd,.wc .xc-hub,.wc .xc-tab,.wc .xc-scr,.wc .xc-ln{transition:none}.wc .xc-nd:active,.wc .xc-hub:active,.wc .xc-tab:active{transform:none}}
 
+/* 자동 기입: 진행 창(.fil)과 결과 창(.dlg.fil)은 같은 자리·같은 폭이라 한 창이 바뀌는 것처럼 이어진다(core/overlays.js progShow) */
+#wc .fil{position:absolute;right:24px;bottom:24px;z-index:31;width:min(400px,calc(100% - 24px));max-height:min(80%,720px);padding:20px 22px;overflow:auto}
+#wc .fil h2{font-size:16px;margin:0 36px 2px 0}#wc .fil p{margin:0}#wc .fil.on{animation:none}#wc .fil.on>:is(h2,.muted,.acts,.fil-n,.box){animation:stIn .2s var(--e-out)}
+.wc .fil-l{max-height:46vh;overflow:auto;margin:8px 0 0;padding:0;list-style:none;font-size:13px;position:relative}
+.wc .fil-l li{display:flex;gap:10px;padding:4px 0;color:var(--muted)}.wc .fil-l b,.wc .fil-l :is(.ok,.bad,.cur){color:var(--fg)}.wc .fil-l .cur{font-weight:600}
+.wc .fil-l :is(.i,.spin){flex:none;width:16px;height:16px;margin:2px 0 0}.wc .fil-l .ok .i{color:var(--ok)}.wc .fil-l .bad .i{color:var(--hi)}.wc .fil-l small{display:block;font-size:12px;color:var(--fg-secondary);overflow-wrap:anywhere}
+.wc .fil-l .new.ok path{stroke-dasharray:24;animation:doneTick .28s var(--e-out)}
+#wc .fil .fil-n{margin:10px 0 0;font-size:13px;line-height:1.6;color:var(--fg-secondary);word-break:keep-all}
+.wc .fil-o{display:grid;grid-template-rows:0fr;animation:filOut .24s var(--e-out)}.wc .fil-o ul{min-height:0;margin:0;overflow:hidden}@keyframes filOut{from{grid-template-rows:1fr}}
+@media(prefers-reduced-motion:reduce){.wc .fil-o{display:none}.wc .fil *{animation:none!important}}
 /* 안내창(처음 안내·사용법·진단·데이터 관리): 결론 한 줄, 그림 하나, 나머지는 접기. 상자 대신 가는 선과 여백으로 나눈다. */
 #wc .dlg.gd{width:min(680px,95vw);max-height:90vh;padding:32px 36px 28px}
 #wc .gd h2{font-size:24px;letter-spacing:-.035em;margin:4px 40px 8px 0}#wc .gd h3{margin:26px 0 10px;font-size:14px}
@@ -3458,9 +3468,9 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .gd-lane em{padding:4px 0;border:1px solid var(--fg);border-radius:999px;font-size:13px;font-style:normal;font-weight:700;text-align:center;white-space:nowrap}
 .wc .gd-at{display:flex;gap:24px;margin:12px 0 0;padding:16px 0 0;border-top:1px solid var(--line);list-style:none}
 .wc .gd-at li:last-child{flex:1.45}.wc .gd-at li{flex:1;display:grid;align-content:start;gap:4px;font-size:13px;line-height:1.55}.wc .gd-at b{font-size:14px}.wc .gd-at span{color:var(--fg-secondary);word-break:keep-all}.wc .gd-at .i{width:20px;height:20px;margin-bottom:4px}
-.wc .gd-foot{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;position:sticky;bottom:-28px;margin:14px 0 -28px;padding:12px 0 24px;background:var(--card)}.wc .gd-foot .muted{flex:1 1 220px;word-break:keep-all}
+.wc .gd-foot{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;position:sticky;bottom:-30px;margin:14px 0 -28px;padding:12px 0 26px;background:var(--card)}.wc .gd-foot .muted{flex:1 1 220px;word-break:keep-all}
 .wc:has(.gd) .toast{top:8px;bottom:auto!important}
-.wc .gd details{border-top:1px solid var(--line);margin-top:16px;padding-top:14px;font-size:13px}.wc .gd summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}.wc .gd summary::after{content:"";width:6px;height:6px;margin:-4px 2px 0 auto;border:solid var(--muted);border-width:0 2px 2px 0;rotate:45deg}.wc .gd [open]>summary::after{rotate:225deg;margin-top:4px}.wc .gd details p{margin-top:8px;color:var(--fg-secondary);font-size:13px}
+.wc .gd-more{border-top:1px solid var(--line);margin-top:16px;padding-top:8px}#wc .gd-more p{margin:6px 0 0;color:var(--fg-secondary);font-size:13px}
 .wc .gd-bar{display:flex;gap:4px;margin:18px 0 6px}.wc .gd-bar i{flex:1;height:14px;border-radius:999px;background:var(--pri)}.wc .gd-bar .b{background:var(--hi)}.wc .gd-bar .w{background:none;box-shadow:inset 0 0 0 1px var(--line2)}
 .wc .gd-diag{list-style:none;margin:10px 0 0;padding:0}.wc .gd-diag li{display:grid;grid-template-columns:200px 1fr;gap:12px;padding:7px 0;font-size:13px}.wc .gd-diag span{color:var(--fg-secondary);overflow-wrap:anywhere}.wc .gd-diag.bad b{color:var(--hi-text)}
 #wc .dlg.help-dlg{width:min(860px,95vw)}
@@ -3473,7 +3483,7 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 .wc .help-key{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;min-height:30px;font-size:13px;line-height:1.4}.wc .help-key .k{display:flex;gap:4px}
 .wc .help-key kbd{min-width:22px;padding:2px 6px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:8px;background:var(--card);color:var(--fg);font-family:inherit;font-size:12px;font-weight:700;text-align:center;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.wc .gd-lane u{animation:gdGrow .5s var(--e-out) both;transform-origin:left}@keyframes gdGrow{from{transform:scaleX(0)}}}
-@media(max-width:640px){.wc .help-dlg .help-map,.wc .help-dlg .help-keygrid{grid-template-columns:1fr;gap:4px}#wc .dlg.gd,#wc .dlg.help-dlg{width:100%;padding:22px 20px}.wc .gd-lane{grid-template-columns:72px repeat(4,1fr) 78px;font-size:13px}.wc .gd-me,.wc .gd-lane em{margin-left:6px}.wc .gd-at{flex-direction:column;gap:12px}.wc .gd-at li{grid-template-columns:28px 1fr;gap:0}.wc .gd-at span{grid-column:2}.wc .gd-foot{bottom:-22px;margin-bottom:-22px;padding-bottom:18px}.wc .gd-diag li{grid-template-columns:1fr;gap:0}.wc .help-map{gap:16px}}
+@media(max-width:640px){.wc .help-dlg .help-map,.wc .help-dlg .help-keygrid{grid-template-columns:1fr;gap:4px}#wc .dlg.gd,#wc .dlg.help-dlg{width:100%;padding:22px 20px}.wc .gd-lane{grid-template-columns:72px repeat(4,1fr) 78px;font-size:13px}.wc .gd-me,.wc .gd-lane em{margin-left:6px}.wc .gd-at{flex-direction:column;gap:12px}.wc .gd-at li{grid-template-columns:28px 1fr;gap:0}.wc .gd-at span{grid-column:2}.wc .gd-foot{bottom:-24px;margin-bottom:-22px;padding-bottom:20px}.wc .gd-diag li{grid-template-columns:1fr;gap:0}.wc .help-map{gap:16px}}
 
 /* 근태 위쪽 두 카드를 한 줄 요약 띠로(v1.187): 상자 대신 가는 선 */
 .wc .att-sum{gap:0;margin:8px 0 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);align-items:stretch}

@@ -385,12 +385,12 @@
   function drawDiag() {
     const rows = diagChecks(), bad = rows.filter(r => !r.ok), wait = rows.filter(r => r.ok && r.wait), good = rows.filter(r => r.ok && !r.wait);
     const list = l => l.map(r => `<li><b>${esc(r.name)}</b><span>${esc(r.detail)}</span></li>`).join('');
-    const fold = (t, l) => l.length ? `<details><summary>${t} <b>${l.length}</b></summary><ul class="gd-diag">${list(l)}</ul></details>` : '';
+    const part = (t, l) => l.length ? `<h3>${t} <b>${l.length}</b></h3><ul class="gd-diag">${list(l)}</ul>` : '';
     $('#overlay').innerHTML = `<div class="modal" data-act="closeOverlay"><div class="dlg gd" data-stop="1" role="dialog" aria-label="진단">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
       <p class="gd-eye">진단</p><h2>${bad.length ? `확인할 것이 ${bad.length}건 있습니다` : '확인한 항목에 이상이 없습니다'}</h2>
       <div class="gd-bar" aria-hidden="true">${[...bad, ...good, ...wait].map(r => `<i class="${r.ok ? r.wait ? 'w' : '' : 'b'}"></i>`).join('')}</div>
-      ${bad.length ? `<ul class="gd-diag bad">${list(bad)}</ul>` : ''}${fold('이상 없음', good)}${fold('아직 쓰지 않아 확인 전', wait)}
+      ${bad.length ? `<ul class="gd-diag bad">${list(bad)}</ul>` : ''}${part('이상 없음', good)}${part('아직 쓰지 않아 확인 전', wait)}
       <p class="gd-cap">문제가 생기면 보고서를 복사해 담당자에게 전달하세요. 이메일·전화번호·사번은 자동으로 가려집니다.</p>
       <div class="acts">${typeof updBack === 'function' && updBack(updKnown()) ? '<button class="btn primary" data-act="updateNow">이전 버전으로 지금 바꾸기</button>' : ''}<button class="btn primary" data-act="govCopyDiag">진단 보고서 복사</button><button class="btn" data-act="govUpdate">업데이트 다시 확인</button><button class="btn" data-act="openData">데이터 관리</button></div></div></div>`;
   }

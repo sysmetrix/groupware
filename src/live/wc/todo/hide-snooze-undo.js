@@ -206,7 +206,23 @@
     if (el.classList.contains('is-on')) return;
     el.classList.add('is-on');
     const row = el.closest('.row,.td-row'); if (row) row.classList.add('is-leaving');
-    return new Promise(res => setTimeout(() => res(run()), 220));
+    return new Promise(res => setTimeout(() => { const stop = row && typeof doneSlide === 'function' && doneSlide(row), out = run(); if (stop) Promise.resolve(out).catch(() => {}).then(() => setTimeout(stop, 100)); res(out); }, 220));
+  }
+  // 완료한 줄이 목록에서 실제로 빠진 순간, 아래 줄이 그 자리로 미끄러져 올라온다. 저장하지 못해 줄이 남으면 아무것도 움직이지 않는다.
+  function doneSlide(row) {
+    const main = $('#main'), view = S.view;
+    const key = el => { if (/^H/.test(el.tagName)) return el.textContent.replace(/\d+/g, ''); const x = el.dataset.k ? el : el.querySelector('[data-id]') || el.querySelector('[data-k]'); return x ? x.dataset.k || x.dataset.id : ''; };
+    const rows = () => [...main.querySelectorAll('.row,.td-row,h2,h3')], top = el => el.getBoundingClientRect().top + main.scrollTop * uiZoom();
+    const me = key(row), was = new Map(rows().map(el => [key(el), top(el)]));
+    if (!me) return;
+    const ob = new MutationObserver(() => {
+      const now = rows();
+      if (S.view === view && now.some(el => key(el) === me)) return;
+      ob.disconnect();
+      if (S.view === view) for (const [el, d] of now.map(el => [el, (was.get(key(el)) - top(el)) / uiZoom()])) if (d > 0) el.animate([{transform: `translateY(${d}px)`}, {transform: 'none'}], {duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)'});
+    });
+    ob.observe(main, {childList: true, subtree: true});
+    return () => ob.disconnect(); // 처리가 끝나면 그만 본다(그 뒤에 거르기를 바꿔 줄이 빠져도 움직이지 않게)
   }
   function doneSyncAdd(keys) {
     if (!(typeof todoGwOk === 'function' && todoGwOk())) return false;
