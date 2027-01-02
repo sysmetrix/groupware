@@ -105,6 +105,7 @@
     };
     const [H, B, T] = G;
     let made = null, idx = -1, ready = false;
+    if (typeof progShow === 'function') progShow('지출결의서를 쓰고 있습니다', ['지난 결의서', '결의서 복사', '예산과목', '결제수단', '집행용도', '예산과목비고', '복사된 채주 정리', ...(res.cards.length ? ['카드 연결'] : []), '금액', ...(res.trans.length ? ['계좌이체 채주'] : ['결재양식', '전자결재 창', '제목', '기안 본문', '기록물철', '결재라인', '참조문서', '결재 직전'])], steps);
     try {
       // 0) 사내 매뉴얼 안내창은 닫는다(취소)
       for (const c of [...d.querySelectorAll('[class*="OBTConfirm"]')].filter(x => vis(x) && /매뉴얼/.test(x.innerText || ''))) btnTxt(c, '취소')?.click();
@@ -257,9 +258,9 @@
     } catch (err) {
       const msg = String((err && err.message) || err);
       if (!steps.length || steps[steps.length - 1].ok) step('중단', false, msg, {keep: 1});
-    } finally { if (AUTO.tok === tok) AUTO.running = false; end(outcome); }
+    } finally { if (AUTO.tok === tok) AUTO.running = false; if (typeof progEnd === 'function') progEnd(steps, 1500); end(outcome); }
     if (made) step('결의서', true, `오늘 결의서 순번 ${made.gisuSq}(결의대기). 결재 창을 [결재] 없이 닫으면 그대로 남으니, 필요 없으면 결의서입력에서 지우세요`, {keep: 1});
-    steps.push({name: '안전장치', keep: 1, ok: !AUTO.blocked.length, detail: AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : '[결재]는 누르지 않았습니다(결재 창에서 직접 누르세요)'});
+    steps.push({name: '안전장치', keep: 1, ok: !AUTO.blocked.length, detail: AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : steps.some(s => s.name === '전자결재 창' && s.ok) ? '[결재]는 누르지 않았습니다(결재 창에서 직접 누르세요)' : '[결재]는 누르지 않았습니다. 결재 창은 확인되지 않았습니다'});
     showDraftReport(`지출결의서: ${title}`, steps, ready ? ['열려 있는 결재 창(별도 창)에서 확인한 뒤 [결재]를 누르면 상신됩니다.', '붙임 파일(지급관련서류·영수증 등)은 자동으로 첨부하지 않았습니다. 결재 전에 첨부하세요.'] : []);
   }
 

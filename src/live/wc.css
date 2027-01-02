@@ -3446,6 +3446,16 @@ input[type=date],select.inp{color-scheme:light;font-family:inherit}
 @media(prefers-reduced-motion:no-preference){.wc .xc-lane.hl .xc-ln{opacity:1;background:repeating-linear-gradient(90deg,var(--dr) 0 6px,transparent 6px 11px);background-size:11px 2px;animation:xcFlow .9s linear infinite}@keyframes xcFlow{to{background-position:11px 0}}}
 @media(prefers-reduced-motion:reduce){.wc .xc-lane,.wc .xc-nd,.wc .xc-hub,.wc .xc-tab,.wc .xc-scr,.wc .xc-ln{transition:none}.wc .xc-nd:active,.wc .xc-hub:active,.wc .xc-tab:active{transform:none}}
 
+/* 자동 기입: 진행 창(.fil)과 결과 창(.dlg.fil)은 같은 자리·같은 폭이라 한 창이 바뀌는 것처럼 이어진다(core/overlays.js progShow) */
+#wc .fil{position:absolute;right:24px;bottom:24px;z-index:31;width:min(400px,calc(100% - 24px));max-height:min(80%,720px);padding:20px 22px;overflow:auto}
+#wc .fil h2{font-size:16px;margin:0 36px 2px 0}#wc .fil p{margin:0}#wc .fil.on{animation:none}#wc .fil.on>:is(h2,.muted,.acts,details,.box){animation:stIn .2s var(--e-out)}
+.wc .fil-l{max-height:46vh;overflow:auto;margin:8px 0 0;padding:0;list-style:none;font-size:13px;position:relative}
+.wc .fil-l li{display:flex;gap:10px;padding:4px 0;color:var(--muted)}.wc .fil-l b,.wc .fil-l :is(.ok,.bad,.cur){color:var(--fg)}.wc .fil-l .cur{font-weight:600}
+.wc .fil-l :is(.i,.spin){flex:none;width:16px;height:16px;margin:2px 0 0}.wc .fil-l .ok .i{color:var(--ok)}.wc .fil-l .bad .i{color:var(--hi)}.wc .fil-l small{display:block;font-size:12px;color:var(--fg-secondary);overflow-wrap:anywhere}
+.wc .fil-l .new.ok path{stroke-dasharray:24;animation:doneTick .28s var(--e-out)}
+.wc .fil details{margin-top:8px;font-size:13px}.wc .fil summary{cursor:pointer;color:var(--fg-secondary)}
+.wc .fil-o{display:grid;grid-template-rows:0fr;animation:filOut .24s var(--e-out)}.wc .fil-o ul{min-height:0;margin:0;overflow:hidden}@keyframes filOut{from{grid-template-rows:1fr}}
+@media(prefers-reduced-motion:reduce){.wc .fil-o{display:none}.wc .fil *{animation:none!important}}
 /* 안내창(처음 안내·사용법·진단·데이터 관리): 결론 한 줄, 그림 하나, 나머지는 접기. 상자 대신 가는 선과 여백으로 나눈다. */
 #wc .dlg.gd{width:min(680px,95vw);max-height:90vh;padding:32px 36px 28px}
 #wc .gd h2{font-size:24px;letter-spacing:-.035em;margin:4px 40px 8px 0}#wc .gd h3{margin:26px 0 10px;font-size:14px}

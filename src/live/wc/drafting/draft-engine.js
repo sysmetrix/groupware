@@ -410,6 +410,7 @@
       if (!live()) { halted = true; return; }
       if (allDlgs(d).length) { allDlgs(d).forEach(x => btnIn(x, /^(취소|닫기)$/)?.click()); await wait(500); if (allDlgs(d).length) halted = true; }
     };
+    if (typeof progShow === 'function') progShow('기안을 채우고 있습니다', ['제목', '공개·긴급·보안·문서구분', ...(m.binder ? ['기록물철'] : []), '결재라인', ...(spec.body ? ['본문'] : []), ...(spec.table ? [spec.table.name || '표'] : []), ...(spec.cells && spec.cells.length ? [spec.cellsName || '표 칸'] : []), ...(spec.ref ? ['참조문서'] : []), ...(spec.attach && spec.attach.length ? ['붙임 파일'] : []), ...(spec.tempSave !== false ? ['임시저장'] : [])], steps);
     try {
     await run('제목', async () => {
       const inp = d.querySelector(GW_SEL.draftTitle);
@@ -444,7 +445,7 @@
       if (!halted && !AUTO.blocked.length && steps.every(s => s.ok)) await run('임시저장', guard => tempSaveDoc(d, () => !f.isConnected || f.contentDocument !== d, spec.title, guard, spec.attach ? spec.attach.length : 0));
       else steps.push({name: '임시저장', keep: 1, ok: false, detail: '확인이 필요한 항목이 있어 임시저장하지 않았습니다. 기안 창에서 고친 뒤 직접 임시저장하세요.'});
     }
-    } finally { if (AUTO.tok === tok) AUTO.running = false; }
+    } finally { if (AUTO.tok === tok) AUTO.running = false; if (typeof progEnd === 'function') progEnd(steps, 1500); }
     const saved = steps.some(s => s.name === '임시저장' && s.ok);
     steps.push({name: '안전장치', keep: 1, ok: AUTO.blocked.length === 0, detail: AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 버튼 클릭을 차단했습니다(상신·저장은 하지 않았습니다)` : saved ? '상신·결재는 하지 않았습니다(임시저장까지만)' : '상신·결재·삭제는 하지 않았습니다'});
     return steps;
@@ -452,6 +453,7 @@
 
   function showDraftReport(title, steps, notes = []) {
     if (typeof markPaneDirty === 'function') { const pf = $('#frame iframe'); if (pf) markPaneDirty(pf); }
+    const was = typeof progEnd === 'function' ? progEnd(steps) : '';
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
     const bodyStep = steps.find(s => s.name === '본문') || steps.find(s => s.isBody); // 표 양식(물품매입 등)은 칸 채우기가 본문이다
     const bodyFilled = !!(bodyStep && bodyStep.ok); // 본문을 실제로 넣고 다시 읽어 일치한 경우만
@@ -463,24 +465,25 @@
       if (steps.some(s => s.name === '기록물철' && !s.ok)) notes = notes.filter(n => !/기록물철은/.test(n));
     }
     const saved = steps.find(s => s.name === '임시저장' && s.ok && s.docId);
-    const head = !got ? (fill.length ? '자동 기입을 확인하지 못했습니다' : '자동 기입하지 못했습니다') : bad ? '자동 기입 결과 (확인이 필요한 항목이 있습니다)' : saved ? '작성 완료 · 임시저장했습니다 (결재 전 확인)' : bodyFilled ? '자동 기입 완료 · 상신 전 확인 단계' : '초안 틀만 입력했습니다';
+    const main = steps.filter(s => !s.ok && !s.keep), pick = draftPick = main.length === 1 && main[0].name === '기록물철' ? draftBinderBtn() : null;
+    const head = !got ? (fill.length ? '자동 기입을 확인하지 못했습니다' : '자동 기입하지 못했습니다') : bad ? pick ? '기록물철을 직접 골라 주세요' : main.length === 1 ? `${main[0].name} 확인이 필요합니다` : `직접 확인할 항목이 ${main.length || bad}개 있습니다` : saved ? '임시저장했습니다' : bodyFilled ? '자동 기입 완료 · 상신 전 확인 단계' : '초안 틀만 입력했습니다';
     const summary = !got ? (fill.length ? '기안에 채운 칸을 확인하지 못했습니다. 화면을 확인하세요.' : '기안을 채우지 못했습니다.') : bad ? `${got}/${fill.length}개 항목 자동 기입, ${bad}개는 직접 확인이 필요합니다.` : bodyFilled ? `${got}개 항목을 지난 결재문서 패턴대로 기입하고 다시 읽어 확인했습니다.` : `${got}개 항목(본문 제외)을 기입했습니다. ${frameOnly}`;
     const rec = logActionRecord({command: title, type: '기안', target: title, summary, steps: steps.map(s => `${s.ok ? '✓' : '✗'} ${s.name}: ${s.detail}`), status: !got ? 'error' : bad ? 'partial' : 'success', verified: !bad, details: notes.join(' / ')});
     if (typeof overlayYield === 'function' && overlayYield(summary + (got && bad && !bodyFilled ? ' 본문은 직접 확인하세요.' : '') + (saved ? ' 임시저장했습니다. 임시보관문서에서 확인한 뒤 결재하세요.' : ' 상신하지 않았습니다.'), rec)) return;
     S.paletteOpen = true; // Esc·바깥 클릭으로 닫히게
-    $('#overlay').innerHTML = `
-      <div class="modal peek">
-        <div class="dlg" data-stop="1" style="width:min(620px,94vw);padding:20px 24px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none" role="dialog" aria-label="자동 기입 결과">
+    $('#overlay').innerHTML = `<div class="modal peek"><div class="dlg fil${was ? ' on' : ''}" data-stop="1" role="dialog" aria-label="자동 기입 결과">
           <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-          <h2 class="u-m-0-0-4px u-fs-16px">${esc(head)}</h2>
-          <div class="muted u-mb-10px">${esc(title)}<br>${esc(summary)}</div>
-          ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted u-fs-13px">${esc(s.detail)}</div></div></div>`).join('')}
+          <h2>${esc(head)}</h2>
+          <div class="muted u-mb-10px">${esc(title)}<br>${esc(saved && !bad ? `${got}개 항목 확인 · 상신은 하지 않았습니다` : summary)}</div>${was}
+          ${fillSteps(steps)}
           ${got && !bodyFilled ? `<div class="box warn u-mt-10px"><b>${esc(frameOnly)}</b></div>` : ''}
           ${notes.length ? `<div class="box warn u-mt-10px">${notes.map(esc).join('<br>')}</div>` : ''}
-          <div class="acts u-mt-12px u-jc-flex-end">${saved ? `<button class="btn sm primary" data-act="openTempDoc" data-id="${esc(saved.docId)}" data-url="${esc(draftTempUrl(saved.docId))}" data-title="임시저장 문서: ${esc(title)}">${ic('ext')}저장한 문서 열어 확인</button><button class="btn sm" data-act="closeHelp">닫기</button>` : '<button class="btn sm primary" data-act="closeHelp">확인하고 계속 작성</button>'}</div>
-        </div>
-      </div>`;
+          <div class="acts u-mt-12px">${saved ? `<button class="btn sm primary" data-act="openTempDoc" data-id="${esc(saved.docId)}" data-url="${esc(draftTempUrl(saved.docId))}" data-title="임시저장 문서: ${esc(title)}">${ic('ext')}저장한 문서 열어 확인</button><button class="btn sm" data-act="closeHelp">닫기</button>` : `${pick ? '<button class="btn sm primary" data-act="fillBinder">기록물철 고르기</button>' : ''}<button class="btn sm${pick ? '' : ' primary'}" data-act="closeHelp">확인하고 계속 작성</button>`}</div>
+        </div></div>`;
   }
+  let draftPick = null; // 결과 창의 [기록물철 고르기]가 누를 단추. 그 기안 창의 것만 누르고, 화면이 바뀌었으면 누르지 않는다(drafting/actions.js)
+  // 열려 있는 기안 창의 기록물철 찾기 단추(없거나 다른 화면이면 null)
+  function draftBinderBtn() { try { return $('#frame iframe').contentDocument.querySelector(GW_SEL.binderInput).parentElement.querySelector('button'); } catch { return null; } }
 
 
   // ---------- 결과보고: 계획서를 이어받아 작성 ----------

@@ -460,6 +460,7 @@
       return tp().map(i => i.value).join() === want.join();
     };
     let submitAttempted = false, submitVerified = false, popupOpened = false, binderVerified = false, pop = null, pd = null, knownSubIds = null; // null = 상신 전 목록을 읽지 못함
+    if (typeof progShow === 'function') progShow('근태 신청서를 쓰고 있습니다', ['양식 열기', ...({trip: ['출장구분', '출장기간', ...(spec.time ? ['시작/종료시간'] : []), '교통수단', '방문처', '출장목적', '업무내용', '일별 업무계획 등록'], leave: ['휴가구분', '휴가기간', ...(spec.time ? ['시작/종료시간'] : []), '비고(사유)'], swap: ['신청구분', '대체방식', '시작/종료시간', '사유']}[spec.type] || ['신청구분', '근무일', '근무구분', '비고(사유)', '근무 시간']), '신청완료', '전자결재 팝업', '기록물철', ...(spec.type === 'swap' ? [] : ['결재 본문'])], steps);
     try {
       // 1) 양식 카드 열기
       // 카드는 화면이 막 뜬 직후엔 눌러도 반응이 없을 때가 있어 몇 번 다시 누른다
@@ -544,7 +545,7 @@
       step('신청완료', false, '신청완료를 시도했습니다. 결과가 불확실하면 재시도 전에 그룹웨어에서 확인하세요', 1);
       try { AUTO.allow = true; submit.click(); } finally { AUTO.allow = false; }
       submitVerified = !!(await waitFor(() => live() && leaf(d, '상신정보') && btn('결재상신'), 8000, 60));
-      Object.assign(steps[steps.length - 1], {ok: submitVerified, detail: submitVerified ? '상신정보와 결재상신 버튼을 확인했습니다' : '신청완료 결과를 확인하지 못했습니다. 중복 방지를 위해 다시 시도하지 말고 그룹웨어에서 확인하세요'});
+      Object.assign(steps[steps.length - 1], {ok: submitVerified, detail: submitVerified ? '상신정보와 결재상신 버튼을 확인했습니다' : '신청완료 결과를 확인하지 못했습니다. 중복 방지를 위해 다시 시도하지 말고 그룹웨어에서 확인하세요'}); steps.push(); // 진행 창에 바뀐 결과를 바로 보인다
       if (!submitVerified) throw new Error('신청 반영 여부 미확인');
       assertLive();
       if (spec.type === 'swap' && (typeof attSwapTitle !== 'function' || !(await attSwapTitle({spec, step, rowInputs, type})))) throw new Error('제목 입력을 확인하지 못해 결재상신을 누르지 않았습니다');
@@ -573,9 +574,9 @@
       }
       if (binderVerified) { try { pop.focus(); } catch {} }
     } catch (e) { step('중단', false, e.message, 1); }
-    finally { AUTO.running = false; if (popupOpened && pop && owner === currentKey && owner === getUserKey() && typeof attWatchApprovalPopup === 'function') attWatchApprovalPopup(pop, pd, spec, knownSubIds); if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }
+    finally { AUTO.running = false; if (typeof progEnd === 'function') progEnd(steps, 1500); if (popupOpened && pop && owner === currentKey && owner === getUserKey() && typeof attWatchApprovalPopup === 'function') attWatchApprovalPopup(pop, pd, spec, knownSubIds); if (live()) { try { const done = [...d.querySelectorAll('button')].find(x => /신청완료/.test(x.textContent || '')); if (done) done.scrollIntoView({block: 'center', inline: 'nearest'}); } catch {} if (typeof markPaneDirty === 'function') markPaneDirty(f, url); } }
     if (owner !== currentKey || owner !== getUserKey()) return {status: 'failed', submitAttempted: steps.some(s => s.name === '신청완료')}; // 계정이 바뀌었으면 앞 사람의 값을 기록·화면에 남기지 않는다
-    step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : popupOpened ? '최종 결재는 누르지 않았습니다. 열린 전자결재 팝업에서 확인한 뒤 [결재]를 누르세요' : '최종 결재는 누르지 않았습니다. 전자결재 팝업에서 직접 확인하세요', 1);
+    step('안전장치', AUTO.blocked.length === 0, AUTO.blocked.length ? `자동 실행 중 ${AUTO.blocked.join(', ')} 클릭을 막았습니다` : popupOpened ? '최종 결재는 누르지 않았습니다. 열린 전자결재 팝업에서 확인한 뒤 [결재]를 누르세요' : '최종 결재는 누르지 않았습니다. 전자결재 팝업은 확인되지 않았습니다', 1);
     const bad = steps.filter(s => !s.ok).length, fill = steps.filter(s => !s.keep), got = fill.filter(s => s.ok).length;
     const submitAttemptedResult = steps.some(s => s.name === '신청완료');
     const submitVerifiedResult = steps.some(s => s.name === '신청완료' && s.ok);
@@ -585,15 +586,14 @@
     const summary = (!got ? (fill.length ? '신청서에 채운 칸을 확인하지 못했습니다. 화면을 확인하세요.' : '신청서를 채우지 못했습니다.') : stop ? `도중에 멈췄습니다. ${got}개 항목을 넣었고 나머지는 확인하지 못했습니다.` : `${got}/${fill.length} 항목을 채웠습니다${bad ? `(${bad}개 확인 필요)` : ''}.`) + (submitAttemptedResult ? (submitVerifiedResult ? ' 신청완료 화면을 확인했습니다.' : ' 신청 반영 여부는 미확인입니다. 재시도 전에 확인하세요.') : ' 신청완료는 누르지 않았습니다.') + (popupOpenedResult ? ' 최종 결재는 열린 전자결재 팝업에서 확인한 뒤 직접 누르세요.' : ' 결재 팝업은 확인되지 않았습니다.');
     const rec = logActionRecord({command: `근태신청 준비: ${ATT_FORM[spec.type]}`, type: '근태', target: `${spec.from} ${spec.kind || ''}`, summary, steps: steps.map(s => `${s.ok ? '✓' : '✗'} ${s.name}: ${s.detail}`), status: !got ? 'error' : bad || !submitVerifiedResult || !popupOpenedResult || !binderVerifiedResult ? 'partial' : 'success', verified: !bad && submitVerifiedResult && popupOpenedResult && binderVerifiedResult});
     const out = {status: !got ? 'failed' : bad || !submitVerifiedResult || !popupOpenedResult || !binderVerifiedResult ? 'partial' : 'success', total: fill.length, failed: bad, submitAttempted: submitAttemptedResult, submitVerified: submitVerifiedResult, popupOpened: popupOpenedResult, binderVerified: binderVerifiedResult};
-    if (typeof overlayYield === 'function' && overlayYield(summary, rec)) return out;
+    const was = typeof progEnd === 'function' ? progEnd(steps) : ''; if (typeof overlayYield === 'function' && overlayYield(summary, rec)) return out;
     // 신청이 반영된 출장만 차량 예약으로 잇는다(대중교통·자가용을 고른 출장은 빼고). 예약은 자원 예약 화면에서 사용자가 누른다.
     const tripCar = spec.type === 'trip' && submitVerifiedResult && spec.time && !/대중교통|자가용/.test(spec.transport || '') && allowed('resource');
     S.paletteOpen = true;
-    $('#overlay').innerHTML = `<div class="modal peek"><div class="dlg" data-stop="1" style="width:min(560px,94vw);padding:20px 24px;position:absolute;right:24px;bottom:24px;top:auto;left:auto;transform:none" role="dialog" aria-label="근태신청 준비 결과">
+    $('#overlay').innerHTML = `<div class="modal peek"><div class="dlg fil${was ? ' on' : ''}" data-stop="1" role="dialog" aria-label="근태신청 준비 결과">
       <button class="btn icon ghost x" data-act="closeHelp" aria-label="닫기">${ic('x')}</button>
-      <h2 class="u-m-0-0-4px u-fs-16px">${!got ? (fill.length ? '입력을 확인하지 못했습니다' : '신청서를 채우지 못했습니다') : bad ? '신청서를 일부 채웠습니다 (확인 필요)' : '전자결재 팝업에서 최종 확인'}</h2>
-      <div class="muted u-mb-8px">${esc(ATT_FORM[spec.type])} · ${esc(spec.from)}${spec.to && spec.to !== spec.from ? ' ~ ' + esc(spec.to) : ''}${spec.time ? ' · ' + hm(spec.time.s) + '~' + hm(spec.time.e) : ''}<br>${esc(summary)}</div>
-      ${steps.map(s => `<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${s.ok ? 'var(--ok)' : 'var(--hi)'};width:18px">${s.ok ? '✓' : '✗'}</b><div><b>${esc(s.name)}</b><div class="muted u-fs-13px">${esc(s.detail)}</div></div></div>`).join('')}
-      <div class="acts u-mt-12px u-jc-flex-end">${tripCar ? `<button class="btn sm" data-act="attTripReserve" data-v="${esc(spec.from.replace(/-/g, ''))}" data-s="${esc(hm(spec.time.s))}" data-e="${esc(hm(spec.time.e))}">${spec.to !== spec.from ? '첫날 ' : ''}이 시간으로 차량 예약</button>` : ''}${['leave', 'trip'].includes(spec.type) && submitVerifiedResult ? '<button class="btn sm" data-act="attAbsence">부재설정 열기</button>' : ''}${typeof attReopenBtn === 'function' ? attReopenBtn(spec, out) : ''}<button class="btn sm primary" data-act="closeHelp">확인하고 계속</button></div></div></div>`;
+      <h2>${!got ? (fill.length ? '입력을 확인하지 못했습니다' : '신청서를 채우지 못했습니다') : bad ? '신청서를 일부 채웠습니다 (확인 필요)' : '전자결재 팝업에서 최종 확인'}</h2>
+      <div class="muted u-mb-8px">${esc(ATT_FORM[spec.type])} · ${esc(spec.from)}${spec.to && spec.to !== spec.from ? ' ~ ' + esc(spec.to) : ''}${spec.time ? ' · ' + hm(spec.time.s) + '~' + hm(spec.time.e) : ''}<br>${esc(summary)}</div>${was}${fillSteps(steps)}
+      <div class="acts u-mt-12px">${tripCar ? `<button class="btn sm" data-act="attTripReserve" data-v="${esc(spec.from.replace(/-/g, ''))}" data-s="${esc(hm(spec.time.s))}" data-e="${esc(hm(spec.time.e))}">${spec.to !== spec.from ? '첫날 ' : ''}이 시간으로 차량 예약</button>` : ''}${['leave', 'trip'].includes(spec.type) && submitVerifiedResult ? '<button class="btn sm" data-act="attAbsence">부재설정 열기</button>' : ''}${typeof attReopenBtn === 'function' ? attReopenBtn(spec, out) : ''}<button class="btn sm primary" data-act="closeHelp">확인하고 계속</button></div></div></div>`;
     return out;
   }

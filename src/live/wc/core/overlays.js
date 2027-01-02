@@ -428,6 +428,40 @@
     if (typeof toast === 'function') { toast(`${what} 결과는 자동화 작업 내역에 있습니다.`); root.querySelector('.toast')?.insertAdjacentHTML('beforeend', '<button data-act="openHistory">결과 보기</button>'); }
     return true;
   }
+  // 자동 기입 진행 창. 그룹웨어에 입력하는 동안 초점을 뺏지 않게 대화상자(#overlay)와 따로 띄우고, 끝나면 같은 자리의 결과 창이 이어받는다.
+  // plan: 할 단계 이름(순서대로), steps: 기입 코드가 끝난 단계를 넣는 배열. 끝난 것만 체크하고 퍼센트는 짐작하지 않는다.
+  let progEl = null, progTimer = 0;
+  function progShow(title, plan, steps) { try { progOpen(title, plan, steps); } catch { progEnd(); } } // 진행 창을 띄우지 못해도 기입은 그대로 한다
+  function progOpen(title, plan, steps) {
+    progEnd();
+    const el = progEl = document.createElement('div'), push = steps.push;
+    el.steps = steps;
+    el.className = 'dlg fil';
+    el.innerHTML = `<h2>${esc(title)}</h2><p class="muted" role="status"></p><ul class="fil-l"></ul>`;
+    const draw = () => {
+      const last = steps[steps.length - 1], at = plan.findLastIndex(n => steps.some(s => s.name === n)), names = [...new Set([...steps.map(s => s.name), ...plan.slice(at + 1)])];
+      const cur = last && last.name === '중단' ? '' : last && last.name === '신청완료' && !last.ok ? last.name : plan[at + 1], list = el.querySelector('ul'); // 신청완료는 누른 뒤 결과를 확인할 때까지 진행 중이다
+      const state = x => { const mine = steps.filter(s => s.name === x); return x === cur ? 'cur' : !mine.length ? '' : mine.every(s => s.ok) ? 'ok' : 'bad'; };
+      list.innerHTML = names.map(x => `<li class="${esc(state(x))}${last && last.name === x ? ' new' : ''}">${x === cur ? '<span class="spin"></span>' : ic(state(x) === 'bad' ? 'alert' : state(x) ? 'check' : 'more')}${esc(x)}</li>`).join('');
+      el.querySelector('p').textContent = `${names.filter(x => state(x) && x !== cur).length} / ${names.length}${cur ? ' · ' + cur : ''}`;
+      const c = list.querySelector('.cur'); if (c) list.scrollTop = c.offsetTop - list.clientHeight / 2;
+    };
+    Object.defineProperty(steps, 'push', {value: (...x) => { const n = push.apply(steps, x); try { draw(); } catch {} return n; }});
+    wcEl.append(el); draw();
+  }
+  /** 진행 창을 치운다. 결과 창에 넣어 접히며 사라질 마지막 목록을 돌려준다. steps를 주면 그 기입이 띄운 창일 때만, ms를 주면 결과 창이 이어받지 않을 때만 그 뒤에 치운다. */
+  function progEnd(steps, ms) {
+    if (!progEl || steps && progEl.steps !== steps) return '';
+    clearTimeout(progTimer);
+    if (ms) { progTimer = setTimeout(() => progEnd(steps), ms); return ''; }
+    const html = progEl.querySelector('ul').outerHTML; progEl.remove(); progEl = null;
+    return `<div class="fil-o" aria-hidden="true">${html}</div>`;
+  }
+  // 결과 목록: 확인이 필요한 것과 사용자가 할 일이 적힌 것은 늘 보이고, 나머지 확인한 항목은 접는다.
+  function fillSteps(steps) {
+    const todo = s => !s.ok || /세요|못/.test(s.detail), li = s => `<li class="${s.ok ? todo(s) ? '' : 'ok' : 'bad'}">${ic(s.ok ? 'check' : 'alert')}<div><b>${esc(s.name)}</b><small>${esc(s.detail)}</small></div></li>`, ok = steps.filter(s => !todo(s));
+    return `<ul class="fil-l">${steps.filter(todo).sort((a, b) => !!a.ok - !!b.ok).map(li).join('')}</ul>${ok.length ? `<details><summary>나머지 단계 <b>${ok.length}</b></summary><ul class="fil-l">${ok.map(li).join('')}</ul></details>` : ''}`;
+  }
   // v1.177 내 카드: 고른 칸 표시만 옮기고(다시 그리지 않아 미끄러지는 움직임이 보인다) 값 글자를 맞춘다.
   function acctSegSync() {
     const pop = $('#overlay .acct-pop'); if (!pop) return;
