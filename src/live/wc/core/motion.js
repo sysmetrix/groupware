@@ -18,7 +18,7 @@
   document.addEventListener('pointerdown', () => { motionByKey = false; }, bootListenerOptions(true));
   // 달력을 넘긴 방향으로 20px 들어온다. 움직이는 사이 다시 그려지면 새 요소가 그 자리부터 이어서 움직인다.
   let motionGo = null;
-  function motionSlide(sel, n) { if (!n || motionByKey || motionOff()) return; motionGo = {sel, n: Math.sign(n), at: 0, el: null}; motionStep(); }
+  function motionSlide(sel, n) { motionGo = null; if (!n || motionByKey || motionOff()) return; motionGo = {sel, n: Math.sign(n), at: 0, el: null}; motionStep(); }
   function motionStep() {
     const g = motionGo, el = g && $(g.sel), now = performance.now();
     if (!g || g.at && now - g.at > 200) { motionGo = null; return; }

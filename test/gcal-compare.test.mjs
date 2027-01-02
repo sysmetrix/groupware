@@ -55,10 +55,10 @@ test('예약 단추: 누른 자리에서 진행과 결과를 보이고, 잠깐 �
   }
 });
 test('예약 단추: 기다리는 사이 날짜나 자원을 바꿨으면 앞 예약의 결과를 단추에 붙이지 않는다',async()=>{
-  for (const change of [s=>{s.date='20261116';},s=>{s.sel='r2';},s=>{s.rev++;}]) {
+  for (const change of [s=>{s.date='20261116';},s=>{s.sel='r2';},s=>{s.rev++;},s=>{s.form.start='13:00';s.form.end='14:00';},s=>{s.form.desc='고친 내용';}]) {
     const h=setup({ok:true}); h.s.list.push({resSeq:'r2',name:'Room'}); vm.runInContext('this.busy=resBtnBusy;',h.c);
     const pending=h.resBook({isTrusted:true}); change(h.s); h.finish(); await pending;
-    assert.equal(h.c.busy(h.s),false); assert.match(h.s.done.text,/2026-11-15/,'결과 글에는 예약한 날짜가 그대로 적힌다');
+    const now=JSON.stringify(h.s.form); assert.equal(h.c.busy(h.s),false); if(/13:00|고친/.test(now)) assert.match(now,/original/,'새로 적은 값을 지우지 않는다'); assert.match(h.s.done.text,/2026-11-15/,'결과 글에는 예약한 날짜가 그대로 적힌다');
   }
   const h=setup({ok:true}), pending=h.resBook({isTrusted:true}); h.finish();
   h.c.GW.resourceBookings=async()=>{h.s.done=null;return [];}; await pending; assert.equal(h.s.done,null,'다시 읽는 사이 지운 결과를 되살리지 않는다');

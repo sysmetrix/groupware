@@ -30,6 +30,8 @@ test('달력은 넘긴 방향에서 들어오고, 움직이는 사이 다시 그
 test('키보드로 넘기거나 제자리면 움직이지 않고, 다시 마우스를 쓰면 움직인다', () => {
   const w = world();
   w.keys.keydown(); w.motionSlide('#cal', 1); assert.equal(w.moves.length, 0);
+  const k = world(); k.motionSlide('#cal', 1); k.keys.keydown(); k.motionSlide('#cal', 1); k.dom.el = k.make('키보드로 넘긴 달'); k.motionStep();
+  assert.equal(k.moves.length, 1, '마우스로 넘긴 움직임이 키보드로 넘긴 달에 이어지지 않는다');
   w.keys.pointerdown(); w.motionSlide('#cal', 0); assert.equal(w.moves.length, 0);
   w.motionSlide('#cal', 1); assert.equal(w.moves.length, 1);
   const r = world({off: true}); r.motionSlide('#cal', 1); assert.equal(r.moves.length, 0, '움직임 줄이기');

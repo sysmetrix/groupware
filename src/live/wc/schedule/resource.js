@@ -367,10 +367,12 @@
       outcome = out.identityVerified === true ? 'done' : 'unsure';
       if (S.res !== s || !resOwnerValid(owner)) return;
       const appr = !!out.needsApproval;
-      s.done = {head: appr ? '예약을 신청했습니다(승인 대기).' : '예약했습니다.', text: `${sel.name} ${when} “${p.title}”`, appr, btn: s.rev === submittedRev && s.sel === p.resSeq && s.date === p.date ? 2 : 0}; // 기다리는 사이 자원·날짜·예약명을 바꿨으면 단추에는 붙이지 않고 아래 글로만 알린다
+      // 기다리는 사이 자원·날짜·칸을 바꿨으면 새로 적은 것이다: 단추에 앞 결과를 붙이지 않고(아래 글로만 알린다) 적은 값도 지우지 않는다
+      const kept = s.rev === submittedRev && s.sel === p.resSeq && s.date === p.date && ['title', 'start', 'end', 'desc'].every(k => String(s.form[k] || '').trim() === String(p[k] || '')) && (!period || ['sd', 'st', 'ed', 'et'].every(k => s.pform[k] === p[k]));
+      s.done = {head: appr ? '예약을 신청했습니다(승인 대기).' : '예약했습니다.', text: `${sel.name} ${when} “${p.title}”`, appr, btn: kept ? 2 : 0};
       { const d = s.done; setTimeout(() => { d.btn = 0; if (S.res === s && S.view === 'resource') resPaintStatus(); }, 4000); }
       logActionRecord({command: `자원 예약: ${sel.name}`, type: '자원', target: p.title, summary: `${whenLog} 예약을 올렸습니다${appr ? '(승인 대기)' : ''}.`, steps: [], verified: true});
-      if (s.rev === submittedRev) { s.form.title = resDefaultTitle(sel); s.form.desc = ''; s.form.auto = true; s.pform.auto = true; }
+      if (kept) { s.form.title = resDefaultTitle(sel); s.form.desc = ''; s.form.auto = true; s.pform.auto = true; }
       if (S.view !== 'resource') toast(appr ? '예약을 신청했습니다. 관리자 승인을 기다립니다.' : '예약했습니다.'); // 예약 화면에서는 누른 단추와 그 아래 글로 알린다
       s.confirm = false; s.mine = null; s.mineErr = '';
       await resLoad(true);
