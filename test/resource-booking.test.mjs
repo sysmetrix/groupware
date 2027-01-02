@@ -53,7 +53,7 @@ test('화면: 예약 칸이 시간표 위, [예약하기] 한 번, 고르는 동
   assert.match(v, /root\.addEventListener\('input', e => \{/);
   assert.match(v, /R\.resConflict\(s\.bookings, s\.date, f\.start, f\.end\)/);
   assert.match(v, /이 시간으로 예약/);
-  assert.match(v, /<h2>내 예약 현황/);
+  assert.match(v, /<h2 id="resMine" tabindex="-1">내 예약 현황/);
   assert.match(v, /GW\.myReservations\(\{from: resShift\(today, -30\), to: resShift\(today, 90\)\}\)/);
   const ev = handlerSource();
   assert.match(ev, /(?:case 'resDur':|HOME_ACTS\.resDur = (?:HOME_ACTS\.\w+ = )*(?:async )?(?:\([^)]*\)|\w+) => \{?) resDur\(el\.dataset\.v\); (?:break;|\};)/);

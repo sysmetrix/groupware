@@ -110,7 +110,7 @@ export const MAX_POLICY_CHUNK_BYTES = 500 * 1024;
 // 2296KB(v1.265.0, 2026-12-28, 2272KB에서 상향: 사용자 지시 '보고 메뉴 전면 재개편 및 업무 흐름 통합' - report-model.mjs, 개조식 HWPX·다중 시트 XLSX(doc-export.mjs), wc/report/* 5조각, AI 다듬기(teamReportPolish), 홈 브리핑 출력·CSS. 옛 정적 차트(core/charts.js)와 iframe 브리핑은 제거했다. v1.263~v1.264 누적 후 2272KB를 약 4KB 초과해 최소 상향, 여유 약 20KB).
 // 2320KB(v1.290.0, 2027-01-01, 2296KB에서 상향: 모집 선정 안내(recruit-model.mjs, wc/work/recruit.js — 게시글 채우기·선정·안내 메일·마감 할 일·이수 확인)와 v1.289 메뉴 순서·숨기기. 지연 묶음도 500KB 상한까지 여유가 없어 본 번들에 둔다).
 // 2330KB(v1.296.0, 2027-01-02, 2320KB에서 상향: 사용자 승인 시안 '자동 기입 진행이 완료창으로 이어지고 완료한 줄이 접히는 움직임' - 진행 창·결과 목록(core/overlays.js)·줄 이동(todo/hide-snooze-undo.js)과 CSS 약 +4KB. 같은 날 안 쓰는 CSS와 수집기 중복을 먼저 덜어 여유가 0.2KB였다. 올린 뒤 여유 약 6KB).
-// v1.296.1(2027-01-03): 상한은 그대로 두고 배포 번들을 약 15KB 줄였다(옛 북마크 실행 코드 삭제, 수집기 글자와 한 번만 만드는 정규식 묶기, 압축 설정). 안 쓰는 함수·CSS는 거의 남지 않았으므로 다음에 모자라면 화면 일부를 지연 묶음으로 옮기는 것을 먼저 검토한다.
+// v1.297.1(2027-01-03): 상한은 그대로 두고 배포 번들을 약 15KB 줄였다(옛 북마크 실행 코드 삭제, 수집기 글자와 한 번만 만드는 정규식 묶기, 압축 설정). 안 쓰는 함수·CSS는 거의 남지 않았으므로 다음에 모자라면 화면 일부를 지연 묶음으로 옮기는 것을 먼저 검토한다.
 export const MAX_SHIPPED_BUNDLE_BYTES = 2330 * 1024;
 export const EXTRA_MODULES = ['recruit-model.mjs', 'draft-model.mjs', 'draft-table.mjs', 'tool-share.mjs', 'budget-model.mjs', 'attendance-model.mjs', 'governance-model.mjs', 'recorder-model.mjs', 'resource-model.mjs', 'home-model.mjs', 'outlook-model.mjs', 'chat.mjs', 'chat-auto.mjs', 'chat-llm.mjs', 'chat-flow.mjs', 'chat-understand.mjs', 'gcal-sync.mjs', 'gcal-view.mjs', 'fav-model.mjs', 'settings-transfer.mjs', 'doc-find.mjs', 'usage.mjs', 'contract.mjs', 'todo-plan.mjs', 'flow-model.mjs', 'card-usage.mjs', 'work-hours.mjs', 'work-hours-xlsx.mjs', 'doc-export.mjs', 'agent-team.mjs', 'monitor-model.mjs', 'route-model.mjs', 'report-model.mjs', 'kpi-close-model.mjs', 'policy-model.mjs', 'changelog.mjs'];
 const PARTS_MARK = '  /*@WC_PARTS@*/';
@@ -493,7 +493,7 @@ export function packLongStrings(src, texts, file = '', min = PACK_MIN_CHARS, seg
 // 정규식을 이만큼(바이트) 넘을 때만 묶는다. 바꾼 자리(new RegExp(a[123],"u"))가 약 20바이트다.
 export const PACK_REGEX_MIN_BYTES = 30;
 /**
- * v1.296.1: 조각 맨 바깥에서 한 번만 만드는 긴 정규식을 new RegExp(wcPackedText[i], 깃발) 로 바꾼다.
+ * v1.297.1: 조각 맨 바깥에서 한 번만 만드는 긴 정규식을 new RegExp(wcPackedText[i], 깃발) 로 바꾼다.
  * 함수 안의 정규식은 부를 때마다 새로 만들어 느려지므로 건드리지 않는다. 바꾼 식이 원래 정규식과 같은지 하나씩 대조하고, 다르면 그대로 둔다.
  */
 export function packTopRegex(src, texts, min = PACK_REGEX_MIN_BYTES) {
@@ -624,7 +624,7 @@ export function assemble({collector, css, parts, template, briefing: briefingSrc
     const bt = [''], body = packLongStrings(packTopRegex(briefing, bt), bt, 'briefing.mjs');
     if (bt.length > 1) briefingBody = `const wcPackedText = (${packCss(bt.join('\0'))}).split("\\x00");${body}`;
   }
-  // v1.296.1: 수집기의 긴 글자(조회 주소·안내 문장)도 같은 방식으로 묶는다. 수집기는 혼자서도 도는 범위라 묶음을 따로 둔다. 안전 검사(읽기 전용 주소)는 소스를 읽으므로 그대로다.
+  // v1.297.1: 수집기의 긴 글자(조회 주소·안내 문장)도 같은 방식으로 묶는다. 수집기는 혼자서도 도는 범위라 묶음을 따로 둔다. 안전 검사(읽기 전용 주소)는 소스를 읽으므로 그대로다.
   if (wantChunk) {
     if (/(?<![\w$])wcPackedText(?![\w$])/.test(collector)) throw new Error('wcPackedText 는 빌드 전용 이름입니다: collector');
     const head = /^\(\(\) => \{\n'use strict';\n/m, ct = [''], body = head.test(collector) ? packLongStrings(collector, ct, 'collector.browser.js') : collector;

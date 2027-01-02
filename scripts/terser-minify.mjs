@@ -33,7 +33,7 @@ export async function minifySafely(code) {
     // v1.44.1: inline 끔. 작은 함수를 부르는 곳마다 펼쳐 넣으면 그 안의 긴 한국어 문장이 여러 번 복사된다
     // (예: chatNotReady의 안내 문장 1개가 37번). 끄면 동작은 같고 번들이 약 3KB 줄어든다.
     // v1.221.2: passes 3 → 2. 실측 16.2s→11.8s(약 4.4초 절약), 번들 +44바이트. 빌드를 테스트가 여러 번 돌려 시간 이득이 더 크다.
-    // v1.296.1: 안 쓰는 끝 인자를 지우고(keep_fargs 끔, 함수의 인자 수를 읽는 코드는 없다) 2020 문법으로 줄여 쓴다. 약 1.4KB.
+    // v1.297.1: 안 쓰는 끝 인자를 지우고(keep_fargs 끔, 함수의 인자 수를 읽는 코드는 없다) 2020 문법으로 줄여 쓴다. 약 1.4KB.
     compress: {defaults: true, ecma: 2020, passes: 2, typeofs: false, unsafe: false, keep_fargs: false, keep_infinity: true, inline: false},
     mangle: {toplevel: false},
     format: {comments: false, ecma: 2020},

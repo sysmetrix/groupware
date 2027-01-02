@@ -10,40 +10,26 @@
     motionFlags[cls] = setTimeout(() => wcEl.classList.remove(cls), ms);
   }
   let motionKey = '', motionQueued = false, motionHadPane = false, motionWasDark = wcEl.classList.contains('dark');
-  const motionSeen = new Map(); // 숫자 위치 -> 마지막으로 보여 준 값
   const motionNav = new Map(); // 메뉴 -> 마지막 건수
 
-  // 숫자 올리기: 0에서 값까지 0.6초. 화면에 처음 들어올 때만 쓴다.
-  function motionCount(el, to) {
-    const t0 = performance.now(), dur = 600;
-    const step = now => {
-      if (!el.isConnected) return;
-      const p = Math.min(1, (now - t0) / dur), v = Math.round(to * (1 - Math.pow(1 - p, 3)));
-      el.textContent = String(v);
-      if (p < 1) requestAnimationFrame(step);
-    };
-    el.textContent = '0';
-    requestAnimationFrame(step);
-  }
-  function motionNumbers(entering) {
-    root.querySelectorAll('#main .hm-tile-v').forEach((el, i) => {
-      const text = el.textContent.trim(), key = (el.closest('[data-v]') || {dataset: {}}).dataset.v || 'n' + i;
-      const had = motionSeen.has(key), prev = motionSeen.get(key);
-      motionSeen.set(key, text);
-      if (!/^\d{1,4}$/.test(text)) return;
-      if (entering) { if (+text > 0) motionCount(el, +text); }
-      else if (had && prev !== text) { el.classList.remove('m-tick'); void el.offsetWidth; el.classList.add('m-tick'); }
-    });
-  }
-  // 등장 순서: 줄·카드·도장에 차례 번호(--i)를 준다. 앞의 12개까지만 차례로, 나머지는 함께.
-  function motionOrder() {
-    const give = sel => root.querySelectorAll(sel).forEach((el, i) => el.style.setProperty('--i', Math.min(i, 12)));
-    give('#main .row'); give('#main .hm-card,#main .box,#main .card2');
-    give('#main .bdg.urgent,#main .bdg.overdue,#main .hm-badge.hm-tone-urgent');
+  // 키보드로 옮긴 화면은 움직이지 않는다(하루에도 여러 번 쓰는 단축키가 느리게 느껴지지 않게). 마지막 입력이 글쇠였는지 본다.
+  let motionByKey = false;
+  document.addEventListener('keydown', () => { motionByKey = true; }, bootListenerOptions(true));
+  document.addEventListener('pointerdown', () => { motionByKey = false; }, bootListenerOptions(true));
+  // 달력을 넘긴 방향으로 20px 들어온다. 움직이는 사이 다시 그려지면 새 요소가 그 자리부터 이어서 움직인다.
+  let motionGo = null;
+  function motionSlide(sel, n) { motionGo = null; if (!n || motionByKey || motionOff()) return; motionGo = {sel, n: Math.sign(n), at: 0, el: null}; motionStep(); }
+  function motionStep() {
+    const g = motionGo, el = g && $(g.sel), now = performance.now();
+    if (!g || g.at && now - g.at > 200) { motionGo = null; return; }
+    if (!el || el === g.el) return;
+    g.at ||= now; g.el = el;
+    const gap = Math.min(20, parseFloat(getComputedStyle($('#main')).paddingRight) || 0); // 좁은 창에서는 여백만큼만(가로로 넘치지 않게)
+    el.animate([{opacity: 0, transform: `translateX(${g.n * gap}px)`}, {opacity: 1, transform: 'none'}], {duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)'}).currentTime = now - g.at;
   }
   // 같은 화면을 다시 그리면(자동 새로 읽기·탭 복귀·대화상자 갱신) 새로 만든 요소의 등장 연출이 투명한 상태부터 다시 돌아 깜빡인다.
   // 내용을 바꿔 끼운 자리의 등장 연출만 끝 모습으로 넘긴다. 새로 나타난 것, 화면을 바꾼 본문, 진행 표시는 그대로 움직인다.
-  const MOTION_ENTRY = new Set(['stIn', 'stRise', 'stDrop', 'stDraw', 'setIn', 'drPickIn', 'acctPop', 'acctRise', 'hmxGrow', 'hmxArc', 'hmpUp']);
+  const MOTION_ENTRY = new Set(['viewIn', 'stIn', 'stRise', 'stDrop', 'stDraw', 'setIn', 'drPickIn', 'acctPop', 'acctRise', 'hmxGrow', 'hmxArc', 'hmpUp']);
   const motionViewKey = () => S.view + '|' + (S.a ? 'data' : 'wait');
   function motionSettle(records) {
     const swapped = new Set(records.filter(r => [...r.removedNodes].some(n => n.nodeType === 1)).map(r => r.target));
@@ -57,6 +43,7 @@
   function motionSync() {
     motionQueued = false;
     if (!S.open) return;
+    motionStep();
     const off = motionOff();
     wcEl.classList.toggle('m-off', off);
     const head = $('header'); if (head) head.classList.toggle('m-loading', !!S.loading && !off && !(typeof refreshQuiet === 'boolean' && refreshQuiet));
@@ -69,9 +56,8 @@
     const key = motionViewKey();
     const entering = key !== motionKey;
     motionKey = key;
-    if (off) { motionNumbers(false); return; }
-    if (entering) { motionOrder(); motionFlag('m-view', 1100); }
-    motionNumbers(entering && !!S.a);
+    if (entering && !off && !motionByKey) motionFlag('m-view', 1100);
+    else if (entering) wcEl.classList.remove('m-view'); // 방금 마우스로 옮긴 화면의 연출이 이어지지 않게
   }
   const motionQueue = () => { if (!motionQueued) { motionQueued = true; requestAnimationFrame(motionSync); } };
   const motionMainObs = new MutationObserver(motionQueue);

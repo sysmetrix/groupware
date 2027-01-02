@@ -78,7 +78,7 @@
       <label class="evf-f"><span>장소 <small>(선택)</small></span><input class="inp" id="evPlace" value="${esc(seed.place || '')}" autocomplete="off" maxlength="${ed ? 300 : 120}"></label>
       <label class="evf-f"><span>메모 <small>(선택)</small></span><textarea class="inp" id="evMemo" rows="${ed ? 4 : 2}" maxlength="${ed ? 3000 : 600}"${ed && ed.lock ? ' readonly' : ''}>${esc(seed.memo || '')}</textarea></label>${ed && ed.lock ? `<p class="evf-one">${ed.lock}</p>` : ''}
       <p id="evErr" class="err evf-err" role="alert"></p>
-      <div class="acts u-jc-flex-end"><p class="muted" id="evNote"></p><button type="button" class="btn" id="evTab" data-act="evTab" hidden>${ic('ext')}구글 화면에서 저장</button><button type="button" class="btn" id="evNo" data-act="closeOverlay">취소</button><button type="button" class="btn primary" id="askOk" data-act="evSave"></button></div></div></div>`;
+      <div class="acts u-jc-flex-end"><p class="muted" id="evNote" role="status"></p><button type="button" class="btn" id="evTab" data-act="evTab" hidden>${ic('ext')}구글 화면에서 저장</button><button type="button" class="btn" id="evNo" data-act="closeOverlay">취소</button><button type="button" class="btn primary wait-btn" id="askOk" data-act="evSave"></button></div></div></div>`;
     const dlg = $('#overlay .evf');
     let len = evLen();
     dlg.addEventListener('change', e => {
@@ -128,26 +128,31 @@
     const dlg = $('#overlay .evf'); if (!dlg) return;
     dlg.classList.toggle('saving', on);
     for (const el of dlg.children) if (!el.matches('.acts, .x')) el.inert = on;
-    $('#askOk').disabled = on; $('#evNo').textContent = evCloseText(on && label === '저장 중');
-    if (on) { delete dlg.parentElement.dataset.touched; dlg.querySelector('.ov-discard')?.remove(); $('#evTab').hidden = true; $('#evErr').textContent = ''; $('#askOk').innerHTML = `<span class="spin"></span> ${label}`; $('#evNote').textContent = note; }
+    const ok = $('#askOk'); ok.style.minWidth = on ? ok.offsetWidth + 'px' : ''; ok.classList.toggle('keep', on); ok.disabled = on; $('#evNo').textContent = evCloseText(on && label === '저장 중');
+    if (on) { delete dlg.parentElement.dataset.touched; dlg.querySelector('.ov-discard')?.remove(); $('#evTab').hidden = true; $('#evErr').textContent = ''; ok.innerHTML = `<span class="spin"></span>${label}`; $('#evNote').textContent = note; }
     else { evSync(); evTouched(); }
   }
   async function evStore(f, chk) {
     const ed = EVF.edit, changed = ed ? evChanged(f, ed.was) : null;
     if (ed && !changed.length) { closeOverlay(); toast('바뀐 내용이 없어 저장하지 않았습니다.'); return; }
     const cal = EVF.cal, name = (evCals().find(c => c.id === cal) || {}).name || '구글 캘린더', mine = $('#overlay').firstElementChild, here = () => mine.isConnected, owner = gvOwner(), old = gvTwinIds(f, cal);
-    const say = t => { if (here()) $('#evNote').textContent = t; };
+    const say = t => { if (here()) $('#evNote').textContent = t; }, who = currentKey;
     EVF.doubt = false;
     evSaving(true, GADD_STEP.open);
     const d8 = v => v.replace(/-/g, ''), onStep = s => say(GADD_STEP[s] || '');
     let r = ed ? await gcalEdit('edit', ed.ev.eid, {one: ed.one, changed, form: {title: f.title, start: d8(f.start), end: d8(f.end), from: f.from, to: f.to, allDay: f.allDay, cal, place: f.place, memo: f.memo}}, onStep) : await gcalAdd({title: f.title, dates: chk.dates, details: f.memo, location: f.place}, cal, onStep);
     const same = () => gvOwner() === owner; // 저장하는 사이 사용자나 계정 설정이 바뀌면 달력은 건드리지 않는다
-    if (r.error === 'unsure' && same()) { say('저장됐는지 구글 달력을 다시 읽어 확인하고 있습니다…'); const had = ed ? await gvCheckEdited(ed.ev, f, cal, old) : await gvCheckSaved(f, cal, old); r = had ? {ok: true} : {ok: false, error: had === false ? 'missing' : 'unsure'}; }
+    if (r.error === 'unsure' && same()) { say('저장됐는지 구글 달력을 다시 읽어 확인하고 있습니다…'); const had = ed ? await gvCheckEdited(ed.ev, f, cal, old) : await gvCheckSaved(f, cal, old); r = !same() ? r : had ? {ok: true} : {ok: false, error: had === false ? 'missing' : 'unsure'}; } // 확인하는 사이 계정 설정이 바뀌었으면 다른 달력을 본 것이라 모르는 채로 둔다
+    if (currentKey !== who) return; // 저장하는 사이 그룹웨어 사용자가 바뀌었으면 앞 사람의 일정을 보이지 않는다
     if (r.ok) {
       const show = here(); // 창을 닫고 다른 달을 보고 있으면 화면을 옮기지 않는다
-      if (show) closeOverlay();
       if (same()) { if (ed) gvAddEdited(ed.ev, f, cal, show); else { evKeepCal(cal); gvAddSaved(f, cal, show, old); } }
-      toast(`“${f.title}” 일정을 ${ed ? '고쳤습니다.' : `${name}에 저장했습니다.`}${gvOff().includes(cal) ? ' 지금 숨겨 둔 캘린더라 달력에는 보이지 않습니다.' : ''}`);
+      const hid = gvOff().includes(cal);
+      if (!show || hid) toast(`“${f.title}” 일정을 ${ed ? '고쳤습니다.' : `${name}에 저장했습니다.`}${hid ? ' 지금 숨겨 둔 캘린더라 달력에는 보이지 않습니다.' : ''}`);
+      if (here()) { // 누른 단추에서 결과를 잠깐 보인 뒤 닫는다
+        const ok = $('#askOk'); ok.classList.add('new'); ok.innerHTML = `${ic('check')}${ed ? '수정됨' : '저장됨'}`; $('#evNo').textContent = '닫기'; say(`${name}에 ${ed ? '고친 내용을 ' : ''}저장했습니다.`);
+        await wait(700); if (here()) closeOverlay();
+      }
       return;
     }
     logError('gcal.add', r.error + (Array.isArray(r.bad) && r.bad.length ? ':' + r.bad.join(',').slice(0, 60) : ''));
