@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
 import {analyzeGuards, foldGuards} from '../scripts/lib/guards.mjs';
-import {packLongStrings, packCss, packCssDeflate, readSources, PACK_MIN_CHARS} from '../scripts/live-build.mjs';
+import {packTopRegex, packLongStrings, packCss, packCssDeflate, readSources, PACK_MIN_CHARS} from '../scripts/live-build.mjs';
 
 test('guards: only function declarations inside a function, declared once, never written, outside blocks fold', () => {
   const src = [
@@ -151,4 +151,26 @@ test('계산 모듈: 배포 번들의 R 은 글자를 묶어도 원문 모듈과
   for (const k of same) assert.equal(show(a[k]), show(m[k]), k);
   assert.ok(a.CHANGELOG.length <= CHANGELOG_SHIP);
   for (const [k, ...args] of [['chatSystemPrompt', {}], ['reportAiPrompts', 'formal', '□ 실적'], ['chatErrorHint', 429, '', ''], ['chatIntent', '내일 연차 신청해 줘'], ['chatIntent', '예산 집행 현황 알려줘']]) if (a[k]) assert.equal(JSON.stringify(a[k](...args)), JSON.stringify(m[k](...args)), k);
+});
+
+test('긴 정규식: 맨 바깥에서 한 번 만드는 것만 묶고, 되살린 정규식은 원래와 같다', () => {
+  const long = '(가나다|라마바|사아자|차카타)\\/[\\w.-]+\\s*=\\s*\\d{2,4}', src = "const A = /" + long + "/giu;\nconst L = [/" + long + "/giu, /짧은/];\nfunction f(x) { return /" + long + "/giu.test(x); }\nconst g = x => /" + long + "/giu.test(x);\n";
+  const texts = [''], packed = packTopRegex(src, texts);
+  assert.equal(texts.length, 2, '같은 정규식은 한 번만 싣는다');
+  assert.equal(packed.match(/new RegExp\(wcPackedText\[1\], 'giu'\)/g).length, 2);
+  assert.equal(packed.split('/' + long + '/giu').length - 1, 2, '함수 안의 정규식은 그대로 둔다');
+  const run = code => vm.runInNewContext(code + '\n[A, L[0]].map(r => r.source + r.flags + r.test("가나다/a.b = 12"))', {wcPackedText: texts});
+  assert.deepEqual([...run(packed)], [...run(src)]);
+});
+test('배포 조립: 수집기의 긴 글자도 묶고, 되살리면 조회 주소가 그대로 있다', async () => {
+  const src = await readSources(), {bundle} = assemble(src, {chunk: true}), {bundle: mono} = assemble(src);
+  const at = bundle.indexOf('window.BWYFGW = Object.freeze'), head = bundle.slice(0, at), m = /\n'use strict';const wcPackedText = \(([\s\S]*?)\)\.split\("\\x00"\);/.exec(head);
+  assert.ok(m, '묶음은 수집기 범위 안에 따로 있다');
+  const texts = vm.runInNewContext('(' + m[1] + ')').split('\0');
+  assert.ok(texts.length > 100);
+  const urls = s => [...new Set([...s.matchAll(/'(\/[a-z]+\/[a-zA-Z0-9/]{6,})'/g)].map(x => x[1]))], want = urls(src.collector);
+  assert.ok(want.length > 40);
+  for (const u of want) assert.ok(texts.includes(u) || head.includes("'" + u + "'"), u);
+  assert.ok(!mono.slice(0, mono.indexOf('window.BWYFGW = Object.freeze')).includes('wcPackedText'), '시험·검사가 읽는 조립은 원문 그대로다');
+  assert.ok(!bundle.includes('BWYFGW_RUN'), '쓰지 않는 옛 북마크 실행 코드는 싣지 않는다');
 });

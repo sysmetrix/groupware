@@ -10,7 +10,7 @@ import {handlerSource} from './lib/handlers.mjs';
 import {segBar} from './lib/ui.mjs';
 const src = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
 const events = handlerSource();
-const code = src.slice(src.indexOf('  const bKey ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
+const code = src.slice(src.indexOf('  const isPinned ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
 function render(filter = '') {
  const rows = Array.from({length: 131}, (_, i) => ({code: `C${i}`, level: i === 0 ? '관' : i === 1 ? '항' : '세', name: `과목${i}`, budget: 100, executed: 10, balance: 90, rate: 10}));
  const b = {project:'A', filter, q:'', table:{project:'A', rows}, ledger:null};

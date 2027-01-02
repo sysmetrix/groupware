@@ -44,7 +44,7 @@ test('사업 상세는 작년 월별도 함께 읽고, 점선 눈금과 누계 �
 
 test('월별 차트가 작년 점선 눈금과 누계 문구를 그리고, 작년 자료가 없으면 올해 차트만 그린다', () => {
   const src = readFileSync(new URL('../src/live/wc/budget/budget.js', import.meta.url), 'utf8');
-  const code = src.slice(src.indexOf('  const bKey ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
+  const code = src.slice(src.indexOf('  const isPinned ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
   const month = (n, v) => ({rows: [{code: '항', executed: v}]});
   const cur = Array.from({length: 12}, (_, i) => month(i + 1, i < 11 ? 100 : 0)), prevM = Array.from({length: 12}, (_, i) => month(i + 1, 80));
   const mk = prev => ({project: 'A', filter: '항', q: '', table: {project: 'A', year: '2026', rows: [{code: '항', level: '세', name: '항', budget: 2000, executed: 1100, balance: 900, rate: 55}]}, monthly: {code: '항', months: cur, prev}, month: ''});

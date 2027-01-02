@@ -32,7 +32,7 @@ test('rendering and CSV share all filtered rows while pages show at most 50', ()
 });
 
 test('subject and ledger tabs render exclusively and search hides ledger', () => {
-  const code = src.slice(src.indexOf('  const bKey ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
+  const code = src.slice(src.indexOf('  const isPinned ='), src.indexOf('  // 모든 사업에서 찾은 과목'));
   const b = {project:'A', filter:'', q:'', table:{project:'A', rows:[{code:'C',level:'세',name:'subject',budget:100,executed:10,balance:90,rate:10}]}, ledger:{bgtCd:'C',name:'결의항목',rows:[],check:'대조'}, ledgerPage:1};
   const ctx = {S:{budget:b, settings:{budget:[]}, a:{budget:{elapsedPct:50,url:''}}}, segBar, esc:x=>String(x ?? ''), won:String, pct:String, ic:()=>'', pgh:()=>'', shortLabels:a=>a, ymd8:String, budgetHitsHtml:()=> '검색결과'};
   vm.createContext(ctx); vm.runInContext(code+'\nthis.render = vBudget;',ctx);

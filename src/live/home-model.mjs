@@ -526,20 +526,6 @@ export function homeLayoutMove(raw, id, toZone, toIndex = null) {
   list.splice(idx, 0, id);
   return cur;
 }
-/** 같은 영역 안에서 위젯을 위(-1)·아래(+1)로 한 칸 옮긴다. */
-export function homeLayoutStep(raw, id, dir = 1) {
-  const cur = homeLayoutClean(raw);
-  const d = dir < 0 ? -1 : 1;
-  for (const z of HOME_LAYOUT_ZONES) {
-    const i = cur[z].indexOf(id);
-    if (i < 0) continue;
-    const j = i + d;
-    if (j < 0 || j >= cur[z].length) return cur;
-    [cur[z][i], cur[z][j]] = [cur[z][j], cur[z][i]];
-    return cur;
-  }
-  return cur;
-}
 /** 화면에 보이는 카드 기준으로 위(-1)·아래(+1) 한 칸. 구역 끝이면 이웃 구역(위→왼쪽→오른쪽→아래)으로 넘어간다. */
 export function homeLayoutNudge(raw, id, dir, hidden = []) {
   const cur = homeLayoutClean(raw), d = dir < 0 ? -1 : 1, off = new Set(hidden);

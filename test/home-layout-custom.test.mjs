@@ -27,20 +27,12 @@ test('homeLayoutClean: 알 수 없는 id·중복을 걸러내고 빠진 위젯�
   assert.equal(all.length, hm.HOME_LAYOUT_WIDGETS.length);
 });
 
-test('homeLayoutMove & homeLayoutStep: 영역 간 이동과 같은 영역 순서 이동이 정확하다', () => {
+test('homeLayoutMove: 영역 간 이동이 정확하다', () => {
   let lay = hm.homeLayoutClean(null);
   lay = hm.homeLayoutMove(lay, 'weather', 'top', 0);
   assert.deepEqual(lay.top, ['weather', 'live']);
   assert.ok(!lay.right.includes('weather'));
   assert.equal(hm.homeLayoutIsDefault(lay), false);
-
-  lay = hm.homeLayoutStep(lay, 'weather', 1);
-  assert.deepEqual(lay.top, ['live', 'weather']);
-  lay = hm.homeLayoutStep(lay, 'weather', 1);
-  assert.deepEqual(lay.top, ['live', 'weather'], '맨 끝에서는 더 내려가지 않는다');
-
-  lay = hm.homeLayoutStep(lay, 'weather', -1);
-  assert.deepEqual(lay.top, ['weather', 'live']);
 });
 
 test('homeLayoutPreset: 프리셋 적용 시 모든 위젯이 누락 없이 포함된다', () => {

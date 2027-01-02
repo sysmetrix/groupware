@@ -69,7 +69,7 @@ test('settings add and delete update the budget list and invalidate cache', asyn
   const f=fixture(); await f.click('budgetRowAdd'); assert.equal(f.S.settings.budget.length,0, 'unfinished row must not persist'); f.ctx._budgetInputs = ['project','filter','label'].map(b=>({dataset:{i:'0',b},value:''})); f.ctx.renderMain = () => { f.ctx._budgetInputs = []; }; await f.click('budgetRowDel',{i:'0'}); assert.equal(f.S.settings.budget.length,0); assert.equal(f.S.budget.table,null); assert.ok(f.calls.some(x=>x[0]==='save'));
 });
 test('all budget screen and budget settings actions have handlers',()=>{
-  const start=ui.indexOf('  const bKey ='); const budgetUi=ui.slice(start); const actions=new Set([...budgetUi.matchAll(/data-act="([^"]+)"/g)].map(m=>m[1]));
+  const start=ui.indexOf('  const isPinned ='); const budgetUi=ui.slice(start); const actions=new Set([...budgetUi.matchAll(/data-act="([^"]+)"/g)].map(m=>m[1]));
   for(const name of ['budgetRowAdd','budgetRowDel','goBudgetPick']) if(settings.includes('data-act="'+name+'"')) actions.add(name);
   for(const name of actions) assert.ok(events.includes("case '"+name+"':") || isRegistered(name),'missing action '+name);
 });
