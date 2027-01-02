@@ -26,7 +26,7 @@ test('예약을 끝까지 읽지 못하면 자원 화면과 업무 흐름에 표
   const resource = runInNewContext(cut(read('wc/schedule/resource.js'), '  function vResource()', '  // 출장 준비') + ';vResource', {
     ...ctx, ymdDash: String, wdName: String, resState: () => ({date: '20261227', list: [{}], mine, form: {}}), resOwnerValid: () => true,
     segBar: () => '', resBoardHtml: () => '', resWh: () => ({}),
-    resInScope: () => false, resTimeOpts: () => [], resFormState: () => ({}), resIsPeriod: () => false
+    resInScope: () => false, resTimeOpts: () => [], resFormState: () => ({}), resIsPeriod: () => false, resBtnBusy: () => false, resBtnHtml: () => ''
   });
   assert.match(resource(), /예약이 더 있을 수 있습니다/);
   const mon = runInNewContext(cut(read('wc/monitor/monitor.js'), '  const MON_FRESH', '  /** 지난번 본 모습') + ';monGather', ctx);

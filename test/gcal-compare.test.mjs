@@ -33,15 +33,39 @@ const source=readFileSync(new URL('../src/live/wc/schedule/resource.js',import.m
 function setup(out, {valid = true} = {}) {
   let finish, calls=0; const wait=new Promise(r=>finish=r); const sent=[];
   const s={owner:'A',date:'20261115',list:[{resSeq:'r',name:'Car',apprYn:'Y'}],sel:'r',bookings:[],busy:false,err:'',form:{title:'original',start:'09:00',end:'10:00',desc:'행선지 시청',auto:false},check:null,confirm:false,done:null,seq:0,rev:1,request:{owner:'A',date:'20261115',sel:'r'}};
-  const records=[],toasts=[];
-  const c={S:{res:s,view:'other'},currentKey:'A', gated:()=>false,$:()=>null,renderMain:()=>{},toast:x=>toasts.push(x),logError:()=>{},logActionRecord:x=>records.push(x),GW:{reserveResource:async a=>{calls++;sent.push(a);await wait;return out},resourceBookings:async()=>[]},R:{validateBooking:()=>(valid?{ok:true,errors:[]}:{ok:false,errors:['이미 지난 시각은 예약할 수 없습니다']}),kstNow:()=>({date:'2026-11-15'}),bookingSpanOnDay:()=>null}};
+  const records=[],toasts=[],timers=[];
+  const c={S:{res:s,view:'other'},currentKey:'A', setTimeout:(f,ms)=>timers.push([f,ms]),ic:n=>'['+n+']', gated:()=>false,$:()=>null,renderMain:()=>{},toast:x=>toasts.push(x),logError:()=>{},logActionRecord:x=>records.push(x),GW:{reserveResource:async a=>{calls++;sent.push(a);await wait;return out},resourceBookings:async()=>[]},R:{validateBooking:()=>(valid?{ok:true,errors:[]}:{ok:false,errors:['이미 지난 시각은 예약할 수 없습니다']}),kstNow:()=>({date:'2026-11-15'}),bookingSpanOnDay:()=>null}};
   vm.createContext(c);vm.runInContext(source+'\nthis.api={resBook,vResource};',c);
-  return {c,s,records,toasts,finish,sent,calls:()=>calls,...c.api};
+  return {c,s,records,toasts,timers,finish,sent,calls:()=>calls,...c.api};
 }
 test('booking sends the on-screen title, time and 내용 in one click',async()=>{
   const h=setup({ok:true,needsApproval:true});const pending=h.resBook({isTrusted:true});h.finish();await pending;
   assert.equal(h.calls(),1);assert.deepEqual(JSON.parse(JSON.stringify(h.sent[0])),{resSeq:'r',title:'original',start:'202611150900',end:'202611151000',desc:'행선지 시청'});
   assert.match(h.s.done.head,/승인 대기/);assert.match(h.s.done.text,/2026-11-15\(일\) 09:00~10:00/);
+});
+test('예약 단추: 누른 자리에서 진행과 결과를 보이고, 잠깐 뒤나 칸을 고치면 원래 단추로 돌아간다',async()=>{
+  for (const [apprYn,going,done,label] of [['Y','신청 중','승인 대기','예약 신청 (승인 요청)'],['N','예약 중','예약됨','예약하기']]) {
+    const h=setup({ok:true,needsApproval:apprYn==='Y'}); h.s.list[0].apprYn=apprYn; h.c.S.view='resource'; vm.runInContext('this.html=resBtnHtml;this.busy=resBtnBusy;this.paint=resPaintStatus;',h.c);
+    assert.equal(h.c.html(h.s),label);
+    const pending=h.resBook({isTrusted:true}); assert.equal(h.c.html(h.s),'<span class="spin"></span>'+going); assert.equal(h.c.busy(h.s),true);
+    h.finish(); await pending; assert.equal(h.c.html(h.s),'[check]'+done); assert.equal(h.c.busy(h.s),true,'결과를 보이는 동안은 다시 눌리지 않는다');
+    assert.equal(h.toasts.length,0,'예약 화면에서는 단추와 그 아래 글로 알린다');
+    const b={disabled:true,innerHTML:'',style:{minWidth:'150px'},classList:{on:new Set(['keep','new']),contains(x){return this.on.has(x);},remove(...x){x.forEach(y=>this.on.delete(y));}}}; h.c.$=q=>q==='#resBookBtn'?b:null;
+    const t=h.timers.find(x=>x[1]===4000); t[0](); assert.equal(b.innerHTML,label); assert.equal(b.style.minWidth,''); assert.equal(h.c.busy(h.s),false); assert.ok(h.s.done,'예약한 내용은 계속 보인다');
+  }
+});
+test('예약 단추: 기다리는 사이 날짜나 자원을 바꿨으면 앞 예약의 결과를 단추에 붙이지 않는다',async()=>{
+  for (const change of [s=>{s.date='20261116';},s=>{s.sel='r2';},s=>{s.rev++;},s=>{s.form.start='13:00';s.form.end='14:00';},s=>{s.form.desc='고친 내용';}]) {
+    const h=setup({ok:true}); h.s.list.push({resSeq:'r2',name:'Room'}); vm.runInContext('this.busy=resBtnBusy;',h.c);
+    const pending=h.resBook({isTrusted:true}); change(h.s); h.finish(); await pending;
+    const now=JSON.stringify(h.s.form); assert.equal(h.c.busy(h.s),false); if(/13:00|고친/.test(now)) assert.match(now,/original/,'새로 적은 값을 지우지 않는다'); assert.match(h.s.done.text,/2026-11-15/,'결과 글에는 예약한 날짜가 그대로 적힌다');
+  }
+  const h=setup({ok:true}), pending=h.resBook({isTrusted:true}); h.finish();
+  h.c.GW.resourceBookings=async()=>{h.s.done=null;return [];}; await pending; assert.equal(h.s.done,null,'다시 읽는 사이 지운 결과를 되살리지 않는다');
+});
+test('예약 단추: 실패하면 완료로 보이지 않는다',async()=>{
+  const h=setup({ok:false}); vm.runInContext('this.html=resBtnHtml;',h.c); const pending=h.resBook({isTrusted:true}); h.finish(); await pending;
+  assert.equal(h.s.done,null); assert.equal(h.c.html(h.s),'예약 신청 (승인 요청)');
 });
 test('invalid or past time is stopped before anything is sent',async()=>{
   const h=setup({ok:true},{valid:false});await h.resBook({isTrusted:true});assert.equal(h.calls(),0);assert.match(h.s.check.errors[0],/이미 지난 시각/);

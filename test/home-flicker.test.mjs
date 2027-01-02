@@ -79,7 +79,7 @@ test('자동 새로고침 동안에는 머리줄 로딩 띠를 돌리지 않는�
 
 test('다시 그리기에 등장 연출이 되살아나지 않는다(조건 없는 main 등장 효과 금지)', () => {
   assert.doesNotMatch(css, /[{}\n]\s*main>\*\{animation:(?!none)/);
-  assert.match(css, /\.wc\.m-view main>\*\{animation:stIn/);
+  assert.match(css, /\.wc\.m-view main>\*\{animation:viewIn/);
 });
 
 test('바꿔 끼운 자리의 등장 연출은 끝내고, 새로 연 화면·새로 나타난 것·진행 표시는 둔다', () => {

@@ -19,7 +19,7 @@
     if (open) { toast('열려 있는 전자결재 창을 먼저 마친 뒤 눌러 주세요.'); return; }
     closeOverlay(); openUrl(GW.links.route(GW.routes.absence), {title: '부재설정'});
   };
-  HOME_ACTS.attMonth = (el, v, e) => { loadAttendance(v); };
+  HOME_ACTS.attMonth = (el, v, e) => { const was = S.att.month; loadAttendance(v); if (was && typeof motionSlide === 'function') motionSlide('#main .att-calendar-pane', S.att.month - was); };
   HOME_ACTS.attAppsRetry = () => { appsReload(); renderMain(); };
   HOME_ACTS.attHistKind = (el, v, e) => { S.att.histKind = v; renderMain(); [...root.querySelectorAll('[data-act=attHistKind]')].find(button => button.dataset.v === v)?.focus(); };
   HOME_ACTS.attHistFile = async (el, v) => {
