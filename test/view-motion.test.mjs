@@ -40,5 +40,18 @@ test('키보드로 넘기거나 제자리면 움직이지 않고, 다시 마우�
 test('메뉴 전환은 0.16초에 한 번에 나타나고 줄이 차례로 떠오르지 않는다', () => {
   assert.match(css, /\.wc\.m-view main>\*\{animation:viewIn \.16s ease-out both\}@keyframes viewIn\{from\{opacity:0\}\}/);
   assert.doesNotMatch(css, /\.m-view main \.row/);
-  assert.match(motion, /if \(entering && !off && !motionByKey\) motionFlag\('m-view', 1100\);\n\s*else if \(entering\) wcEl\.classList\.remove\('m-view'\);/);
+});
+
+test('메뉴 전환은 화면 갱신을 기다리지 않고 본문을 바꾼 순간에 한 번만 붙는다', () => {
+  const src = motion.slice(motion.indexOf("  let motionShown = '';"), motion.indexOf('  function motionSync()'));
+  assert.ok(src.length > 100); assert.doesNotMatch(src, /requestAnimationFrame|motionQueue/);
+  assert.match(motion, /new MutationObserver\(records => \{ motionSettle\(records\); motionEnter\(records\); \}\)/);
+  const body = {}, main = {contains: t => t === main || t === body}, calls = [];
+  const c = vm.createContext({S: {open: true, view: 'home', a: {}}, $: () => main, motionByKey: false, off: false, motionFlag: n => calls.push('+' + n), wcEl: {classList: {remove: n => calls.push('-' + n)}}});
+  vm.runInContext("const motionViewKey = () => S.view + '|' + (S.a ? 'data' : 'wait'), motionOff = () => off;" + src + ';this.enter = motionEnter;', c);
+  const go = (view, target = main) => { calls.length = 0; c.S.view = view; c.enter([{target}]); return calls.join(); };
+  assert.equal(go('calendar'), '+m-view'); assert.equal(go('calendar', body), '', '같은 화면을 다시 그리면 움직이지 않는다');
+  assert.equal(go('today', {}), '', '메뉴 줄만 바뀐 때에는 아직 시작하지 않는다'); assert.equal(go('today'), '+m-view');
+  c.motionByKey = true; assert.equal(go('attendance'), '-m-view', '키보드'); c.motionByKey = false; c.off = true; assert.equal(go('home'), '-m-view', '움직임 줄이기');
+  c.off = false; c.S.open = false; assert.equal(go('calendar'), '', '닫혀 있을 때'); c.S.open = true; assert.equal(go('calendar'), '+m-view');
 });

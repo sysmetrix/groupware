@@ -40,6 +40,15 @@
       r.addedNodes.forEach(n => n.getAnimations?.({subtree: true}).forEach(a => { if (MOTION_ENTRY.has(a.animationName)) a.finish(); }));
     }
   }
+  // 화면을 바꾼 연출은 본문을 바꿔 끼운 그 순간에 붙인다. 다음 화면 갱신(requestAnimationFrame)을 기다리면, 가려진 창처럼 갱신이 1초에 한 번으로 느려진 때 늦게 붙거나 빠진다.
+  let motionShown = '';
+  function motionEnter(records) {
+    const key = motionViewKey(), main = $('#main');
+    if (!S.open || key === motionShown || !records.some(r => main.contains(r.target))) return;
+    motionShown = key;
+    if (!motionByKey && !motionOff()) motionFlag('m-view', 1100);
+    else wcEl.classList.remove('m-view'); // 방금 마우스로 옮긴 화면의 연출이 이어지지 않게
+  }
   function motionSync() {
     motionQueued = false;
     if (!S.open) return;
@@ -53,18 +62,14 @@
       if (n && !off && motionNav.has(v) && motionNav.get(v) !== cur && motionNav.get(v) !== '') n.classList.add('m-bump');
       motionNav.set(v, cur);
     });
-    const key = motionViewKey();
-    const entering = key !== motionKey;
-    motionKey = key;
-    if (entering && !off && !motionByKey) motionFlag('m-view', 1100);
-    else if (entering) wcEl.classList.remove('m-view'); // 방금 마우스로 옮긴 화면의 연출이 이어지지 않게
+    motionKey = motionViewKey(); // 이 화면이 한 번 그려졌다(motionSettle과 진행 지도가 본다)
   }
   const motionQueue = () => { if (!motionQueued) { motionQueued = true; requestAnimationFrame(motionSync); } };
   const motionMainObs = new MutationObserver(motionQueue);
   motionMainObs.observe($('#main'), {childList: true, subtree: true});
   motionMainObs.observe($('#nav'), {childList: true});
   { const meta = $('#meta'); if (meta) motionMainObs.observe(meta, {childList: true}); }
-  const motionRedrawObs = new MutationObserver(motionSettle); // 그려지기 전에(마이크로태스크) 넘긴다
+  const motionRedrawObs = new MutationObserver(records => { motionSettle(records); motionEnter(records); }); // 그려지기 전에(마이크로태스크) 넘긴다
   motionRedrawObs.observe(root, {childList: true, subtree: true});
 
   // 처리 창이 열릴 때와 밝게·어둡게를 바꿀 때 (wc의 class만 본다. 내가 붙이는 m-* 는 상태 비교에 걸리지 않는다)
